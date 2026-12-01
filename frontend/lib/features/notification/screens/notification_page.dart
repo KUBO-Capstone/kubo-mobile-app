@@ -136,26 +136,12 @@ class _NotificationPageState extends State<NotificationPage> {
       ),
       body: Column(
         children: [
-          // Under the header: what the list is narrowed to on the left, the
-          // filter and Mark All as Read on the right.
+          // Under the header: the filter, and what the list is narrowed to,
+          // on the left; Mark All as Read on the right.
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 12, 6),
+            padding: const EdgeInsets.fromLTRB(10, 0, 12, 6),
             child: Row(
               children: [
-                Expanded(
-                  child: filtering
-                      ? Align(
-                          alignment: Alignment.centerLeft,
-                          child: InputChip(
-                            label: Text('Showing: ${_filter.label}'),
-                            onDeleted: () => setState(() => _filter = NotificationFilter.all),
-                            deleteButtonTooltipMessage: 'Show All',
-                            backgroundColor: AppColors.white,
-                            side: const BorderSide(color: AppColors.green),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
                 PopupMenuButton<NotificationFilter>(
                   tooltip: 'Filter',
                   initialValue: _filter,
@@ -176,6 +162,20 @@ class _NotificationPageState extends State<NotificationPage> {
                     backgroundColor: AppColors.green,
                     child: Icon(Icons.filter_list, color: filtering ? AppColors.green : AppColors.black),
                   ),
+                ),
+                Expanded(
+                  child: filtering
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: InputChip(
+                            label: Text('Showing: ${_filter.label}'),
+                            onDeleted: () => setState(() => _filter = NotificationFilter.all),
+                            deleteButtonTooltipMessage: 'Show All',
+                            backgroundColor: AppColors.white,
+                            side: const BorderSide(color: AppColors.green),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 // Greyed out when there is nothing unread.
                 TextButton(

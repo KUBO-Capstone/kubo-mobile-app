@@ -23,6 +23,9 @@ class ProfileHeaderCard extends StatelessWidget {
     required this.onMessage,
     required this.onChangePhoto,
     this.onRatingTap,
+    this.onFollowingTap,
+    this.onFollowersTap,
+    this.onListingsTap,
     this.isFollowing = false,
     this.isFollowBusy = false,
   });
@@ -36,6 +39,12 @@ class ProfileHeaderCard extends StatelessWidget {
 
   /// Jumps to the Reviews tab from the rating line.
   final VoidCallback? onRatingTap;
+
+  /// The numbers under the name: open the Following and Followers lists,
+  /// and jump to the Listings tab.
+  final VoidCallback? onFollowingTap;
+  final VoidCallback? onFollowersTap;
+  final VoidCallback? onListingsTap;
 
   /// Shared profile record shown in the header.
   final SyntheticProfileRecord profile;
@@ -145,14 +154,17 @@ class ProfileHeaderCard extends StatelessWidget {
               _ProfileStatValue(
                 value: profile.followingCount.toString(),
                 label: 'Following',
+                onTap: onFollowingTap,
               ),
               _ProfileStatValue(
                 value: profile.followersCount.toString(),
                 label: 'Followers',
+                onTap: onFollowersTap,
               ),
               _ProfileStatValue(
                 value: profile.listingCount.toString(),
                 label: 'Listings',
+                onTap: onListingsTap,
               ),
             ],
           ),
@@ -269,14 +281,15 @@ class _ProfileAvatar extends StatelessWidget {
 }
 
 class _ProfileStatValue extends StatelessWidget {
-  const _ProfileStatValue({required this.value, required this.label});
+  const _ProfileStatValue({required this.value, required this.label, this.onTap});
 
   final String value;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final column = Column(
       children: [
         Text(
           value,
@@ -292,6 +305,21 @@ class _ProfileStatValue extends StatelessWidget {
           style: const TextStyle(color: AppColors.gray, fontSize: 14),
         ),
       ],
+    );
+    if (onTap == null) return column;
+    return Semantics(
+      button: true,
+      label: '$value $label',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: column,
+        ),
+      ),
     );
   }
 }

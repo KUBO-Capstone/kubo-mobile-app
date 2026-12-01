@@ -31,12 +31,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
   void initState() {
     super.initState();
     _user = Map<String, dynamic>.from(widget.user);
-    _privacy = _parsePrivacy(_user['profile_privacy'] ?? const {
-      'public_profile': true,
-      'show_bio': true,
-      'show_contact_number': true,
-      'show_location': true,
-    });
+    _privacy = _parsePrivacy(_user['profile_privacy']);
   }
 
   @override
@@ -51,6 +46,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
       'show_bio': true,
       'show_contact_number': true,
       'show_location': true,
+      'show_follow_lists': true,
     };
     if (value is Map) {
       final source = Map<String, dynamic>.from(value);
@@ -193,6 +189,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             ('show_bio', 'Show Bio', 'Your bio in the About tab.'),
             ('show_contact_number', 'Show Contact Number', 'Your number in the About tab, so buyers can call or text you.'),
             ('show_location', 'Show Location', 'Your town and addresses on your profile.'),
+            ('show_follow_lists', 'Show Followers & Following', 'Who follows you and whom you follow. You can always see your own.'),
           ])
             SwitchListTile(
               value: _privacy[key] ?? true,

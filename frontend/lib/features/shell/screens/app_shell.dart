@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
+import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../explore/screens/explore_page.dart';
 import '../../market/screens/market_page.dart';
 import '../../profile/screens/profile_page.dart';
@@ -48,6 +49,9 @@ class _AppShellState extends State<AppShell> {
   final AppShellController _controller = AppShellController.instance;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Hides the bottom bar (and Home's view toggles) while a tab scrolls down.
+  final HideOnScrollController _bars = HideOnScrollController();
+
   /// Pages of the tabs opened so far; the rest are not built until first
   /// visited. Reusing the same widget means a rebuild of the shell (every
   /// push above it rebuilds it) does not rebuild every tab.
@@ -74,6 +78,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _controller.removeListener(_handleTabChanged);
     _controller.detach(_route);
+    _bars.dispose();
     super.dispose();
   }
 
@@ -89,6 +94,9 @@ class _AppShellState extends State<AppShell> {
   void _handleTabChanged() {
     // A field focused on the tab being left would keep the keyboard up.
     FocusManager.instance.primaryFocus?.unfocus();
+    // The bars hidden by scrolling one tab come back on the next, which may
+    // not scroll at all.
+    _bars.show();
     setState(() {});
   }
 
@@ -115,25 +123,28 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _controller.select(AppTab.home);
       },
-      child: Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: AppColors.white,
-        drawer: const ExploreDrawer(),
-        drawerEnableOpenDragGesture: current == AppTab.home,
-        body: IndexedStack(
-          index: current.index,
-          children: [
-            for (final tab in AppTab.values)
-              _TabSlot(
-                isActive: tab == current,
-                child: _pages[tab] ?? const SizedBox.shrink(),
-              ),
-          ],
-        ),
-        bottomNavigationBar: KuboBottomNavigationBar(
-          currentTab: current,
-          onTabSelected: _controller.select,
-          onCreatePressed: () => _controller.createListing(context),
+      child: HideOnScrollScope(
+        controller: _bars,
+        child: Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: AppColors.white,
+          drawer: const ExploreDrawer(),
+          drawerEnableOpenDragGesture: current == AppTab.home,
+          body: IndexedStack(
+            index: current.index,
+            children: [
+              for (final tab in AppTab.values)
+                _TabSlot(
+                  isActive: tab == current,
+                  child: _pages[tab] ?? const SizedBox.shrink(),
+                ),
+            ],
+          ),
+          bottomNavigationBar: KuboBottomNavigationBar(
+            currentTab: current,
+            onTabSelected: _controller.select,
+            onCreatePressed: () => _controller.createListing(context),
+          ),
         ),
       ),
     );

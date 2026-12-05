@@ -81,6 +81,7 @@ class ProfilePageController extends ChangeNotifier {
       'show_bio': true,
       'show_contact_number': true,
       'show_location': true,
+      'show_follow_lists': true,
     };
 
     if (value == null) {

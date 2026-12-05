@@ -19,6 +19,7 @@ import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
+import '../../../shared/widgets/trip_estimate_line.dart';
 import '../../chat/screens/chat_page.dart';
 import '../../login/services/auth_service.dart';
 import '../../report/screens/report_target_page.dart';
@@ -351,6 +352,10 @@ class _ListingPageState extends State<ListingPage> {
                                     value: listing.locationLabel,
                                   ),
                                   const SizedBox(height: 8),
+                                  if (!isOwner && listing.tripEstimate != null) ...[
+                                    TripEstimateLine(estimate: listing.tripEstimate, otherParty: 'you'),
+                                    const SizedBox(height: 8),
+                                  ],
                                   if (listing.availableQuantity != null) ...[
                                     ListingInfoRow(
                                       icon: Icons.inventory_2_outlined,
@@ -548,6 +553,12 @@ class _ListingTopBar extends StatelessWidget {
 
   static const double height = 60;
 
+  /// The round buttons' size, and the gap above them that keeps them off
+  /// the very top of the screen.
+  static const double buttonSize = 40;
+  static const double buttonIconSize = 20;
+  static const double topGap = 6;
+
   /// 0 over the photos, 1 once they are gone.
   final double solidity;
   final String title;
@@ -576,11 +587,13 @@ class _ListingTopBar extends StatelessWidget {
           // Fades with the other buttons as the bar turns solid.
           background: AppColors.white.withValues(alpha: 0.9 * (1 - solidity)),
           elevation: 2 * (1 - solidity),
+          size: 46,
+          iconSize: buttonIconSize,
         ),
     ];
     final bar = Container(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.fromLTRB(12, topGap, 12, 0),
       decoration: BoxDecoration(
         color: AppColors.white.withValues(alpha: 0.92 * solidity),
         border: Border(
@@ -663,6 +676,12 @@ class _TopBarButton extends StatelessWidget {
       shadowColor: Colors.black26,
       child: IconButton(
         icon: Icon(icon, color: color),
+        iconSize: _ListingTopBar.buttonIconSize,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(
+          width: _ListingTopBar.buttonSize,
+          height: _ListingTopBar.buttonSize,
+        ),
         tooltip: tooltip,
         onPressed: onPressed,
       ),

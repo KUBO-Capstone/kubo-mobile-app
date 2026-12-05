@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -14,6 +15,7 @@ import '../models/location_result.dart';
 import '../widgets/listings_map.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/map_result_cards.dart';
+import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../../shared/widgets/kubo_icon_action_button.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
 import '../../../shared/widgets/kubo_location_badge.dart';
@@ -53,7 +55,7 @@ class ExplorePage extends StatefulWidget {
   State<ExplorePage> createState() => _ExplorePageState();
 }
 
-class _ExplorePageState extends State<ExplorePage> {
+class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStateMixin {
   // Region filters displayed as chips across the top of the listing feed.
   static const List<String> _regionFilters = <String>[
     'All',
@@ -122,6 +124,18 @@ class _ExplorePageState extends State<ExplorePage> {
 
   final ScrollController _scroll = ScrollController();
   final GlobalKey<RefreshIndicatorState> _refreshKey = GlobalKey<RefreshIndicatorState>();
+
+  /// The map in Map View. A swipe that starts on it pans the map instead of
+  /// switching views.
+  final GlobalKey _mapKey = GlobalKey();
+
+  /// How far the feed is pushed sideways, in pixels: it follows a swipe
+  /// between List View and Map View, and slides the views in and out.
+  late final AnimationController _shift = AnimationController.unbounded(vsync: this);
+
+  /// Distance of the swipe in progress, before resistance.
+  double _swipeDx = 0;
+  bool _switchingView = false;
   late final StreamSubscription<AppTab> _reselected;
   late final StreamSubscription<void> _listingsChanged;
 
@@ -153,11 +167,88 @@ class _ExplorePageState extends State<ExplorePage> {
   void dispose() {
     _reselected.cancel();
     _listingsChanged.cancel();
+    _shift.dispose();
     _scroll.dispose();
     _listingService.dispose();
     _bagsakanService.dispose();
     _messages.dispose();
     super.dispose();
+  }
+
+  /// The view a swipe in [dx]'s direction leads to: right to left goes from
+  /// List View to Map View, left to right comes back. Null when there is
+  /// nothing further that way.
+  ExploreViewMode? _viewToward(double dx) {
+    if (dx < 0 && _viewMode == ExploreViewMode.list) return ExploreViewMode.map;
+    if (dx > 0 && _viewMode == ExploreViewMode.map) return ExploreViewMode.list;
+    return null;
+  }
+
+  /// Whether a swipe starting at [position] (global) may switch views. Not
+  /// on the map, which pans with it, and not on the left edge, which opens
+  /// the menu.
+  bool _swipeMayStartAt(Offset position) {
+    final edge = 24 + MediaQuery.paddingOf(context).left;
+    if (position.dx < edge) return false;
+    if (_viewMode != ExploreViewMode.map) return true;
+    final map = _mapKey.currentContext?.findRenderObject();
+    if (map is! RenderBox || !map.hasSize) return true;
+    final rect = map.localToGlobal(Offset.zero) & map.size;
+    return !rect.contains(position);
+  }
+
+  void _onSwipeStart(DragStartDetails details) {
+    if (_switchingView) return;
+    _shift.stop();
+    _swipeDx = 0;
+  }
+
+  // The feed follows the finger, with some resistance; toward a view that
+  // is not there it barely moves, so it is clear nothing is that way.
+  void _onSwipeUpdate(DragUpdateDetails details) {
+    if (_switchingView) return;
+    _swipeDx += details.primaryDelta ?? 0;
+    final resistance = _viewToward(_swipeDx) == null ? 0.12 : 0.45;
+    _shift.value = _swipeDx * resistance;
+  }
+
+  void _onSwipeEnd(DragEndDetails details) {
+    if (_switchingView) return;
+    final velocity = details.primaryVelocity ?? 0;
+    final width = MediaQuery.sizeOf(context).width;
+    // Far enough (a fifth of the screen) or flicked.
+    final dx = _swipeDx.abs() > width / 5 ? _swipeDx : (velocity.abs() > 500 ? velocity : 0.0);
+    final target = dx == 0 ? null : _viewToward(dx);
+    _swipeDx = 0;
+    if (target == null) {
+      _shift.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    } else {
+      _switchView(target);
+    }
+  }
+
+  /// Slides the current view out and [mode] in, toward the side it lives
+  /// on: Map View to the right of List View.
+  Future<void> _switchView(ExploreViewMode mode) async {
+    if (mode == _viewMode || _switchingView) return;
+    _switchingView = true;
+    final width = MediaQuery.sizeOf(context).width;
+    final direction = mode == ExploreViewMode.map ? -1.0 : 1.0;
+    try {
+      await _shift.animateTo(
+        direction * width * 0.35,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeInCubic,
+      );
+      if (!mounted) return;
+      setState(() => _viewMode = mode);
+      _shift.value = -direction * width * 0.35;
+      await _shift.animateTo(0, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+    } on TickerCanceled {
+      // The page went away mid-slide.
+    } finally {
+      _switchingView = false;
+    }
   }
 
   // Collapses or restores the map from the control in its corner.
@@ -425,69 +516,113 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
           const SizedBox(width: 10),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Row(
-              children: [
-                KuboViewToggleButton(
-                  assetPath: AppIcons.listView,
-                  label: 'List View',
-                  selected: _viewMode == ExploreViewMode.list,
-                  onTap: () => setState(() => _viewMode = ExploreViewMode.list),
-                ),
-                const SizedBox(width: 14),
-                KuboViewToggleButton(
-                  assetPath: AppIcons.locationDot,
-                  label: 'Map View',
-                  selected: _viewMode == ExploreViewMode.map,
-                  onTap: () => setState(() => _viewMode = ExploreViewMode.map),
-                ),
-                const Spacer(),
-                // Tapping the badge is how the wireframe opens the location
-                // and radius picker.
-                InkWell(
-                  onTap: _openLocationSheet,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: KuboLocationBadge(label: _locationLabel),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          key: _refreshKey,
-          color: AppColors.green,
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            controller: _scroll,
-            // Pull-to-refresh has to work even when the feed is short.
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                sliver: SliverToBoxAdapter(child: _buildFilters()),
-              ),
-              if (_viewMode == ExploreViewMode.list)
-                ..._buildListSlivers()
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverToBoxAdapter(child: _buildMap()),
+        child: Column(
+          children: [
+            // List View, Map View and the location badge slide up out of the
+            // way while the feed scrolls down, and back on the way up.
+            HideOnScroll(
+              edge: HideOnScrollEdge.top,
+              child: ColoredBox(
+                color: AppColors.white,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: SizedBox(
+                    height: 40,
+                    child: Row(
+                      children: [
+                        KuboViewToggleButton(
+                          assetPath: AppIcons.listView,
+                          label: 'List View',
+                          selected: _viewMode == ExploreViewMode.list,
+                          onTap: () => _switchView(ExploreViewMode.list),
+                        ),
+                        const SizedBox(width: 14),
+                        KuboViewToggleButton(
+                          assetPath: AppIcons.locationDot,
+                          label: 'Map View',
+                          selected: _viewMode == ExploreViewMode.map,
+                          onTap: () => _switchView(ExploreViewMode.map),
+                        ),
+                        const Spacer(),
+                        // Tapping the badge is how the wireframe opens the
+                        // location and radius picker.
+                        InkWell(
+                          onTap: _openLocationSheet,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: KuboLocationBadge(label: _locationLabel),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            ],
-          ),
+              ),
+            ),
+            // Swiping right to left moves from List View to Map View, and
+            // left to right back again. Chip rows keep their own swipes:
+            // the innermost sideways scroller wins.
+            Expanded(
+              child: RawGestureDetector(
+                gestures: <Type, GestureRecognizerFactory>{
+                  _ViewSwipeRecognizer: GestureRecognizerFactoryWithHandlers<_ViewSwipeRecognizer>(
+                    () => _ViewSwipeRecognizer(mayStartAt: _swipeMayStartAt),
+                    (recognizer) => recognizer
+                      ..onStart = _onSwipeStart
+                      ..onUpdate = _onSwipeUpdate
+                      ..onEnd = _onSwipeEnd
+                      ..onCancel = () => _onSwipeEnd(DragEndDetails(primaryVelocity: 0)),
+                  ),
+                },
+                child: AnimatedBuilder(
+                  animation: _shift,
+                  builder: (context, child) {
+                    final width = MediaQuery.sizeOf(context).width;
+                    final fade = (_shift.value.abs() / width).clamp(0.0, 1.0);
+                    return Opacity(
+                      opacity: (1 - fade * 1.4).clamp(0.0, 1.0),
+                      child: Transform.translate(offset: Offset(_shift.value, 0), child: child),
+                    );
+                  },
+                  child: _buildFeed(),
+                ),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFeed() {
+    return RefreshIndicator(
+      key: _refreshKey,
+      color: AppColors.green,
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        controller: _scroll,
+        // Pull-to-refresh has to work even when the feed is short.
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            sliver: SliverToBoxAdapter(child: _buildFilters()),
+          ),
+          if (_viewMode == ExploreViewMode.list)
+            ..._buildListSlivers()
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(child: _buildMap()),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        ],
       ),
     );
   }
@@ -630,6 +765,8 @@ class _ExplorePageState extends State<ExplorePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListingsMap(
+          // Swipes that start here pan the map rather than switch views.
+          key: _mapKey,
           listings: _mappableListings,
           centers: _visibleCenters,
           pinMode: _pinMode,
@@ -809,4 +946,16 @@ class ExploreDrawer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A sideways drag over the feed that switches between List View and Map
+/// View. It never claims a pointer that comes down where [mayStartAt] says
+/// no (the map, the menu's edge), so those keep their own gestures.
+class _ViewSwipeRecognizer extends HorizontalDragGestureRecognizer {
+  _ViewSwipeRecognizer({required this.mayStartAt}) : super(debugOwner: null);
+
+  final bool Function(Offset globalPosition) mayStartAt;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) => mayStartAt(event.position) && super.isPointerAllowed(event);
 }

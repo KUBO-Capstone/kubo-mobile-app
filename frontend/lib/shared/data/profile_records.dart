@@ -78,4 +78,9 @@ class SyntheticProfileRecord {
 
   /// The account hides everything but its name and photo from others.
   bool get isPrivate => profilePrivacy['public_profile'] == false;
+
+  /// Others cannot open this account's Followers and Following lists: they
+  /// are turned off in Privacy settings, or the whole profile is private.
+  /// The owner always can.
+  bool get hidesFollowLists => isPrivate || profilePrivacy['show_follow_lists'] == false;
 }

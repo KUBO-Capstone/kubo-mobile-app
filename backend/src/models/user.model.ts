@@ -10,6 +10,9 @@ export interface ProfilePrivacy {
     show_bio: boolean;
     show_contact_number: boolean;
     show_location: boolean;
+    // Whether others can open this account's Followers and Following lists.
+    // Settings saved before it existed have no key: the lists are shown.
+    show_follow_lists: boolean;
 }
 
 export interface User {
@@ -124,7 +127,7 @@ export const UserModel = {
         return { ...user, addresses };
     },
 
-    updateProfile: async (userId: number, input: { first_name: string; last_name: string; contact_number: string; bio: string; location?: string; business_name?: string; business_type?: string; profile_privacy?: ProfilePrivacy }): Promise<User | undefined> => {
+    updateProfile: async (userId: number, input: { first_name: string; last_name: string; contact_number: string; bio: string; location?: string; business_name?: string; business_type?: string; profile_privacy?: Partial<ProfilePrivacy> }): Promise<User | undefined> => {
         await pool.query(`
             UPDATE users
             SET first_name = $2,
@@ -134,7 +137,7 @@ export const UserModel = {
                 location = $6,
                 business_name = $7,
                 business_type = $8,
-                profile_privacy = COALESCE($9::jsonb, profile_privacy)
+                profile_privacy = COALESCE(profile_privacy, '{}'::jsonb) || COALESCE($9::jsonb, '{}'::jsonb)
             WHERE user_id = $1
         `, [userId, input.first_name, input.last_name, input.contact_number, input.bio,
             input.location, input.business_name, input.business_type,

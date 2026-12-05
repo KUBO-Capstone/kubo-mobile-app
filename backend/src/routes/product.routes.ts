@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth } from "#middleware/auth.middleware";
+import { attachAuth, requireAuth } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
 import {
     createProduct,
@@ -30,7 +30,8 @@ const router = Router();
 router.get('/', getProducts);
 // Before /:id, or "suggestions" would be read as a listing id.
 router.get('/suggestions', getSuggestions);
-router.get('/:id', getProduct);
+// attachAuth: a signed-in buyer also gets how far the seller is.
+router.get('/:id', attachAuth, getProduct);
 // The centers and couriers a buyer can pick on this listing.
 router.get('/:id/fulfillment', getProductFulfillment);
 router.put('/:id/fulfillment', requireAuth, updateProductFulfillment);

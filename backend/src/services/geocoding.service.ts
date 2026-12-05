@@ -1,6 +1,7 @@
 import { DA_REGIONS } from "#market/bantay-presyo";
 import { REGION_CENTROIDS } from "#market/market-areas";
 import { Place, PlaceModel, PlacePoint } from "#models/place.model";
+import { kmBetween } from "#services/trip-estimate";
 
 // Finds where each seller's town is, once, so listings can be plotted on the
 // explore map.
@@ -50,14 +51,6 @@ const isTown = (candidate: Candidate): boolean => candidate.rank >= 12 && candid
 
 // Lower-cased with accents dropped, so "Los Baños" matches "LOS BANOS".
 const fold = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-const kmBetween = (a: PlacePoint, b: PlacePoint): number => {
-    const rad = Math.PI / 180;
-    const dLat = (b.latitude - a.latitude) * rad;
-    const dLon = (b.longitude - a.longitude) * rad;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
-    return 6371 * 2 * Math.asin(Math.sqrt(h));
-};
 
 // "REGION IV-A" and "Region IV-A - CALABARZON" both mean the short label 'Region IV-A'.
 const regionLabel = (region: string): string | undefined => {

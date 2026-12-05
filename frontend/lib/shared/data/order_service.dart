@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import '../../core/constants/api_config.dart';
 import 'api_request.dart';
 import 'review_service.dart';
+import 'trip_estimate.dart';
 
 /// Lifecycle of an order. Mirrors the `orders.order_status` CHECK constraint.
 ///
@@ -79,6 +80,7 @@ class OrderRecord {
     this.shippedAt,
     this.myReview,
     this.theirReview,
+    this.tripEstimate,
   });
 
   factory OrderRecord.fromJson(Map<String, dynamic> json) {
@@ -116,11 +118,16 @@ class OrderRecord {
       updatedAt: DateTime.tryParse(json['updated_at']?.toString() ?? ''),
       myReview: review(json['my_review']),
       theirReview: review(json['their_review']),
+      tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
     );
   }
 
   /// What the signed-in user wrote about the other party; null until then.
   final ReviewRecord? myReview;
+
+  /// About how far the buyer and the seller are from each other. Only on an
+  /// order fetched by itself, and null without an address on either side.
+  final TripEstimate? tripEstimate;
 
   /// What the other party wrote about the signed-in user.
   final ReviewRecord? theirReview;

@@ -10,6 +10,40 @@ import '../../features/login/services/auth_service.dart';
 
 String resolveProfilePhotoUrl(String? photoPath) => resolveMediaUrl(photoPath) ?? '';
 
+/// The two lists behind a profile's Followers and Following numbers. The
+/// names match the API paths.
+enum FollowListKind { followers, following }
+
+/// One account in a Followers or Following list.
+class FollowListEntry {
+  const FollowListEntry({
+    required this.userId,
+    required this.displayName,
+    required this.photoUrl,
+    required this.isFollowing,
+  });
+
+  factory FollowListEntry.fromJson(Map<String, dynamic> json) {
+    final name = '${json['first_name'] ?? ''} ${json['last_name'] ?? ''}'.trim();
+    final photo = json['profile_photo_url']?.toString();
+    return FollowListEntry(
+      userId: (json['user_id'] as num).toInt(),
+      displayName: name.isEmpty ? 'Kubo member' : name,
+      photoUrl: photo == null || photo.isEmpty ? '' : resolveProfilePhotoUrl(photo),
+      isFollowing: json['is_following'] == true,
+    );
+  }
+
+  final int userId;
+  final String displayName;
+
+  /// Ready to load; empty when the account has no photo.
+  final String photoUrl;
+
+  /// Whether the signed-in user follows this account.
+  final bool isFollowing;
+}
+
 class ProfileService {
   ProfileService({http.Client? client}) : _client = client ?? apiClient();
 
@@ -43,6 +77,23 @@ class ProfileService {
       () => following ? _client.post(uri, headers: _authHeaders) : _client.delete(uri, headers: _authHeaders),
     );
     return Map<String, dynamic>.from(readData(response) as Map);
+  }
+
+  /// Who follows [userId] ([FollowListKind.followers]) or whom they follow
+  /// ([FollowListKind.following]), most recent first. Throws with the
+  /// server's message when the account hides its lists from the viewer.
+  Future<List<FollowListEntry>> fetchFollowList(int userId, FollowListKind kind) async {
+    final response = await sendRequest(
+      () => _client.get(
+        Uri.parse('${ApiConfig.baseUrl}/users/$userId/${kind.name}'),
+        headers: _authHeaders,
+      ),
+    );
+    final data = readData(response);
+    if (data is! List) return const [];
+    return [
+      for (final row in data.whereType<Map>()) FollowListEntry.fromJson(Map<String, dynamic>.from(row)),
+    ];
   }
 
   Future<Map<String, dynamic>> updateProfile({

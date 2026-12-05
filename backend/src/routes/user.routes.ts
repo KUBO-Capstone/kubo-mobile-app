@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getUsers, createUser, addUserAddress, addFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser } from "#controllers/user.controller";
+import { getUsers, createUser, addUserAddress, addFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser, getFollowers, getFollowing } from "#controllers/user.controller";
 import { getUserReviews } from "#controllers/review.controller";
 import { getEarnings } from "#controllers/earnings.controller";
 import { getFulfillment, updateFulfillment } from "#controllers/fulfillment.controller";
@@ -26,6 +26,10 @@ router.patch('/:id/profile', requireAuth, requireOwner, updateProfile);
 // The signed-in user follows or unfollows :id.
 router.post('/:id/follow', requireAuth, followUser);
 router.delete('/:id/follow', requireAuth, unfollowUser);
+// Who follows :id, and whom :id follows. Hidden from others when :id turned
+// the lists off (or made the profile private); the owner always sees them.
+router.get('/:id/followers', attachAuth, getFollowers);
+router.get('/:id/following', attachAuth, getFollowing);
 router.get('/:id/reviews', getUserReviews);
 // The seller's figures: only ever for the seller themselves.
 router.get('/:id/earnings', requireAuth, requireOwner, getEarnings);

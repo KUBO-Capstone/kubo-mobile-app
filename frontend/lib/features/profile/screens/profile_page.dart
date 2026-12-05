@@ -29,8 +29,15 @@ import '../../reviews/widgets/review_card.dart';
 import '../widgets/profile_empty_state.dart';
 import '../widgets/profile_header_card.dart';
 import '../widgets/profile_section_tab_bar.dart';
+import '../../../shared/data/profile_service.dart';
+import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import 'edit_profile_page.dart';
 import 'account_settings_page.dart';
+import 'follow_list_page.dart';
+
+/// The Orders tab's filter: every order, the ones the user bought, or the
+/// ones they sold.
+enum OrderSideFilter { all, bought, sold }
 
 /// Profile tab that renders the own-account or visitor profile experience.
 class ProfilePage extends StatefulWidget {
@@ -91,6 +98,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   final ScrollController _scroll = ScrollController();
   final GlobalKey<RefreshIndicatorState> _refreshKey = GlobalKey<RefreshIndicatorState>();
+
+  /// The section tab row, scrolled to by the header's Listings number.
+  final GlobalKey _sectionTabsKey = GlobalKey();
+
+  /// Which side of the deal the Orders tab shows.
+  OrderSideFilter _orderFilter = OrderSideFilter.all;
   StreamSubscription<AppTab>? _reselected;
   late final StreamSubscription<void> _listingsChanged;
   bool _wasActiveTab = true;
@@ -285,6 +298,74 @@ class _ProfilePageState extends State<ProfilePage> {
     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
   }
 
+  // The Following and Followers numbers open their lists. Your own lists
+  // always open; someone else's only while they have not hidden them in
+  // Privacy settings (the server checks too, for a profile loaded before
+  // the change).
+  Future<void> _openFollowList(FollowListKind kind) async {
+    final userId = _profileUserId;
+    if (userId == null) return;
+    final profile = _controller.profile;
+    if (!_controller.isViewingOwnAccount && profile.hidesFollowLists) {
+      await _showUnavailable(
+        title: 'List not available',
+        message: '${profile.displayName} turned off their ${kind.name} list.',
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FollowListPage(
+          userId: userId,
+          displayName: profile.displayName,
+          initialKind: kind,
+          followersCount: profile.followersCount,
+          followingCount: profile.followingCount,
+        ),
+      ),
+    );
+    // Follows and unfollows made from the list change the counts.
+    if (mounted) _controller.loadProfile();
+  }
+
+  // The Listings number jumps to the Listings tab and scrolls it into view.
+  void _showListings() {
+    if (!widget.isOwnProfile && _controller.profile.isPrivate) {
+      _showUnavailable(
+        title: 'Listings not available',
+        message: 'This profile is private. Their listings still show in search and on the map.',
+      );
+      return;
+    }
+    _controller.selectSection(ProfileSection.listings);
+    final tabs = _sectionTabsKey.currentContext;
+    if (tabs == null) return;
+    Scrollable.ensureVisible(
+      tabs,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _showUnavailable({required String title, required String message}) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.white,
+        icon: const Icon(Icons.lock_outline, color: AppColors.gray),
+        title: Text(title),
+        content: Text(message, textAlign: TextAlign.center),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            style: TextButton.styleFrom(foregroundColor: AppColors.green),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // Chats belong to a listing, so messaging a seller means asking about one
   // of theirs: pick it (skipped when there is only one), then open the same
   // thread the listing page's Message button opens.
@@ -326,7 +407,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final page = Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
         bottom: false,
@@ -389,6 +470,9 @@ class _ProfilePageState extends State<ProfilePage> {
                           onMessage: _messageProfile,
                           onChangePhoto: _openEditProfile,
                           onRatingTap: () => _controller.selectSection(ProfileSection.reviews),
+                          onFollowingTap: () => _openFollowList(FollowListKind.following),
+                          onFollowersTap: () => _openFollowList(FollowListKind.followers),
+                          onListingsTap: _showListings,
                         ),
                       ),
                     ],
@@ -432,6 +516,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   )
                 else ...[
                 SliverToBoxAdapter(
+                  key: _sectionTabsKey,
                   child: ProfileSectionTabBar(
                     selectedSection: _controller.selectedSection,
                     showSavedTab: widget.isOwnProfile,
@@ -463,6 +548,9 @@ class _ProfilePageState extends State<ProfilePage> {
       // draws the bar itself; its Profile item leads back to your own.
       bottomNavigationBar: widget.isTabRoot ? null : const KuboBottomNavigationBar.detached(),
     );
+    // The tab's profile scrolls under the shell, which hides its own bar; a
+    // pushed profile hides the bar it draws.
+    return widget.isTabRoot ? page : HideOnScrollScope(child: page);
   }
 
   Widget _buildSectionContent() {
@@ -507,11 +595,45 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     }
 
+    final shown = orders
+        .where((order) => switch (_orderFilter) {
+              OrderSideFilter.all => true,
+              OrderSideFilter.bought => order.isBuyer(userId),
+              OrderSideFilter.sold => !order.isBuyer(userId),
+            })
+        .toList(growable: false);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final order in orders) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<OrderSideFilter>(
+              tooltip: 'Filter orders',
+              initialValue: _orderFilter,
+              onSelected: (filter) => setState(() => _orderFilter = filter),
+              itemBuilder: (_) => [
+                for (final filter in OrderSideFilter.values)
+                  PopupMenuItem(value: filter, child: Text(_orderFilterLabel(filter))),
+              ],
+              child: _PillButton(label: 'Show: ${_orderFilterLabel(_orderFilter)}', fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                _orderFilter == OrderSideFilter.bought
+                    ? 'You have not bought anything yet.'
+                    : 'You have not sold anything yet.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.gray, fontSize: 13),
+              ),
+            ),
+          for (final order in shown) ...[
             OrderCard(
               order: order,
               userId: userId,
@@ -523,6 +645,12 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+
+  String _orderFilterLabel(OrderSideFilter filter) => switch (filter) {
+        OrderSideFilter.all => 'All',
+        OrderSideFilter.bought => 'Bought',
+        OrderSideFilter.sold => 'Sold',
+      };
 
   Widget _buildListingsSection() {
     final listings = _controller.listings;

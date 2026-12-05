@@ -10,6 +10,9 @@ export interface BagsakanCenter {
     longitude: number | null;
 }
 
+// Only centers that are not hidden (deleted_at, migration 011): this is what
+// the picker, the map, fulfillment choices and new offers/orders see. Past
+// deals read the center through their own joins and keep showing its name.
 const centerQuery = `
     SELECT c.center_id,
            c.location_name,
@@ -20,6 +23,7 @@ const centerQuery = `
            a.longitude AS longitude
     FROM bagsakan_centers c
     LEFT JOIN addresses a ON a.address_id = c.address_id
+    WHERE c.deleted_at IS NULL
 `;
 
 function mapCenter(row: Record<string, unknown>): BagsakanCenter {
@@ -38,7 +42,7 @@ export const BagsakanModel = {
     async findAll(query = ''): Promise<BagsakanCenter[]> {
         const normalizedQuery = query.trim().toLowerCase();
         const { rows } = normalizedQuery
-            ? await pool.query(`${centerQuery} WHERE LOWER(c.location_name) LIKE $1 OR LOWER(a.city_municipality) LIKE $1 ORDER BY c.location_name`,
+            ? await pool.query(`${centerQuery} AND (LOWER(c.location_name) LIKE $1 OR LOWER(a.city_municipality) LIKE $1) ORDER BY c.location_name`,
                 [`%${normalizedQuery}%`])
             : await pool.query(`${centerQuery} ORDER BY c.location_name`);
         return rows.map(mapCenter);
@@ -46,7 +50,7 @@ export const BagsakanModel = {
 
     async findById(centerId: number): Promise<BagsakanCenter | undefined> {
         if (!isRowId(centerId)) return undefined;
-        const { rows } = await pool.query(`${centerQuery} WHERE c.center_id = $1`, [centerId]);
+        const { rows } = await pool.query(`${centerQuery} AND c.center_id = $1`, [centerId]);
         return rows[0] ? mapCenter(rows[0]) : undefined;
     },
 };

@@ -47,7 +47,9 @@ void main() {
 
     testWidgets('a short trip is a plain line with no caution', (tester) async {
       await show(tester, const TripEstimate(km: 12.4, minutes: 21));
-      expect(find.text('About 12 km from you · around 20 min by road'), findsOneWidget);
+      expect(find.text('About 12 km from you'), findsOneWidget);
+      expect(find.textContaining('by road'), findsNothing);
+      expect(find.textContaining('Estimate from town'), findsNothing);
       expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
     });
 

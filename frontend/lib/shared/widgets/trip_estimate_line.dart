@@ -23,7 +23,7 @@ class TripEstimateLine extends StatelessWidget {
 
     final summary = trip.sameTown
         ? 'In the same town as $otherParty'
-        : 'About ${trip.kmLabel} from $otherParty · around ${trip.durationLabel} by road';
+        : 'About ${trip.kmLabel} from $otherParty';
     final (String? caution, Color color) = switch (trip.distance) {
       TripDistance.near => (null, AppColors.gray),
       TripDistance.long => ('A long trip for fresh produce. Agree on how it will be packed and kept cool.', _amber),
@@ -67,14 +67,6 @@ class TripEstimateLine extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 4),
-        const Padding(
-          padding: EdgeInsets.only(left: 24),
-          child: Text(
-            'Estimate from town locations, not an exact route.',
-            style: TextStyle(color: AppColors.gray, fontSize: 11),
-          ),
-        ),
       ],
     );
   }

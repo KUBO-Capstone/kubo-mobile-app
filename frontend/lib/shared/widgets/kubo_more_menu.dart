@@ -28,7 +28,13 @@ class KuboMoreMenu extends StatelessWidget {
     this.background = AppColors.white,
     this.elevation = 2,
     this.tooltip = 'More options',
+    this.size,
+    this.iconSize = 24,
   });
+
+  /// Width and height of the disc; null keeps the standard 48.
+  final double? size;
+  final double iconSize;
 
   final List<KuboMenuAction> actions;
 
@@ -40,44 +46,48 @@ class KuboMoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final menu = PopupMenuButton<int>(
+      tooltip: tooltip,
+      iconSize: iconSize,
+      padding: size == null ? const EdgeInsets.all(8) : EdgeInsets.zero,
+      icon: Icon(Icons.more_vert, color: AppColors.black, size: iconSize),
+      position: PopupMenuPosition.under,
+      color: AppColors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (index) => actions[index].onSelected(),
+      itemBuilder:
+          (_) => [
+            for (final (index, action) in actions.indexed)
+              PopupMenuItem<int>(
+                value: index,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(action.icon, size: 20, color: action.isWarning ? Colors.redAccent : AppColors.black),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        action.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: action.isWarning ? Colors.redAccent : AppColors.black,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+    );
     return Material(
       color: background,
       shape: const CircleBorder(),
       elevation: elevation,
       shadowColor: Colors.black26,
-      child: PopupMenuButton<int>(
-        tooltip: tooltip,
-        icon: const Icon(Icons.more_vert, color: AppColors.black),
-        position: PopupMenuPosition.under,
-        color: AppColors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onSelected: (index) => actions[index].onSelected(),
-        itemBuilder: (_) => [
-          for (final (index, action) in actions.indexed)
-            PopupMenuItem<int>(
-              value: index,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(action.icon, size: 20, color: action.isWarning ? Colors.redAccent : AppColors.black),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(
-                      action.label,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: action.isWarning ? Colors.redAccent : AppColors.black,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
+      child: size == null ? menu : SizedBox.square(dimension: size, child: menu),
     );
   }
 }

@@ -124,6 +124,12 @@ void main() {
     await tester.pumpAndSettle();
     final position = tester.state<ScrollableState>(scrollable).position;
     expect(position.pixels, greaterThan(0));
+    // Scrolling down hid the bar; a short scroll back up brings it back.
+    expect(tester.getSize(find.byType(KuboBottomNavigationBar)).height, 0);
+    await tester.drag(scrollable, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getSize(find.byType(KuboBottomNavigationBar)).height, greaterThan(0));
 
     await tester.tap(navItem('Search'));
     await tester.pumpAndSettle();

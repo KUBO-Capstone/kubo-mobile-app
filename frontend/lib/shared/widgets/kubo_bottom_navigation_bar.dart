@@ -7,6 +7,7 @@ import '../../core/widgets/app_svg_icon.dart';
 import '../../features/login/services/auth_service.dart';
 import '../../features/shell/providers/app_shell_controller.dart';
 import '../data/profile_service.dart';
+import 'kubo_hide_on_scroll.dart';
 import 'kubo_image.dart';
 
 /// The app's bottom bar: Home, Search, the "+" create action, Market, Profile.
@@ -69,48 +70,53 @@ class _Bar extends StatelessWidget {
       maxScaleFactor: 1.2,
       child: SafeArea(
         top: false,
-        child: Container(
-          height: 80,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: const BoxDecoration(
-            color: AppColors.white,
-            border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _NavItem(
-                label: 'Home',
-                assetPath: AppIcons.home,
-                isActive: current == AppTab.home,
-                onTap: () => _select(AppTab.home),
-              ),
-              _NavItem(
-                label: 'Search',
-                assetPath: AppIcons.search,
-                isActive: current == AppTab.search,
-                onTap: () => _select(AppTab.search),
-              ),
-              _CenterAction(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onCreatePressed();
-                },
-              ),
-              _NavItem(
-                label: 'Market',
-                assetPath: AppIcons.chartLine,
-                isActive: current == AppTab.market,
-                onTap: () => _select(AppTab.market),
-              ),
-              _NavItem(
-                label: 'Profile',
-                assetPath: AppIcons.user,
-                isActive: current == AppTab.profile,
-                onTap: () => _select(AppTab.profile),
-                icon: _ProfileTabIcon(isActive: current == AppTab.profile),
-              ),
-            ],
+        // Slides away while the page scrolls down and back on the way up;
+        // the system gesture area under it stays clear either way.
+        child: HideOnScroll(
+          edge: HideOnScrollEdge.bottom,
+          child: Container(
+            height: 80,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.white,
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _NavItem(
+                  label: 'Home',
+                  assetPath: AppIcons.home,
+                  isActive: current == AppTab.home,
+                  onTap: () => _select(AppTab.home),
+                ),
+                _NavItem(
+                  label: 'Search',
+                  assetPath: AppIcons.search,
+                  isActive: current == AppTab.search,
+                  onTap: () => _select(AppTab.search),
+                ),
+                _CenterAction(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    onCreatePressed();
+                  },
+                ),
+                _NavItem(
+                  label: 'Market',
+                  assetPath: AppIcons.chartLine,
+                  isActive: current == AppTab.market,
+                  onTap: () => _select(AppTab.market),
+                ),
+                _NavItem(
+                  label: 'Profile',
+                  assetPath: AppIcons.user,
+                  isActive: current == AppTab.profile,
+                  onTap: () => _select(AppTab.profile),
+                  icon: _ProfileTabIcon(isActive: current == AppTab.profile),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
+import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
 import '../../../shared/widgets/kubo_location_badge.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
@@ -239,194 +240,197 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     // The map leaves out sold-out listings, like the explore map.
     final mappable = listings.where((listing) => !listing.isSoldOut).toList(growable: false);
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.green,
-          onRefresh: () => _loadListings(quiet: true, pulled: true),
-          child: CustomScrollView(
-          // Always scrollable, so a short or empty result can still be pulled.
-          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 18, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back),
-                          tooltip: 'Back',
-                          onPressed: () {
-                            Navigator.pop(context);
-                          }
-                        ),
-                        Expanded(
-                          child: KuboSearchField(
-                            controller: _searchController,
-                            onSubmitted: _submitSearch,
-                            onClear: () => _submitSearch(''),
-                          ),
-                        ),
-
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16),
-                      child: Row(
-                        children: [
-                          KuboViewToggleButton(
-                            assetPath: AppIcons.listView,
-                            label: 'List View',
-                            selected: _isListView,
-                            onTap: () => setState(() => _isListView = true),
-                          ),
-                          const SizedBox(width: 14),
-                          KuboViewToggleButton(
-                            assetPath: AppIcons.locationDot,
-                            label: 'Map View',
-                            selected: !_isListView,
-                            onTap: () => setState(() => _isListView = false),
-                          ),
-                          const Spacer(),
-                          InkWell(
-                            onTap: _openLocationSheet,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              child: KuboLocationBadge(label: _locationLabel),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (_focusLocation != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 16, top: 12),
-                        child: InputChip(
-                          avatar: const Icon(
-                            Icons.my_location,
-                            size: 16,
-                            color: AppColors.green,
-                          ),
-                          label: Text(
-                            'Within ${_radiusKm.toStringAsFixed(0)} km of '
-                            '${_focusLocation!.label}',
-                            style: const TextStyle(
-                              color: AppColors.black,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          backgroundColor: AppColors.softBackground,
-                          side: const BorderSide(color: AppColors.border),
-                          onDeleted: _clearLocationFilter,
-                          onPressed: _openLocationSheet,
-                        ),
-                      ),
-
-                    if (_query.trim().isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 16),
-                        child: Text(
-                          'Results for "$_query"',
-                          style: const TextStyle(
-                            color: AppColors.black,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (_isListView)
-              if (_isLoading && listings.isEmpty)
-                const SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  sliver: ListingGridSkeleton.sliver(itemCount: 4),
-                )
-              else if (listings.isEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _loadError ??
-                              (_focusLocation != null
-                                  ? 'No results within ${_radiusKm.toStringAsFixed(0)} km. Try a wider radius.'
-                                  : 'No listings match "$_query" yet. Try a shorter or different word.'),
-                          style: const TextStyle(
-                            color: AppColors.gray,
-                            fontSize: 14,
-                            height: 1.45,
-                          ),
-                        ),
-                        if (_loadError != null)
-                          TextButton(
-                            onPressed: _loadListings,
-                            style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                            child: const Text('Try Again'),
-                          ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  sliver: SliverGrid(
-                    gridDelegate: kuboListingGridDelegate,
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      return KuboListingCard(listing: listings[index]);
-                    }, childCount: listings.length),
-                  ),
-                )
-            else
-              // Same map as the explore tab, minus the bagsakan toggle: a
-              // produce search has nothing to say about drop-off centers.
+    // Scrolling the results down hides the bottom bar, as on the tabs.
+    return HideOnScrollScope(
+      child: Scaffold(
+        backgroundColor: AppColors.white,
+        body: SafeArea(
+          child: RefreshIndicator(
+            color: AppColors.green,
+            onRefresh: () => _loadListings(quiet: true, pulled: true),
+            child: CustomScrollView(
+            // Always scrollable, so a short or empty result can still be pulled.
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(0, 18, 16, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ListingsMap(
-                        listings: mappable,
-                        focusLocation: _focusLocation,
-                        radiusKm: _radiusKm,
-                        minimized: _mapMinimized,
-                        loadError: _loadError,
-                        onToggleMinimized:
-                            () => setState(() => _mapMinimized = !_mapMinimized),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            tooltip: 'Back',
+                            onPressed: () {
+                              Navigator.pop(context);
+                            }
+                          ),
+                          Expanded(
+                            child: KuboSearchField(
+                              controller: _searchController,
+                              onSubmitted: _submitSearch,
+                              onClear: () => _submitSearch(''),
+                            ),
+                          ),
+
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      MapListingCards(listings: mappable, loadError: _loadError),
+                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16),
+                        child: Row(
+                          children: [
+                            KuboViewToggleButton(
+                              assetPath: AppIcons.listView,
+                              label: 'List View',
+                              selected: _isListView,
+                              onTap: () => setState(() => _isListView = true),
+                            ),
+                            const SizedBox(width: 14),
+                            KuboViewToggleButton(
+                              assetPath: AppIcons.locationDot,
+                              label: 'Map View',
+                              selected: !_isListView,
+                              onTap: () => setState(() => _isListView = false),
+                            ),
+                            const Spacer(),
+                            InkWell(
+                              onTap: _openLocationSheet,
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                child: KuboLocationBadge(label: _locationLabel),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      if (_focusLocation != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16, top: 12),
+                          child: InputChip(
+                            avatar: const Icon(
+                              Icons.my_location,
+                              size: 16,
+                              color: AppColors.green,
+                            ),
+                            label: Text(
+                              'Within ${_radiusKm.toStringAsFixed(0)} km of '
+                              '${_focusLocation!.label}',
+                              style: const TextStyle(
+                                color: AppColors.black,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            backgroundColor: AppColors.softBackground,
+                            side: const BorderSide(color: AppColors.border),
+                            onDeleted: _clearLocationFilter,
+                            onPressed: _openLocationSheet,
+                          ),
+                        ),
+
+                      if (_query.trim().isNotEmpty) ...[
+                        const SizedBox(height: 20),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Text(
+                            'Results for "$_query"',
+                            style: const TextStyle(
+                              color: AppColors.black,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          ],
+              if (_isListView)
+                if (_isLoading && listings.isEmpty)
+                  const SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    sliver: ListingGridSkeleton.sliver(itemCount: 4),
+                  )
+                else if (listings.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _loadError ??
+                                (_focusLocation != null
+                                    ? 'No results within ${_radiusKm.toStringAsFixed(0)} km. Try a wider radius.'
+                                    : 'No listings match "$_query" yet. Try a shorter or different word.'),
+                            style: const TextStyle(
+                              color: AppColors.gray,
+                              fontSize: 14,
+                              height: 1.45,
+                            ),
+                          ),
+                          if (_loadError != null)
+                            TextButton(
+                              onPressed: _loadListings,
+                              style: TextButton.styleFrom(foregroundColor: AppColors.green),
+                              child: const Text('Try Again'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    sliver: SliverGrid(
+                      gridDelegate: kuboListingGridDelegate,
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        return KuboListingCard(listing: listings[index]);
+                      }, childCount: listings.length),
+                    ),
+                  )
+              else
+                // Same map as the explore tab, minus the bagsakan toggle: a
+                // produce search has nothing to say about drop-off centers.
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListingsMap(
+                          listings: mappable,
+                          focusLocation: _focusLocation,
+                          radiusKm: _radiusKm,
+                          minimized: _mapMinimized,
+                          loadError: _loadError,
+                          onToggleMinimized:
+                              () => setState(() => _mapMinimized = !_mapMinimized),
+                        ),
+                        const SizedBox(height: 16),
+                        MapListingCards(listings: mappable, loadError: _loadError),
+                      ],
+                    ),
+                  ),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            ],
+            ),
           ),
         ),
+        bottomNavigationBar: const KuboBottomNavigationBar.detached(),
       ),
-      bottomNavigationBar: const KuboBottomNavigationBar.detached(),
     );
   }
 }

@@ -10,6 +10,9 @@ export interface ProfilePrivacy {
     show_bio: boolean;
     show_contact_number: boolean;
     show_location: boolean;
+    // Whether others can open this account's Followers and Following lists.
+    // Settings saved before it existed have no key: the lists are shown.
+    show_follow_lists: boolean;
 }
 
 export interface User {

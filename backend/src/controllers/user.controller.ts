@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { ProfilePrivacy, User, UserModel } from "#models/user.model";
-import { FollowModel } from "#models/follow.model";
+import { FollowDirection, FollowModel } from "#models/follow.model";
 import { OrderModel } from "#models/order.model";
 import { deleteStoredImage } from "#controllers/upload.controller";
 import { signToken } from "#utils/token";
@@ -75,7 +75,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     res.status(201).json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
 };
 
-const fullPrivacy: ProfilePrivacy = { public_profile: true, show_bio: true, show_contact_number: true, show_location: true };
+const fullPrivacy: ProfilePrivacy = { public_profile: true, show_bio: true, show_contact_number: true, show_location: true, show_follow_lists: true };
 
 // What someone other than the owner sees of a profile. An allowlist, so a
 // column added to users later (or email, google_sub) never leaks by default.
@@ -159,6 +159,31 @@ const setFollowing = (following: boolean) => async (req: Request<{ id: string }>
     res.json({ success: true, data: await FollowModel.summary(followeeId, followerId) });
 };
 
+// GET /users/:id/followers and /users/:id/following. The owner always sees
+// their own lists; anyone else only while the profile is public and the
+// owner has not hidden the lists in Privacy settings.
+const listFollows = (direction: FollowDirection) => async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    const userId = Number(req.params.id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+        res.status(400).json({ success: false, message: 'Invalid user ID format' });
+        return;
+    }
+    const user = await UserModel.findById(userId);
+    if (!user) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    const privacy: ProfilePrivacy = { ...fullPrivacy, ...(user.profile_privacy ?? {}) };
+    if (req.authUserId !== userId && (!privacy.public_profile || !privacy.show_follow_lists)) {
+        res.status(403).json({ success: false, message: `${user.first_name} turned off their ${direction} list.` });
+        return;
+    }
+    res.json({ success: true, data: await FollowModel.list(userId, direction, req.authUserId) });
+};
+
+export const getFollowers = listFollows('followers');
+export const getFollowing = listFollows('following');
+
 export const followUser = setFollowing(true);
 export const unfollowUser = setFollowing(false);
 
@@ -179,6 +204,7 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
             show_bio: req.body.profile_privacy.show_bio !== false,
             show_contact_number: req.body.profile_privacy.show_contact_number !== false,
             show_location: req.body.profile_privacy.show_location !== false,
+            show_follow_lists: req.body.profile_privacy.show_follow_lists !== false,
         }
         : undefined;
     if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !contactNumber) {

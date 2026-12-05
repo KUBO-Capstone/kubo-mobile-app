@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
+import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
 import '../../shell/providers/app_shell_controller.dart';
 import '../providers/market_watch_controller.dart';
@@ -128,6 +129,12 @@ class _MarketPageState extends State<MarketPage> {
     }
     final groups = _controller.grouped;
     if (groups.isEmpty) {
+      // The list is gone, so nothing can be scrolled up to bring back bars
+      // it hid: show them once this frame is drawn.
+      final bars = HideOnScrollScope.maybeOf(context);
+      if (bars != null && !bars.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => bars.show());
+      }
       return const _Message(text: 'No market products match that search.');
     }
     return RefreshIndicator(

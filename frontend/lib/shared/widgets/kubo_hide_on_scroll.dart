@@ -83,9 +83,18 @@ class _HideOnScrollScopeState extends State<HideOnScrollScope> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    return NotificationListener<ScrollNotification>(
+    return NotificationListener<Notification>(
       onNotification: (notification) {
-        controller.handleScroll(notification);
+        if (notification is ScrollNotification) {
+          controller.handleScroll(notification);
+        } else if (notification is ScrollMetricsNotification) {
+          // A list that shrinks (a filter, a search) can land back at the
+          // top without any scrolling: the bars come back then too.
+          final metrics = notification.metrics;
+          if (metrics.axis == Axis.vertical && metrics.pixels <= metrics.minScrollExtent && !controller.value) {
+            controller.show();
+          }
+        }
         return false;
       },
       child: _HideOnScrollInherited(controller: controller, child: widget.child),

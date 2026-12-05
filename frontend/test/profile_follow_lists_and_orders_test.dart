@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/notification/screens/notification_page.dart';
 import 'package:frontend/features/profile/screens/follow_list_page.dart';
@@ -126,6 +129,70 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(FollowListPage), findsOneWidget);
       expect(find.text('Maria Santos'), findsOneWidget);
+    });
+
+    testWidgets('a refresh that fails shows the error, not the old rows', (tester) async {
+      var hidden = false;
+      final api = FakeApi({
+        'GET /users/99/followers': (_) => hidden
+            ? http.Response(
+                jsonEncode({'success': false, 'message': 'Maria turned off their followers list.'}),
+                403,
+                headers: {'content-type': 'application/json'},
+              )
+            : followers(),
+        'GET /users/99/following': (_) => <Object>[],
+      });
+      await api.run(() async {
+        await tester.pumpWidget(const MaterialApp(home: FollowListPage(userId: 99, displayName: 'Maria Santos')));
+        await tester.pumpAndSettle();
+        expect(find.text('Ana Reyes'), findsOneWidget);
+
+        hidden = true;
+        await tester.fling(find.text('Ana Reyes'), const Offset(0, 400), 1000);
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('Ana Reyes'), findsNothing);
+      expect(find.text('Maria turned off their followers list.'), findsOneWidget);
+    });
+
+    testWidgets('closing a profile opened from one tab reloads both tabs', (tester) async {
+      final api = FakeApi({
+        'GET /users/99/followers': (_) => followers(),
+        'GET /users/99/following': (_) => <Object>[],
+        'GET /users/12/profile': (_) => {
+              'user_id': 12,
+              'first_name': 'Ana',
+              'last_name': 'Reyes',
+              'followers_count': 0,
+              'following_count': 0,
+              'is_following': true,
+              'profile_privacy': privacy(),
+            },
+      });
+      int asked(String list) => api.requests.where((r) => r.url.path == '/api/users/99/$list').length;
+
+      await api.run(() async {
+        await tester.pumpWidget(const MaterialApp(home: FollowListPage(userId: 99, displayName: 'Maria Santos')));
+        await tester.pumpAndSettle();
+        // Open the Following tab once so it is built and kept, then go back.
+        await tester.tap(find.widgetWithText(Tab, 'Following'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(Tab, 'Followers'));
+        await tester.pumpAndSettle();
+        expect(asked('followers'), 1);
+        expect(asked('following'), 1);
+
+        await tester.tap(find.text('Ana Reyes'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfilePage), findsOneWidget);
+        Navigator.of(tester.element(find.byType(ProfilePage))).pop();
+        await tester.pumpAndSettle();
+      });
+
+      expect(asked('followers'), 2);
+      expect(asked('following'), 2);
     });
   });
 

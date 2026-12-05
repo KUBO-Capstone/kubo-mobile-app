@@ -9,7 +9,7 @@ import 'profile_page.dart';
 /// The accounts behind a profile's Followers and Following numbers, one tab
 /// each. Opened on the tab whose number was tapped; a row opens that
 /// account's profile.
-class FollowListPage extends StatelessWidget {
+class FollowListPage extends StatefulWidget {
   const FollowListPage({
     super.key,
     required this.userId,
@@ -31,14 +31,31 @@ class FollowListPage extends StatelessWidget {
   final int? followingCount;
 
   @override
+  State<FollowListPage> createState() => _FollowListPageState();
+}
+
+class _FollowListPageState extends State<FollowListPage> {
+  /// Goes up whenever a profile opened from either tab is closed: a follow
+  /// or unfollow there can change both lists, so both tabs load again.
+  final ValueNotifier<int> _changes = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _changes.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     String tabLabel(String label, int? count) => count == null ? label : '$count $label';
+    final followersCount = widget.followersCount;
+    final followingCount = widget.followingCount;
     return DefaultTabController(
       length: FollowListKind.values.length,
-      initialIndex: initialKind.index,
+      initialIndex: widget.initialKind.index,
       child: Scaffold(
         backgroundColor: AppColors.white,
-        appBar: KuboPageAppBar(title: displayName),
+        appBar: KuboPageAppBar(title: widget.displayName),
         body: Column(
           children: [
             TabBar(
@@ -55,7 +72,8 @@ class FollowListPage extends StatelessWidget {
             Expanded(
               child: TabBarView(
                 children: [
-                  for (final kind in FollowListKind.values) _FollowListView(userId: userId, kind: kind),
+                  for (final kind in FollowListKind.values)
+                    _FollowListView(userId: widget.userId, kind: kind, changes: _changes),
                 ],
               ),
             ),
@@ -67,10 +85,13 @@ class FollowListPage extends StatelessWidget {
 }
 
 class _FollowListView extends StatefulWidget {
-  const _FollowListView({required this.userId, required this.kind});
+  const _FollowListView({required this.userId, required this.kind, required this.changes});
 
   final int userId;
   final FollowListKind kind;
+
+  /// Bumped when a profile opened from either tab closes.
+  final ValueNotifier<int> changes;
 
   @override
   State<_FollowListView> createState() => _FollowListViewState();
@@ -81,32 +102,43 @@ class _FollowListViewState extends State<_FollowListView> with AutomaticKeepAliv
   List<FollowListEntry>? _entries;
   String? _error;
 
+  /// Goes up with each load, so only the latest one's answer is shown.
+  int _generation = 0;
+
   @override
   bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
+    widget.changes.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
+    widget.changes.removeListener(_load);
     _service.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
     try {
       final entries = await _service.fetchFollowList(widget.userId, widget.kind);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _entries = entries;
         _error = null;
       });
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (!mounted || generation != _generation) return;
+      // The rows on screen may be what the error is about (the lists were
+      // just hidden), so the error replaces them.
+      setState(() {
+        _entries = null;
+        _error = error.toString().replaceFirst('Exception: ', '');
+      });
     }
   }
 
@@ -116,8 +148,10 @@ class _FollowListViewState extends State<_FollowListView> with AutomaticKeepAliv
         builder: (_) => ProfilePage.forSeller(sellerId: entry.userId, sellerName: entry.displayName),
       ),
     );
-    // A follow or unfollow from that profile changes this list.
-    if (mounted) _load();
+    // A follow or unfollow from that profile can change both lists. The
+    // other tab, kept alive, loads again too; one not built yet loads when
+    // first opened.
+    if (mounted) widget.changes.value++;
   }
 
   @override

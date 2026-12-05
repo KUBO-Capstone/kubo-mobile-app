@@ -196,16 +196,17 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
     const location = typeof req.body.location === 'string' ? req.body.location.trim() : '';
     const businessName = typeof req.body.business_name === 'string' ? req.body.business_name.trim() : '';
     const businessType = typeof req.body.business_type === 'string' ? req.body.business_type.trim() : '';
-    // Left out (Edit Profile sends no privacy), the saved settings stay as
-    // they are; it used to reset them all to visible.
-    const profilePrivacy: ProfilePrivacy | undefined = typeof req.body.profile_privacy === 'object' && req.body.profile_privacy !== null
-        ? {
-            public_profile: req.body.profile_privacy.public_profile !== false,
-            show_bio: req.body.profile_privacy.show_bio !== false,
-            show_contact_number: req.body.profile_privacy.show_contact_number !== false,
-            show_location: req.body.profile_privacy.show_location !== false,
-            show_follow_lists: req.body.profile_privacy.show_follow_lists !== false,
-        }
+    // Only the settings sent change; the rest keep their saved value (or the
+    // visible default when never saved). Left out entirely (Edit Profile
+    // sends no privacy), nothing changes. An app that predates a setting
+    // must not switch it back on.
+    const sentPrivacy = typeof req.body.profile_privacy === 'object' && req.body.profile_privacy !== null
+        ? req.body.profile_privacy as Record<string, unknown>
+        : undefined;
+    const profilePrivacy: Partial<ProfilePrivacy> | undefined = sentPrivacy
+        ? Object.fromEntries((Object.keys(fullPrivacy) as (keyof ProfilePrivacy)[])
+            .filter((key) => key in sentPrivacy)
+            .map((key) => [key, sentPrivacy[key] !== false]))
         : undefined;
     if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !contactNumber) {
         res.status(400).json({ success: false, message: 'Name and contact number are required' });

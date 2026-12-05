@@ -77,7 +77,17 @@ const presentAll = async (orders: Order[], viewerId: number) => {
     });
 };
 
-const present = async (order: Order, viewerId: number) => (await presentAll([order], viewerId))[0];
+// One order, as GET /orders/:id and every action answer with it, so the page
+// that shows the answer keeps everything GET gave it. Adds about how far
+// apart the buyer and seller are; null when either town is unknown.
+const present = async (order: Order, viewerId: number) => {
+    const [[shown], buyerPoint, sellerPoint] = await Promise.all([
+        presentAll([order], viewerId),
+        PlaceModel.homePoint(order.buyer_id),
+        PlaceModel.sellerPoint(order.seller_id),
+    ]);
+    return { ...shown, trip_estimate: tripBetween(buyerPoint, sellerPoint) };
+};
 
 // Someone acted on the order between our read and our write (the other
 // party, or a second tap), so it is no longer in the state that was checked.
@@ -105,12 +115,7 @@ export const getOrder = async (req: Request, res: Response): Promise<void> => {
         res.status(403).json({ success: false, message: 'You are not part of this order' });
         return;
     }
-    // Both sides see about how far apart they are; null when either town is unknown.
-    const [buyerPoint, sellerPoint] = await Promise.all([
-        PlaceModel.homePoint(order.buyer_id),
-        PlaceModel.sellerPoint(order.seller_id),
-    ]);
-    res.json({ success: true, data: { ...(await present(order, userId)), trip_estimate: tripBetween(buyerPoint, sellerPoint) } });
+    res.json({ success: true, data: await present(order, userId) });
 };
 
 // Buyer turns an accepted offer into an order by choosing how to get the

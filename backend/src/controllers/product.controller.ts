@@ -15,6 +15,8 @@ import {
 import { authUserId } from "#middleware/auth.middleware";
 import { deleteStoredImage, storedImageExists, toStoredMediaUrl } from "#controllers/upload.controller";
 import { queuePlaceLookups } from "#services/geocoding.service";
+import { tripBetween } from "#services/trip-estimate";
+import { PlaceModel } from "#models/place.model";
 
 const categories = new Set<string>(productCategories);
 const units = new Set<string>(productUnits);
@@ -182,7 +184,13 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
         res.status(404).json({ success: false, message: 'Listing not found' });
         return;
     }
-    res.json({ success: true, data: product });
+    // For a signed-in buyer, about how far the seller is. Left out for the
+    // seller's own listing, for guests, and when either town is unknown.
+    const viewerId = req.authUserId;
+    const tripEstimate = viewerId && viewerId !== product.seller_id && product.latitude !== null && product.longitude !== null
+        ? tripBetween(await PlaceModel.homePoint(viewerId), { latitude: product.latitude, longitude: product.longitude })
+        : null;
+    res.json({ success: true, data: { ...product, trip_estimate: tripEstimate } });
 };
 
 // Stores the photos for a listing that is about to be created or edited and

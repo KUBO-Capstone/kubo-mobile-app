@@ -18,6 +18,7 @@ import '../widgets/order_card.dart';
 import '../widgets/order_status_steps.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_photo_viewer.dart';
+import '../../../shared/widgets/trip_estimate_line.dart';
 import 'hand_over_page.dart';
 
 /// One order: what was agreed, how it changes hands, where it stands, and
@@ -289,6 +290,10 @@ class _OrderPageState extends State<OrderPage> {
             ],
             if (order.shippedAt != null)
               _Row(order.isMeetup ? 'Dropped Off' : 'Shipped', formatDate(order.shippedAt)),
+            if (order.tripEstimate != null) ...[
+              const SizedBox(height: 8),
+              TripEstimateLine(estimate: order.tripEstimate, otherParty: isBuyer ? 'the seller' : 'the buyer'),
+            ],
             if (order.handoverPhotos.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(

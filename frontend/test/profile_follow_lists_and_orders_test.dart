@@ -165,19 +165,26 @@ void main() {
       });
 
       expect(find.byType(OrderCard), findsNWidgets(2));
+      // A dropdown now, not a row of chips.
+      expect(find.text('Bought'), findsNothing);
 
-      await tester.tap(find.text('Bought'));
-      await tester.pumpAndSettle();
+      Future<void> choose(String current, String option) async {
+        await tester.tap(find.text('Show: $current'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(option).last);
+        await tester.pumpAndSettle();
+      }
+
+      await choose('All', 'Bought');
+      expect(find.text('Show: Bought'), findsOneWidget);
       expect(find.text('Mango'), findsOneWidget);
       expect(find.text('Rice'), findsNothing);
 
-      await tester.tap(find.text('Sold'));
-      await tester.pumpAndSettle();
+      await choose('Bought', 'Sold');
       expect(find.text('Mango'), findsNothing);
       expect(find.text('Rice'), findsOneWidget);
 
-      await tester.tap(find.text('All'));
-      await tester.pumpAndSettle();
+      await choose('Sold', 'All');
       expect(find.byType(OrderCard), findsNWidgets(2));
     });
   });

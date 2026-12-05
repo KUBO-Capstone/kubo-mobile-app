@@ -608,21 +608,18 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              for (final filter in OrderSideFilter.values) ...[
-                _FilterChoice(
-                  label: switch (filter) {
-                    OrderSideFilter.all => 'All',
-                    OrderSideFilter.bought => 'Bought',
-                    OrderSideFilter.sold => 'Sold',
-                  },
-                  selected: _orderFilter == filter,
-                  onTap: () => setState(() => _orderFilter = filter),
-                ),
-                const SizedBox(width: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<OrderSideFilter>(
+              tooltip: 'Filter orders',
+              initialValue: _orderFilter,
+              onSelected: (filter) => setState(() => _orderFilter = filter),
+              itemBuilder: (_) => [
+                for (final filter in OrderSideFilter.values)
+                  PopupMenuItem(value: filter, child: Text(_orderFilterLabel(filter))),
               ],
-            ],
+              child: _PillButton(label: 'Show: ${_orderFilterLabel(_orderFilter)}', fontSize: 12),
+            ),
           ),
           const SizedBox(height: 14),
           if (shown.isEmpty)
@@ -648,6 +645,12 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+
+  String _orderFilterLabel(OrderSideFilter filter) => switch (filter) {
+        OrderSideFilter.all => 'All',
+        OrderSideFilter.bought => 'Bought',
+        OrderSideFilter.sold => 'Sold',
+      };
 
   Widget _buildListingsSection() {
     final listings = _controller.listings;

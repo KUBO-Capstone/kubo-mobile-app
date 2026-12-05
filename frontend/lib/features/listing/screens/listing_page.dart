@@ -19,6 +19,7 @@ import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
+import '../../../shared/widgets/trip_estimate_line.dart';
 import '../../chat/screens/chat_page.dart';
 import '../../login/services/auth_service.dart';
 import '../../report/screens/report_target_page.dart';
@@ -351,6 +352,10 @@ class _ListingPageState extends State<ListingPage> {
                                     value: listing.locationLabel,
                                   ),
                                   const SizedBox(height: 8),
+                                  if (!isOwner && listing.tripEstimate != null) ...[
+                                    TripEstimateLine(estimate: listing.tripEstimate, otherParty: 'you'),
+                                    const SizedBox(height: 8),
+                                  ],
                                   if (listing.availableQuantity != null) ...[
                                     ListingInfoRow(
                                       icon: Icons.inventory_2_outlined,

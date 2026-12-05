@@ -8,6 +8,8 @@ import { ReviewModel } from "#models/review.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { sendChatMessage } from "#services/chat.service";
 import { isUniqueViolation } from "#database/pg";
+import { PlaceModel } from "#models/place.model";
+import { tripBetween } from "#services/trip-estimate";
 
 // Mounted behind requireAuth: the acting user is always authUserId(res).
 
@@ -103,7 +105,12 @@ export const getOrder = async (req: Request, res: Response): Promise<void> => {
         res.status(403).json({ success: false, message: 'You are not part of this order' });
         return;
     }
-    res.json({ success: true, data: await present(order, userId) });
+    // Both sides see about how far apart they are; null when either town is unknown.
+    const [buyerPoint, sellerPoint] = await Promise.all([
+        PlaceModel.homePoint(order.buyer_id),
+        PlaceModel.sellerPoint(order.seller_id),
+    ]);
+    res.json({ success: true, data: { ...(await present(order, userId)), trip_estimate: tripBetween(buyerPoint, sellerPoint) } });
 };
 
 // Buyer turns an accepted offer into an order by choosing how to get the

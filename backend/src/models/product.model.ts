@@ -70,7 +70,7 @@ export const sellerPlaceJoins = `
 
 // A farm address is plotted where it is. A seller without one is plotted at
 // their town's point, never at the coordinates of their own address.
-const hasFarmPoint = `fp.farmer_id IS NOT NULL AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
+export const hasFarmPoint = `fp.farmer_id IS NOT NULL AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
 
 // Exported so other models (saved listings) can list products in exactly the
 // shape the explore grid gets; keep the two in step.

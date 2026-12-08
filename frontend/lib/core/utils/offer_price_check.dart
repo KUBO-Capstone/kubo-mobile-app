@@ -24,18 +24,24 @@ class OfferPriceThresholds {
 /// [thresholds] of both the asking price and the market price (each is
 /// skipped when unknown). The asking price is checked first, since that is
 /// the figure the other side set.
+///
+/// [marketUnit] is what the market price is per. When it is not [unit] the
+/// market check is skipped, as MarketReferenceLine does: a per-piece offer
+/// says nothing against a per-kg price.
 String? offerPriceWarning({
   required double? price,
   required double? asking,
   double? market,
+  String? marketUnit,
   String unit = 'unit',
   bool askingIsMine = false,
   OfferPriceThresholds thresholds = const OfferPriceThresholds(),
 }) {
   if (price == null || price <= 0) return null;
   final askingLabel = askingIsMine ? 'your asking price' : 'the asking price';
+  final comparableMarket = marketUnit == null || marketUnit == unit ? market : null;
   return _compare(price, asking, askingLabel, unit, thresholds, outcome: askingIsMine ? null : 'The seller may decline it.') ??
-      _compare(price, market, 'the market price', unit, thresholds);
+      _compare(price, comparableMarket, 'the market price', unit, thresholds);
 }
 
 String? _compare(

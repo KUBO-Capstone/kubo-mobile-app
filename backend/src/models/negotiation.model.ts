@@ -196,6 +196,22 @@ const closeActiveStep = async (q: Queryable, negotiationId: number, status: Excl
         [negotiationId, status]);
 };
 
+// What an accept or a withdrawal was checked against. [offer_id] is the
+// history entry the person confirmed, which the app sends: the same terms can
+// come back as a different offer (withdrawn, then countered again), and
+// only the one they saw may be taken. Left out by older apps.
+export type ExpectedOffer = Pick<Negotiation, 'status' | 'offered_price' | 'offered_quantity'> & { offer_id?: number };
+
+// With the negotiation row locked, so no counter or withdrawal can slip in,
+// is [offerId] still the offer on the table? True when none was given.
+const isStillOnTable = async (q: Queryable, negotiationId: number, offerId: number | undefined): Promise<boolean> => {
+    if (offerId === undefined) return true;
+    const { rows } = await q.query(
+        `SELECT 1 FROM negotiation_offers WHERE negotiation_id = $1 AND offer_id = $2 AND status = 'active'`,
+        [negotiationId, offerId]);
+    return rows.length > 0;
+};
+
 export const NegotiationModel = {
     async findById(negotiationId: number, q: Queryable = pool): Promise<Negotiation | undefined> {
         if (!isRowId(negotiationId)) return undefined;
@@ -307,7 +323,7 @@ export const NegotiationModel = {
     // is locked while they are counted, so two taps cannot both get through.
     async withdraw(
         negotiationId: number,
-        expected: Pick<Negotiation, 'status' | 'offered_price' | 'offered_quantity'>,
+        expected: ExpectedOffer,
         actorId: number,
         limit: number,
     ): Promise<WithdrawResult> {
@@ -317,7 +333,7 @@ export const NegotiationModel = {
                 WHERE negotiation_id = $1 AND status = $2 AND offered_price = $3 AND offered_quantity = $4
                 FOR UPDATE
             `, [negotiationId, expected.status, expected.offered_price, expected.offered_quantity]);
-            if (!current) return { refused: 'changed' };
+            if (!current || !(await isStillOnTable(client, negotiationId, expected.offer_id))) return { refused: 'changed' };
             // 'pending' waits on the seller, so the buyer made the offer on
             // the table; 'countered' the seller.
             const madeBy = current.status === 'pending' ? Number(current.buyer_id) : Number(current.seller_id);
@@ -405,7 +421,7 @@ export const NegotiationModel = {
     // compared, and the stock is only taken if it is there.
     async accept(
         negotiationId: number,
-        expected: Pick<Negotiation, 'status' | 'offered_price' | 'offered_quantity'>,
+        expected: ExpectedOffer,
         acceptedBy: number,
     ): Promise<DealResult> {
         return withTransaction(async (client) => {
@@ -416,7 +432,7 @@ export const NegotiationModel = {
                 WHERE negotiation_id = $1 AND status = $2 AND offered_price = $3 AND offered_quantity = $4
                 FOR UPDATE
             `, [negotiationId, expected.status, expected.offered_price, expected.offered_quantity]);
-            if (!offer) return { refused: 'changed' };
+            if (!offer || !(await isStillOnTable(client, negotiationId, expected.offer_id))) return { refused: 'changed' };
 
             const method = offer.delivery_method as DeliveryMethod | null;
             if (method) {

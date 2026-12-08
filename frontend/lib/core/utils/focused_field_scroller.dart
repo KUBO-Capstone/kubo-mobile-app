@@ -57,6 +57,18 @@ class FocusedFieldScroller with WidgetsBindingObserver {
   }
 }
 
+/// [ensureFieldVisible] for the field under [key], once the frame being
+/// built is laid out: a form calls this as it marks its problems, and the
+/// error text it is about to show changes where everything sits. The form
+/// must build every field (a Column, not a lazy ListView), or one far down
+/// has no context to scroll to.
+void ensureFieldVisibleAfterLayout(GlobalKey key) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final context = key.currentContext;
+    if (context != null && context.mounted) ensureFieldVisible(context);
+  });
+}
+
 /// Scrolls the nearest vertical scroll view around [context] so it is in the
 /// middle of the visible area. Horizontal scrollers (photo strips, chips) are
 /// skipped, so nothing jumps sideways.

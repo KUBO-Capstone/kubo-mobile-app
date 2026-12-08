@@ -12,6 +12,7 @@ import 'package:frontend/shared/data/fulfillment_service.dart';
 import 'package:frontend/shared/data/order_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
 import 'package:frontend/shared/widgets/kubo_photo_viewer.dart';
+import 'package:frontend/shared/widgets/photo_picker_strip.dart';
 
 import 'support/fake_api.dart';
 
@@ -245,6 +246,57 @@ void main() {
     expect(find.text('Please select the courier you handed it to.'), findsNothing);
     await submit(tester, 'Mark as Shipped');
     expect(shipped?.courierName, 'Ninja Van');
+  });
+
+  testWidgets('Undo does not put a removed photo back past the limit', (tester) async {
+    AuthService.currentUser = Map<String, dynamic>.of(seller);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: HandOverPage(
+        order: OrderRecord.fromJson(order()),
+        uploadPhotos: (_) async => const <String>[],
+        ship: (_) async => null,
+      ),
+    ));
+    Future<void> addPhoto() async {
+      // The courier list pushes the photo strip below the fold.
+      await tester.scrollUntilVisible(
+        find.text('Photo of the produce (optional)'),
+        200,
+        scrollable: find.descendant(of: find.byType(HandOverPage), matching: find.byType(Scrollable)).first,
+      );
+      // The add tile comes after the photos, along the sideways strip.
+      await tester.scrollUntilVisible(
+        find.text('+ Add Photo'),
+        100,
+        scrollable: find.descendant(of: find.byType(PhotoPickerStrip), matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Add Photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take a Photo'));
+      await tester.pumpAndSettle();
+    }
+
+    for (var i = 0; i < maxHandoverPhotos; i++) {
+      await addPhoto();
+    }
+    expect(find.text('5/5'), findsOneWidget);
+
+    // The × on the last photo, the one in view.
+    await tester.tap(find.descendant(of: find.byType(PhotoPickerStrip), matching: find.byIcon(Icons.close)).last);
+    await tester.pumpAndSettle();
+    expect(find.text('4/5'), findsOneWidget);
+    // The freed place is taken before the Undo is tapped.
+    await addPhoto();
+    expect(find.text('5/5'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('5/5'), findsOneWidget);
+    expect(find.text('An order can have up to 5 photos.'), findsOneWidget);
   });
 
   testWidgets('once handed over, the courier shows as text and cannot be changed', (tester) async {

@@ -311,7 +311,9 @@ class NegotiationService {
   /// Accept, decline, counter, withdraw or cancel. `price`, `quantity` and
   /// `fulfillment` are only read for a counter; `reason` only for a seller's
   /// decline. A withdrawal past the limit is refused with the server's
-  /// explanation.
+  /// explanation. [offerId] is the offer the user confirmed (see
+  /// [ConversationRecord.activeOfferId]); an accept or withdrawal is refused
+  /// if another has taken its place since.
   Future<NegotiationRecord> respond({
     required int negotiationId,
     required NegotiationAction action,
@@ -319,6 +321,7 @@ class NegotiationService {
     double? quantity,
     OfferFulfillment? fulfillment,
     DeclineReason? reason,
+    int? offerId,
   }) async {
     final response = await sendRequest(
       () => _client.patch(
@@ -330,6 +333,7 @@ class NegotiationService {
           if (quantity != null) 'offered_quantity': quantity,
           ...?fulfillment?.toJson(),
           if (reason != null) 'reason': reason.key,
+          if (offerId != null) 'offer_id': offerId,
         }),
       ),
     );

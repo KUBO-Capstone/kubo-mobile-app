@@ -92,12 +92,14 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     final target = NotificationTarget.fromJson(payload['target']);
     final conversationId = target?.conversationId;
     if (target != null && !target.opensOrder && conversationId != null && ChatPage.isShowing(conversationId)) return;
-    final context = _navigatorKey.currentContext;
+    // The Navigator's own overlay: there is none above the Navigator, so
+    // looking one up from the navigator's context would find nothing.
+    final overlay = _navigatorKey.currentState?.overlay;
     final title = payload['title']?.toString() ?? '';
-    if (context == null || title.isEmpty || AuthService.currentUserId == null) return;
+    if (overlay == null || title.isEmpty || AuthService.currentUserId == null) return;
     final type = target?.type;
-    KuboTopBanner.show(
-      context,
+    KuboTopBanner.showOn(
+      overlay,
       title: title,
       message: payload['message']?.toString() ?? '',
       icon: switch (type) {
@@ -108,6 +110,7 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
       },
       actionLabel: target == null ? null : 'View',
       onAction: target == null ? null : () => NotificationRouter.open(target),
+      destination: target,
       tapToAct: target != null,
     );
   }

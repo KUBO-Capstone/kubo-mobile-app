@@ -105,6 +105,14 @@ class SavedListingsController extends ChangeNotifier {
     }
   }
 
+  /// Saves [listing] unless it already is: the Undo after unsaving, which
+  /// must not unsave it again if it was saved meanwhile (another heart, a
+  /// second tap). Returns true once saved, or null when the server refused.
+  Future<bool?> ensureSaved(SyntheticListingRecord listing) async {
+    if (isSaved(listing.productId)) return true;
+    return toggle(listing);
+  }
+
   void _apply(SyntheticListingRecord listing, {required bool saved}) {
     final productId = listing.productId!;
     if (saved) {

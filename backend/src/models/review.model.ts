@@ -127,13 +127,15 @@ export const ReviewModel = {
     // A grower's reviews for one produce: what buyers said about this
     // seller's orders of that crop, across every listing of it ("this
     // grower's tomatoes"), not their overall rating. The crop is matched on
-    // its name, trimmed and ignoring case, the way search groups listings.
-    // Only buyers' reviews count; a seller's review is about the buyer.
+    // the name it was bought under (order_items keeps it, so renaming a
+    // listing later does not move its reviews), trimmed and ignoring case,
+    // the way search groups listings. Only buyers' reviews count; a
+    // seller's review is about the buyer.
     async findForProduce(sellerId: number, cropName: string): Promise<Review[]> {
         const { rows } = await pool.query(`
             ${reviewQuery}
             WHERE r.reviewee_id = $1 AND o.seller_id = $1 AND o.buyer_id = r.reviewer_id
-              AND lower(btrim(p.crop_name)) = lower(btrim($2))
+              AND lower(btrim(oi.product_name)) = lower(btrim($2))
             ORDER BY r.created_at DESC, r.review_id DESC
         `, [sellerId, cropName]);
         return rows.map(mapReview);
@@ -145,9 +147,8 @@ export const ReviewModel = {
             FROM reviews r
             JOIN orders o ON o.order_id = r.order_id
             JOIN order_items oi ON oi.order_id = r.order_id
-            JOIN products p ON p.product_id = oi.product_id
             WHERE r.reviewee_id = $1 AND o.seller_id = $1 AND o.buyer_id = r.reviewer_id
-              AND lower(btrim(p.crop_name)) = lower(btrim($2))
+              AND lower(btrim(oi.product_name)) = lower(btrim($2))
             GROUP BY r.rating
         `, [sellerId, cropName]);
         return toSummary(rows);

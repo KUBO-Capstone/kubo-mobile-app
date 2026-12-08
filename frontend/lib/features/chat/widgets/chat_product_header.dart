@@ -10,13 +10,15 @@ import 'counter_offer_dialog.dart';
 
 /// Sends a response to the offer on the table. [fulfillment] only goes with
 /// a counter that changes the handover; [reason] only with a seller's
-/// decline.
+/// decline; [offerId] with an accept or withdrawal, naming the offer the
+/// confirm dialog showed.
 typedef OfferResponder = void Function(
   NegotiationAction action, {
   double? price,
   double? quantity,
   OfferFulfillment? fulfillment,
   DeclineReason? reason,
+  int? offerId,
 });
 
 /// Listing card pinned above the thread, with the active offer card under
@@ -200,6 +202,9 @@ class _OfferControl extends StatelessWidget {
   Future<void> _accept(BuildContext context) async {
     final offer = conversation.negotiation;
     if (offer == null) return;
+    // The offer these terms belong to. If the other side swaps it while the
+    // dialog is open, the server refuses rather than accept the new one.
+    final offerId = conversation.activeOfferId;
     final handover = offer.fulfillment;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -231,7 +236,7 @@ class _OfferControl extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) onRespond(NegotiationAction.accept);
+    if (confirmed == true) onRespond(NegotiationAction.accept, offerId: offerId);
   }
 
   // A seller says why before the decline goes through; a buyer turning a
@@ -249,6 +254,9 @@ class _OfferControl extends StatelessWidget {
   // Withdrawals are limited per listing, so say how many are left and what
   // happens to the negotiation before taking the offer back.
   Future<void> _withdraw(BuildContext context) async {
+    // Only the offer this dialog describes is withdrawn; if it is no longer
+    // the one on the table by the time it is confirmed, the server refuses.
+    final offerId = conversation.activeOfferId;
     final left = conversation.withdrawalsLeft;
     final previous = conversation.offerBeforeCurrent;
     final isCounter = conversation.isSeller(userId) || previous != null;
@@ -298,7 +306,7 @@ class _OfferControl extends StatelessWidget {
             ],
           ),
     );
-    if (confirmed == true) onRespond(NegotiationAction.withdraw);
+    if (confirmed == true) onRespond(NegotiationAction.withdraw, offerId: offerId);
   }
 
   // Calling off an agreed deal lets the other person down, so ask first.

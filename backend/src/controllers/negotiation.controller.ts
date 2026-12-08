@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import {
     DECLINE_REASONS,
     DeclineReason,
+    ExpectedOffer,
     Fulfillment,
     Negotiation,
     NegotiationModel,
@@ -333,6 +334,19 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
     const awaitingSeller = negotiation.status === 'pending';
     const isMyTurn = awaitingSeller ? isSeller : isBuyer;
 
+    // The offer the person confirmed in the app (offer_id, an
+    // offer_history entry). Accept and withdraw only go through while that
+    // offer is still the one on the table; older apps send none.
+    let expected: ExpectedOffer = negotiation;
+    if (body.offer_id !== undefined && body.offer_id !== null) {
+        const offerId = readId(body.offer_id);
+        if (!offerId) {
+            res.status(400).json({ success: false, message: 'offer_id must be a positive whole number' });
+            return;
+        }
+        expected = { ...negotiation, offer_id: offerId };
+    }
+
     // Taking back the offer or counter you made. "decline" from the person
     // who made the offer on the table is the same thing (that is what older
     // apps send for Withdraw), so the limit cannot be got round that way.
@@ -342,7 +356,7 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
             return;
         }
         const limit = maxOfferWithdrawals();
-        const result = await NegotiationModel.withdraw(negotiation.negotiation_id, negotiation, userId, limit);
+        const result = await NegotiationModel.withdraw(negotiation.negotiation_id, expected, userId, limit);
         if (result.refused === 'limit') {
             res.status(409).json({
                 success: false,
@@ -403,7 +417,7 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
         // Accepting locks the terms: the quantity comes off the listing and,
         // when the offer says how the produce changes hands, the order is
         // created from those terms there and then.
-        const accepted = await NegotiationModel.accept(negotiation.negotiation_id, negotiation, userId);
+        const accepted = await NegotiationModel.accept(negotiation.negotiation_id, expected, userId);
         if (accepted.refused === 'unavailable') {
             res.status(409).json({ success: false, message: cannotCover(await ProductModel.findById(negotiation.product_id)) });
             return;

@@ -183,9 +183,12 @@ class SearchPageController extends ChangeNotifier {
     return removed ? index : null;
   }
 
-  /// Puts back a history item removed by mistake (the Undo).
+  /// Puts back a history item removed by mistake (the Undo). If the same
+  /// search was made again meanwhile (in any case, as [submitSearch]
+  /// matches), that newer entry stays and this one is not added.
   void restoreRecentSearch(String query, int index) {
-    if (_recentSearches.contains(query)) return;
+    final lower = query.toLowerCase();
+    if (_recentSearches.any((search) => search.toLowerCase() == lower)) return;
     _recentSearches.insert(index.clamp(0, _recentSearches.length), query);
     notifyListeners();
   }

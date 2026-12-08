@@ -4,18 +4,21 @@ import 'package:frontend/core/utils/name_format.dart';
 import 'package:frontend/core/utils/offer_price_check.dart';
 import 'package:frontend/core/utils/password_policy.dart';
 import 'package:frontend/features/chat/widgets/chat_message_bubble.dart';
+import 'package:frontend/features/chat/widgets/chat_product_header.dart';
 import 'package:frontend/features/listing/widgets/fulfillment_picker.dart';
 import 'package:frontend/features/listing/widgets/make_offer_dialog.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/notification/providers/notification_provider.dart';
 import 'package:frontend/features/notification/services/notification_router.dart';
 import 'package:frontend/features/orders/screens/order_page.dart';
+import 'package:frontend/features/search/providers/search_page_controller.dart';
 import 'package:frontend/shared/data/message_service.dart';
 import 'package:frontend/shared/data/negotiation_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
 import 'package:frontend/shared/data/synthetic_records.dart';
 import 'package:frontend/shared/widgets/kubo_page_route.dart';
 import 'package:frontend/shared/widgets/kubo_password_checklist.dart';
+import 'package:frontend/shared/widgets/kubo_top_banner.dart';
 import 'package:frontend/shared/widgets/kubo_undo_snackbar.dart';
 
 import 'support/fake_api.dart';
@@ -40,6 +43,12 @@ void main() {
     test('a name typed in mixed case is kept as typed', () {
       expect(normalizeNameCase('McArthur'), 'McArthur');
       expect(normalizeNameCase('de Leon'), 'de Leon');
+    });
+
+    test('an accent typed as its own character stays with its letter', () {
+      // "renée" with the accent as U+0301; hyphens and apostrophes still
+      // start a new word.
+      expect(normalizeNameCase("renée o'brien-smith"), "Renée O'Brien-Smith");
     });
   });
 
@@ -103,6 +112,16 @@ void main() {
         ),
         startsWith('This is 15% below'),
       );
+    });
+
+    test('a market price in another unit is not compared', () {
+      expect(offerPriceWarning(price: 90, asking: 100, market: 50, marketUnit: 'piece', unit: 'kg'), isNull);
+      expect(
+        offerPriceWarning(price: 90, asking: 100, market: 50, marketUnit: 'kg', unit: 'kg'),
+        startsWith('This is 80% above the market price'),
+      );
+      // The asking price is still checked.
+      expect(offerPriceWarning(price: 40, asking: 100, market: 50, marketUnit: 'piece', unit: 'kg'), startsWith('This is 60% below'));
     });
 
     test('a seller countering is told about their own asking price', () {
@@ -249,6 +268,48 @@ void main() {
     test('counts the withdrawals left on the listing', () {
       expect(thread(history: const [], used: 1).withdrawalsLeft, 1);
       expect(thread(history: const [], used: 2).withdrawalsLeft, 0);
+    });
+
+    test('names the offer on the table, for an accept or withdrawal to confirm', () {
+      expect(thread(history: [step(1, 'buyer', 50, 'superseded'), step(2, 'seller', 70, 'active')]).activeOfferId, 2);
+      expect(thread(history: const []).activeOfferId, isNull, reason: 'an offer from before the history');
+    });
+
+    testWidgets('accepting sends the offer the dialog showed', (tester) async {
+      final record = ConversationRecord.fromJson({
+        'conversation_id': 4,
+        'buyer_id': 7,
+        'seller_id': 3,
+        'product_id': 9,
+        'crop_name': 'Tomatoes',
+        'unit_measurement': 'kg',
+        'base_price': 80,
+        'product_status': 'available',
+        'negotiation_id': 5,
+        'negotiation_status': 'pending',
+        'offered_price': 60,
+        'offered_quantity': 10,
+        'offer_history': [step(1, 'buyer', 60, 'active')],
+      });
+      final sent = <(NegotiationAction, int?)>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ChatProductHeader(
+            conversation: record,
+            userId: 3,
+            busy: false,
+            onMakeOffer: () {},
+            onRespond: (action, {price, quantity, fulfillment, reason, offerId}) => sent.add((action, offerId)),
+            onPlaceOrder: () {},
+            onOpenOrder: (_) {},
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept Offer'));
+      await tester.pumpAndSettle();
+      expect(sent, [(NegotiationAction.accept, 1)]);
     });
 
     testWidgets('a withdrawn offer stays in the chat, labelled', (tester) async {
@@ -410,6 +471,78 @@ void main() {
       await tester.pump(kuboUndoDuration + const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.text('Photo removed'), findsNothing);
+    });
+
+    testWidgets('a second removal replaces the first Undo at once', (tester) async {
+      late ScaffoldFeatureController<SnackBar, SnackBarClosedReason> first;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => first = showUndoSnackBar(context, message: 'Photo 1 removed', onUndo: () {}),
+                  child: const Text('Remove 1'),
+                ),
+                TextButton(
+                  onPressed: () => showUndoSnackBar(context, message: 'Photo 2 removed', onUndo: () {}),
+                  child: const Text('Remove 2'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Remove 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove 2'));
+      await tester.pump();
+      // Not after the first has slid away: straight away.
+      expect(find.text('Photo 1 removed'), findsNothing);
+      expect(find.text('Photo 2 removed'), findsOneWidget);
+      expect(await first.closed, SnackBarClosedReason.remove);
+      await tester.pumpAndSettle();
+    });
+
+    test('Undo of a recent search keeps a newer one typed in another case', () {
+      final controller = SearchPageController();
+      addTearDown(controller.dispose);
+      controller.submitSearch('Tomato');
+      final index = controller.removeRecentSearch('Tomato');
+      controller.submitSearch('tomato');
+      controller.restoreRecentSearch('Tomato', index!);
+      expect(controller.recentSearches, ['tomato']);
+    });
+  });
+
+  group('top banner', () {
+    testWidgets("shows on the app navigator's overlay, which is not above the navigator", (tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()));
+      // Why the app passes the overlay rather than its navigator's context.
+      expect(Overlay.maybeOf(navigatorKey.currentContext!, rootOverlay: true), isNull);
+
+      final opened = <int>[];
+      void show(int conversationId) => KuboTopBanner.showOn(
+            navigatorKey.currentState!.overlay!,
+            title: 'Juan Dela Cruz',
+            message: 'Hello',
+            actionLabel: 'View',
+            onAction: () => opened.add(conversationId),
+            destination: conversationId,
+          );
+      show(4);
+      await tester.pumpAndSettle();
+      expect(find.text('Hello'), findsOneWidget);
+
+      // The same words from another thread replace it, so View opens that one.
+      show(8);
+      await tester.pumpAndSettle();
+      expect(find.text('Hello'), findsOneWidget);
+      await tester.tap(find.text('View'));
+      await tester.pumpAndSettle();
+      expect(opened, [8]);
+      expect(find.text('Hello'), findsNothing);
     });
   });
 }

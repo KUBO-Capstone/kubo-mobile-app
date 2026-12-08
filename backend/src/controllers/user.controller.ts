@@ -32,6 +32,15 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         res.status(400).json({ success: false, message: "All account and address fields are required" });
         return;
     }
+    // "juan dela cruz" is saved as "Juan Dela Cruz"; emails are kept lower
+    // case and passwords exactly as typed. The names are checked as they
+    // will be saved, since changing the case can change the length.
+    const firstName = normalizeNameCase(first_name);
+    const lastName = normalizeNameCase(last_name);
+    if (!firstName || !lastName) {
+        res.status(400).json({ success: false, message: "All account and address fields are required" });
+        return;
+    }
     // The same rules the sign-up form ticks off as the password is typed.
     const passwordError = passwordPolicyError(password);
     if (passwordError) {
@@ -43,7 +52,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         return;
     }
     // The users and addresses column limits.
-    if (first_name.trim().length > 50 || last_name.trim().length > 50 || email.trim().length > 100 || contact_number.trim().length > 15 ||
+    if (firstName.length > 50 || lastName.length > 50 || email.trim().length > 100 || contact_number.trim().length > 15 ||
         region.trim().length > 100 || (province ?? '').trim().length > 100 || city_municipality.trim().length > 100) {
         res.status(400).json({ success: false, message: "Account fields exceed their allowed length" });
         return;
@@ -61,10 +70,8 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     try {
         user = await UserModel.createWithAddress(
             {
-                // "juan dela cruz" is saved as "Juan Dela Cruz"; emails
-                // are kept lower case and passwords exactly as typed.
-                first_name: normalizeNameCase(first_name),
-                last_name: normalizeNameCase(last_name),
+                first_name: firstName,
+                last_name: lastName,
                 email: normalizedEmail,
                 password,
                 contact_number: contact_number.trim(),

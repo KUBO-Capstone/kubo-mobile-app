@@ -52,7 +52,15 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
       final reviews = await _service.fetchProduceReviews(widget.productId);
       if (mounted) setState(() => _reviews = reviews);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (_reviews == null) {
+        // Nothing to show yet: the page becomes the error, with Try Again.
+        setState(() => _error = message);
+      } else {
+        // A pull-to-refresh that failed keeps the reviews already shown.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not refresh the reviews. $message')));
+      }
     }
   }
 

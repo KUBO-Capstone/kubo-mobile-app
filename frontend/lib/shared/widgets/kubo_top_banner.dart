@@ -10,10 +10,14 @@ import '../../core/constants/app_colors.dart';
 ///
 /// One at a time: showing the same message again keeps the one on screen
 /// up for longer instead of dropping it in twice; a different message takes
-/// its place.
+/// its place. "The same" includes [destination], what the button opens: the
+/// same words about another chat or order replace the banner, so its button
+/// always leads to the latest.
 abstract final class KuboTopBanner {
   static _ShownBanner? _current;
 
+  /// Shows it on the app's root overlay, found from [context], which must
+  /// be below a Navigator (a page's context, not the app's).
   static void show(
     BuildContext context, {
     required String title,
@@ -21,14 +25,40 @@ abstract final class KuboTopBanner {
     IconData icon = Icons.info_outline,
     String? actionLabel,
     VoidCallback? onAction,
+    Object? destination,
     Duration duration = const Duration(seconds: 5),
     bool tapToAct = false,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
+    showOn(
+      overlay,
+      title: title,
+      message: message,
+      icon: icon,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      destination: destination,
+      duration: duration,
+      tapToAct: tapToAct,
+    );
+  }
 
+  /// [show] on a given overlay, for callers with no context under the
+  /// Navigator (the app itself uses its Navigator's overlay).
+  static void showOn(
+    OverlayState overlay, {
+    required String title,
+    required String message,
+    IconData icon = Icons.info_outline,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Object? destination,
+    Duration duration = const Duration(seconds: 5),
+    bool tapToAct = false,
+  }) {
     final current = _current;
-    if (current != null && current.title == title && current.message == message) {
+    if (current != null && current.title == title && current.message == message && current.destination == destination) {
       current.key.currentState?.restartTimer();
       return;
     }
@@ -50,7 +80,7 @@ abstract final class KuboTopBanner {
         onDisposed: () => shown.forget(),
       ),
     );
-    shown = _ShownBanner(entry, key, title, message);
+    shown = _ShownBanner(entry, key, title, message, destination);
     _current = shown;
     overlay.insert(entry);
   }
@@ -60,12 +90,13 @@ abstract final class KuboTopBanner {
 }
 
 class _ShownBanner {
-  _ShownBanner(this.entry, this.key, this.title, this.message);
+  _ShownBanner(this.entry, this.key, this.title, this.message, this.destination);
 
   final OverlayEntry entry;
   final GlobalKey<_TopBannerState> key;
   final String title;
   final String message;
+  final Object? destination;
   bool _removed = false;
 
   void remove() {

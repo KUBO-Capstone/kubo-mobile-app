@@ -123,6 +123,15 @@ class _CreateListingPageState extends State<CreateListingPage> {
     return confirmed == true;
   }
 
+  // Putting details or photos back while listings are posting would change
+  // a draft mid-upload (a photo put back would never be uploaded), so that
+  // Undo is refused, and says so.
+  bool _canUndoNow() {
+    if (!_saving) return true;
+    _showMessage("Can't undo while listings are posting.");
+    return false;
+  }
+
   // No "are you sure": it clears at once and offers Undo for a few seconds.
   void _clearDraft() {
     final draft = _draft;
@@ -133,7 +142,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       context,
       message: 'Listing ${_index + 1} cleared',
       onUndo: () {
-        if (mounted && _drafts.contains(draft)) setState(restore);
+        if (mounted && _drafts.contains(draft) && _canUndoNow()) setState(restore);
       },
     );
   }
@@ -286,7 +295,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
       context,
       message: 'Photo removed',
       onUndo: () {
-        if (!mounted || !_drafts.contains(draft) || draft.remainingPhotoSlots <= 0) return;
+        if (!mounted || !_drafts.contains(draft) || !_canUndoNow()) return;
+        if (draft.remainingPhotoSlots <= 0) {
+          _showMessage('The photo was not put back: a listing can have up to $maxListingPhotos photos.');
+          return;
+        }
         setState(() => draft.photos.insert(index.clamp(0, draft.photos.length), photo));
       },
     );
@@ -450,9 +463,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
     setState(() => _saving = true);
     var posted = 0;
-    final total = _drafts.length;
+    final batch = List<ListingDraft>.of(_drafts);
+    final total = batch.length;
     try {
-      for (final draft in List<ListingDraft>.of(_drafts)) {
+      for (final draft in batch) {
         if (!mounted) return;
         setState(() => _index = _drafts.indexOf(draft));
         _lastSaved = await _save(draft);
@@ -463,7 +477,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
         if (_drafts.length > 1) setState(() => _removeDraftAt(_drafts.indexOf(draft)));
       }
       if (!mounted) return;
-      _showMessage('Posted $posted listing${posted == 1 ? '' : 's'}.');
+      final postedLabel = 'Posted $posted listing${posted == 1 ? '' : 's'}.';
+      // A deleted draft put back with Undo while these were posting was not
+      // in the batch. Leaving now would lose it, so the page stays on it.
+      final restored = _drafts.where((draft) => !batch.contains(draft)).length;
+      if (restored > 0) {
+        setState(() {
+          for (final draft in batch) {
+            final at = _drafts.indexOf(draft);
+            if (at >= 0) _removeDraftAt(at);
+          }
+          _index = 0;
+        });
+        _showMessage('$postedLabel $restored draft${restored == 1 ? '' : 's'} left.');
+        return;
+      }
+      _showMessage(postedLabel);
       Navigator.of(context).pop(_lastSaved);
     } catch (error) {
       // The draft that failed is selected and stays; earlier ones are posted.

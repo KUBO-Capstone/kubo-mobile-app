@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 /// How long an Undo stays on screen.
@@ -7,8 +9,8 @@ const Duration kuboUndoDuration = Duration(seconds: 5);
 /// back, for [duration]. For actions someone might regret: taking a listing
 /// out of Saved, removing a photo, clearing or deleting a draft.
 ///
-/// Replaces any snackbar already showing, so a run of removals offers to
-/// undo the latest one. A snackbar with an action stays up until dismissed
+/// Replaces any snackbar already showing at once, so a run of removals
+/// offers to undo the latest one. A snackbar with an action stays up until dismissed
 /// unless told otherwise; this one goes after [duration].
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndoSnackBar(
   BuildContext context, {
@@ -26,13 +28,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndoSnackBarOn(
   required VoidCallback onUndo,
   Duration duration = kuboUndoDuration,
 }) {
-  messenger.hideCurrentSnackBar();
+  // Removed at once, not slid away, so the latest Undo shows straight away.
+  // The old one's `closed` still completes (SnackBarClosedReason.remove).
+  messenger.removeCurrentSnackBar();
   return messenger.showSnackBar(
     SnackBar(
       content: Text(message),
       duration: duration,
       persist: false,
-      action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+      // Run once the action has hidden this snackbar, so a message [onUndo]
+      // shows (say, that the photo could not go back) is not hidden with it.
+      action: SnackBarAction(label: 'Undo', onPressed: () => scheduleMicrotask(onUndo)),
     ),
   );
 }

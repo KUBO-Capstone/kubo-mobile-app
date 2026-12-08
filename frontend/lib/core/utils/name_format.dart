@@ -17,13 +17,16 @@ String normalizeNameCase(String value) {
 }
 
 /// Upper-cases the first letter or digit of every word and lower-cases the
-/// rest. Emails and passwords must never go through this.
+/// rest. A combining mark (an accent typed as its own character) stays with
+/// the letter before it. Emails and passwords must never go through this.
 String titleCase(String value) {
   final buffer = StringBuffer();
   var startOfWord = true;
   for (final rune in value.runes) {
     final character = String.fromCharCode(rune);
-    if (_wordCharacter.hasMatch(character)) {
+    if (_combiningMark.hasMatch(character)) {
+      buffer.write(character);
+    } else if (_wordCharacter.hasMatch(character)) {
       buffer.write(startOfWord ? character.toUpperCase() : character.toLowerCase());
       startOfWord = false;
     } else {
@@ -36,3 +39,4 @@ String titleCase(String value) {
 
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _wordCharacter = RegExp(r'[\p{L}\p{N}]', unicode: true);
+final _combiningMark = RegExp(r'\p{M}', unicode: true);

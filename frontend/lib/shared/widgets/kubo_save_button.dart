@@ -39,8 +39,7 @@ class KuboSaveButton extends StatelessWidget {
     final result = await SavedListingsController.instance.toggle(listing);
     messenger.hideCurrentSnackBar();
     if (result == null) {
-      final error = SavedListingsController.instance.errorMessage;
-      messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
+      _showSaveError(messenger);
       return;
     }
     if (!result) {
@@ -48,7 +47,10 @@ class KuboSaveButton extends StatelessWidget {
       showUndoSnackBarOn(
         messenger,
         message: '${listing.title} removed from saved',
-        onUndo: () => SavedListingsController.instance.toggle(listing),
+        onUndo: () async {
+          // Saved again, not toggled: it may have been re-saved meanwhile.
+          if (await SavedListingsController.instance.ensureSaved(listing) == null) _showSaveError(messenger);
+        },
       );
       return;
     }
@@ -58,6 +60,11 @@ class KuboSaveButton extends StatelessWidget {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  static void _showSaveError(ScaffoldMessengerState messenger) {
+    final error = SavedListingsController.instance.errorMessage;
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
   }
 
   @override

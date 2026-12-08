@@ -168,6 +168,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
           price: double.tryParse(_priceController.text.trim()),
           asking: listing.basePrice,
           market: _market?.comparisonPrice,
+          marketUnit: _market?.unit,
           unit: unit,
         );
 
@@ -186,8 +187,9 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                 ? _fulfillmentKey
                 : null;
     if (firstProblem != null) {
-      final target = firstProblem.currentContext;
-      if (target != null) ensureFieldVisible(target);
+      // Every field is built (a Column), so even one below the fold has a
+      // place to scroll to once the error text is laid out.
+      ensureFieldVisibleAfterLayout(firstProblem);
       return;
     }
     final price = double.parse(_priceController.text.trim());
@@ -237,80 +239,83 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
               decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                children: [
-                  Text(
-                    '${listing.sellerLabel} listed ${listing.title} for $asking',
-                    style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4),
-                  ),
-                  const SizedBox(height: 8),
-                  const Divider(color: AppColors.border, thickness: 1),
-                  const SizedBox(height: 12),
-                  _Label('Your price per $unit'),
-                  const SizedBox(height: 8),
-                  _OfferField(
-                    key: _priceKey,
-                    controller: _priceController,
-                    hint: 'Enter your offer',
-                    suffix: 'PHP',
-                    autofocus: true,
-                    enabled: !_submitting,
-                    errorText: _priceError,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  if (_priceWarning != null) PriceWarningNote(_priceWarning!),
-                  const SizedBox(height: 14),
-                  _Label(
-                    listing.availableQuantity == null
-                        ? 'Quantity'
-                        : 'Quantity (${_trim(listing.availableQuantity!)} $unit available)',
-                  ),
-                  const SizedBox(height: 8),
-                  _OfferField(
-                    key: _quantityKey,
-                    controller: _quantityController,
-                    hint: 'How much',
-                    suffix: unit,
-                    enabled: !_submitting,
-                    errorText: _quantityError,
-                    // Re-checks the format and what is available on every keystroke.
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 20),
-                  if (_reachError != null)
-                    Column(
-                      key: _fulfillmentKey,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Could not load the seller's pickup and delivery options. $_reachError",
-                          style: TextStyle(color: _submitted ? Colors.redAccent : AppColors.gray, fontSize: 12),
-                        ),
-                        TextButton(onPressed: _loadReach, child: const Text('Try Again')),
-                      ],
-                    )
-                  else
-                    FulfillmentPicker(
-                      key: _fulfillmentKey,
-                      reach: _reach,
-                      allowsMeetup: listing.allowsMeetup,
-                      allowsDelivery: listing.allowsDelivery,
-                      value: _fulfillment,
-                      chooser: FulfillmentChooser.buyer,
-                      enabled: !_submitting,
-                      errorText: _fulfillmentError,
-                      onChanged: (value) => setState(() {
-                        _fulfillment = value;
-                        _error = null;
-                      }),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${listing.sellerLabel} listed ${listing.title} for $asking',
+                      style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4),
                     ),
-                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    const Divider(color: AppColors.border, thickness: 1),
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13, height: 1.4)),
+                    _Label('Your price per $unit'),
+                    const SizedBox(height: 8),
+                    _OfferField(
+                      key: _priceKey,
+                      controller: _priceController,
+                      hint: 'Enter your offer',
+                      suffix: 'PHP',
+                      autofocus: true,
+                      enabled: !_submitting,
+                      errorText: _priceError,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if (_priceWarning != null) PriceWarningNote(_priceWarning!),
+                    const SizedBox(height: 14),
+                    _Label(
+                      listing.availableQuantity == null
+                          ? 'Quantity'
+                          : 'Quantity (${_trim(listing.availableQuantity!)} $unit available)',
+                    ),
+                    const SizedBox(height: 8),
+                    _OfferField(
+                      key: _quantityKey,
+                      controller: _quantityController,
+                      hint: 'How much',
+                      suffix: unit,
+                      enabled: !_submitting,
+                      errorText: _quantityError,
+                      // Re-checks the format and what is available on every keystroke.
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_reachError != null)
+                      Column(
+                        key: _fulfillmentKey,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Could not load the seller's pickup and delivery options. $_reachError",
+                            style: TextStyle(color: _submitted ? Colors.redAccent : AppColors.gray, fontSize: 12),
+                          ),
+                          TextButton(onPressed: _loadReach, child: const Text('Try Again')),
+                        ],
+                      )
+                    else
+                      FulfillmentPicker(
+                        key: _fulfillmentKey,
+                        reach: _reach,
+                        allowsMeetup: listing.allowsMeetup,
+                        allowsDelivery: listing.allowsDelivery,
+                        value: _fulfillment,
+                        chooser: FulfillmentChooser.buyer,
+                        enabled: !_submitting,
+                        errorText: _fulfillmentError,
+                        onChanged: (value) => setState(() {
+                          _fulfillment = value;
+                          _error = null;
+                        }),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13, height: 1.4)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             SafeArea(

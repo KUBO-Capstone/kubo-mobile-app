@@ -243,6 +243,18 @@ class ConversationRecord {
     return null;
   }
 
+  /// The history entry of the offer on the table now, sent with an accept or
+  /// a withdrawal so the server only applies it to that offer; null before
+  /// the history existed.
+  int? get activeOfferId {
+    final id = negotiationId;
+    if (id == null || !hasOpenOffer) return null;
+    for (final entry in offerHistory.reversed) {
+      if (entry.negotiationId == id && entry.status == OfferStepStatus.active) return entry.offerId;
+    }
+    return null;
+  }
+
   /// The offer that goes back on the table if the one on it now is
   /// withdrawn: the latest earlier one in the same negotiation that a counter
   /// replaced. Null when withdrawing would close the negotiation.

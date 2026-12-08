@@ -248,8 +248,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     double? quantity,
     OfferFulfillment? fulfillment,
     DeclineReason? reason,
+    int? offerId,
   }) async {
-    final error = await _controller.respond(action, price: price, quantity: quantity, fulfillment: fulfillment, reason: reason);
+    final error = await _controller.respond(
+      action,
+      price: price,
+      quantity: quantity,
+      fulfillment: fulfillment,
+      reason: reason,
+      offerId: offerId,
+    );
     if (error != null) {
       _showError(error);
       return;

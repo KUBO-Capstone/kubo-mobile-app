@@ -77,10 +77,19 @@ class _HandOverPageState extends State<HandOverPage> {
   Future<void> _addPhoto() async {
     final picked = await pickPhotos(context, _picker, remaining: maxHandoverPhotos - _photos.length, max: maxHandoverPhotos);
     if (picked == null || picked.isEmpty || !mounted) return;
+    // Counted again: an Undo may have put a photo back while the picker was open.
+    final room = maxHandoverPhotos - _photos.length;
     setState(() {
-      _photos.addAll(picked);
+      _photos.addAll(picked.take(room < 0 ? 0 : room));
       _uploaded = null;
     });
+    if (picked.length > room) _showPhotoLimit();
+  }
+
+  void _showPhotoLimit() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('An order can have up to $maxHandoverPhotos photos.')),
+    );
   }
 
   void _removePhoto(int index) {
@@ -94,6 +103,11 @@ class _HandOverPageState extends State<HandOverPage> {
       message: 'Photo removed',
       onUndo: () {
         if (!mounted || _submitting) return;
+        // Its place was filled by a new photo meanwhile.
+        if (_photos.length >= maxHandoverPhotos) {
+          _showPhotoLimit();
+          return;
+        }
         setState(() {
           _photos.insert(index.clamp(0, _photos.length), photo);
           _uploaded = null;
@@ -115,8 +129,7 @@ class _HandOverPageState extends State<HandOverPage> {
     // A courier order goes out with exactly one supported courier.
     if (!order.isMeetup && _courier == null) {
       setState(() => _courierMissing = true);
-      final target = _courierKey.currentContext;
-      if (target != null) ensureFieldVisible(target);
+      ensureFieldVisibleAfterLayout(_courierKey);
       return;
     }
     setState(() => _submitting = true);

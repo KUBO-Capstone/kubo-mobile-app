@@ -1,4 +1,4 @@
-import { isRowId, pool, Queryable } from "#database/pg";
+import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
 import { maxOfferWithdrawals } from "#config/offers";
 
@@ -183,15 +183,22 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
 export const ConversationModel = {
     async findById(conversationId: number, userId: number): Promise<ConversationSummary | undefined> {
         if (!isRowId(conversationId)) return undefined;
-        const { rows } = await pool.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
-        if (!rows[0]) return undefined;
-        const { rows: history } = await pool.query(`
-            SELECT o.offer_id, o.negotiation_id, o.actor_role, o.offered_price, o.offered_quantity, o.status
-            FROM negotiation_offers o
-            JOIN negotiations n ON n.negotiation_id = o.negotiation_id
-            WHERE n.conversation_id = $1
-            ORDER BY o.offer_id
-        `, [conversationId]);
+        // One snapshot for both reads, so the history always matches the
+        // status and terms (a withdrawal between them would not).
+        const read = await withTransaction(async (client) => {
+            const { rows } = await client.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
+            if (!rows[0]) return undefined;
+            const { rows: history } = await client.query(`
+                SELECT o.offer_id, o.negotiation_id, o.actor_role, o.offered_price, o.offered_quantity, o.status
+                FROM negotiation_offers o
+                JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+                WHERE n.conversation_id = $1
+                ORDER BY o.offer_id
+            `, [conversationId]);
+            return { rows, history };
+        }, { snapshot: true });
+        if (!read) return undefined;
+        const { rows, history } = read;
         return {
             ...mapConversation(rows[0]),
             offer_history: history.map((entry) => ({

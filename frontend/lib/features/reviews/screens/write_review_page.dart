@@ -78,10 +78,19 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
   Future<void> _addPhoto() async {
     final picked = await pickPhotos(context, _picker, remaining: maxReviewPhotos - _photos.length, max: maxReviewPhotos, allowVideo: true);
     if (picked == null || picked.isEmpty || !mounted) return;
+    // Counted again: an Undo may have put a photo back while the picker was open.
+    final room = maxReviewPhotos - _photos.length;
     setState(() {
-      _photos.addAll(picked);
+      _photos.addAll(picked.take(room < 0 ? 0 : room));
       _uploadedPhotos = null;
     });
+    if (picked.length > room) _showPhotoLimit();
+  }
+
+  void _showPhotoLimit() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('A review can have up to $maxReviewPhotos photos or videos.')),
+    );
   }
 
   void _removePhoto(int index) {
@@ -95,6 +104,11 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       message: 'Photo removed',
       onUndo: () {
         if (!mounted || _submitting) return;
+        // Its place was filled by a new photo meanwhile.
+        if (_photos.length >= maxReviewPhotos) {
+          _showPhotoLimit();
+          return;
+        }
         setState(() {
           _photos.insert(index.clamp(0, _photos.length), photo);
           _uploadedPhotos = null;

@@ -196,13 +196,15 @@ class ChatController extends ChangeNotifier {
 
   /// Accept, decline, counter or cancel the current offer. A counter can
   /// change the handover ([fulfillment]); a seller's decline says why
-  /// ([reason]). New offers go through the offer form instead.
+  /// ([reason]). An accept or withdrawal names the offer the user confirmed
+  /// ([offerId]). New offers go through the offer form instead.
   Future<String?> respond(
     NegotiationAction action, {
     double? price,
     double? quantity,
     OfferFulfillment? fulfillment,
     DeclineReason? reason,
+    int? offerId,
   }) {
     return _offerAction(() async {
       final negotiationId = conversation!.negotiationId!;
@@ -213,6 +215,7 @@ class ChatController extends ChangeNotifier {
         quantity: quantity,
         fulfillment: fulfillment,
         reason: reason,
+        offerId: offerId,
       );
     });
   }
@@ -242,6 +245,9 @@ class ChatController extends ChangeNotifier {
       await refresh(silent: true);
       return null;
     } catch (error) {
+      // Usually refused because the other side moved first (the offer was
+      // withdrawn or countered meanwhile): show what is on the table now.
+      await refresh(silent: true);
       return error.toString().replaceFirst('Exception: ', '');
     } finally {
       isOfferBusy = false;

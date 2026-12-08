@@ -10,15 +10,22 @@
 // rows saved before this: a word is a run of letters and digits, and only its
 // first character is upper case ("o'brien" -> "O'Brien", "3a" -> "3a").
 // frontend/lib/core/utils/name_format.dart does the same in the app.
+//
+// A combining mark (the accent of an "é" typed as "e" + U+0301) belongs to
+// the letter before it, so it neither ends nor starts a word; initcap()
+// treats it as a break, which only matters for rows typed that way.
 
 const wordCharacter = /[\p{L}\p{N}]/u;
+const combiningMark = /\p{M}/u;
 const letter = /\p{L}/u;
 
 export function titleCase(value: string): string {
     let result = '';
     let startOfWord = true;
     for (const character of value) {
-        if (wordCharacter.test(character)) {
+        if (combiningMark.test(character)) {
+            result += character;
+        } else if (wordCharacter.test(character)) {
             result += startOfWord ? character.toLocaleUpperCase() : character.toLocaleLowerCase();
             startOfWord = false;
         } else {

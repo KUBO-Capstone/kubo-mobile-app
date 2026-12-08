@@ -36,6 +36,12 @@ describe("normalizeNameCase", () => {
         assert.equal(normalizeNameCase("ñino"), "Ñino");
     });
 
+    test("keeps an accent typed as its own character with its letter", () => {
+        // "renée" with the accent as U+0301; hyphens and apostrophes still
+        // start a new word.
+        assert.equal(normalizeNameCase("renée o'brien-smith"), "Renée O'Brien-Smith");
+    });
+
     test("leaves values with no letters alone", () => {
         assert.equal(normalizeNameCase("123"), "123");
         assert.equal(normalizeNameCase(""), "");

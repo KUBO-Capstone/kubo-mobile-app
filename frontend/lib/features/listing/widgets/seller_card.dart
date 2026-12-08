@@ -96,13 +96,17 @@ class SellerCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     if (canOpen) ...[
                       // How buyers rated this grower's crop, right under the
-                      // name; a tap shows those reviews.
+                      // name; a tap shows those reviews. Its own node with
+                      // its own tap, so a screen reader can open the reviews
+                      // apart from the card's tap (the seller's profile).
                       Semantics(
+                        container: true,
                         label: listing.produceReviewCount == 0
                             ? 'No ${listing.title} reviews yet'
                             : '${listing.title} rated ${listing.produceRating?.toStringAsFixed(1)} '
                                 'from ${listing.produceReviewCount} reviews',
                         button: listing.productId != null,
+                        onTap: listing.productId == null ? null : () => _openProduceReviews(context),
                         excludeSemantics: true,
                         child: KuboRatingLine(
                           average: listing.produceRating,

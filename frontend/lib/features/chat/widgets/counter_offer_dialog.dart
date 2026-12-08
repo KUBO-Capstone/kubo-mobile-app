@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/amount_input.dart';
+import '../../../core/utils/focused_field_scroller.dart';
+import '../../../core/utils/offer_price_check.dart';
 import '../../../shared/data/fulfillment_service.dart';
+import '../../../shared/data/market_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../listing/widgets/fulfillment_picker.dart';
+import '../../listing/widgets/make_offer_dialog.dart' show PriceWarningNote;
 
 /// New terms entered in [showCounterOfferDialog]. [fulfillment] is null when
 /// the handover stays as it was.
@@ -57,6 +61,10 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   late OfferFulfillment? _fulfillment = widget.offer.fulfillment;
   SellerFulfillment? _reach;
   String? _error;
+  MarketReference? _market;
+  final _priceKey = GlobalKey();
+  final _quantityKey = GlobalKey();
+  final _fulfillmentKey = GlobalKey();
 
   NegotiationRecord get offer => widget.offer;
 
@@ -68,6 +76,20 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
     }).catchError((Object _) {
       // The picker keeps spinning; price and quantity can still be countered.
     });
+    _loadMarket();
+  }
+
+  // Only feeds the price warning; a failure leaves that comparison out.
+  Future<void> _loadMarket() async {
+    final service = MarketService();
+    try {
+      final market = await service.fetchReference(crop: offer.cropName);
+      if (mounted) setState(() => _market = market);
+    } catch (_) {
+      // Checked against the asking price only.
+    } finally {
+      service.dispose();
+    }
   }
 
   @override
@@ -95,16 +117,40 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   String? get _quantityError => amountInputError(_quantityController.text,
       what: 'a quantity', maxDecimals: 3, required: _submitted);
 
+  String? get _fulfillmentError {
+    final value = _fulfillment;
+    return _submitted && value != null ? fulfillmentError(value) : null;
+  }
+
+  // Far from the asking or market price: said, never blocked.
+  String? get _priceWarning => _priceError != null
+      ? null
+      : offerPriceWarning(
+          price: double.tryParse(_priceController.text.trim()),
+          asking: offer.basePrice,
+          market: _market?.comparisonPrice,
+          unit: offer.unit,
+          askingIsMine: widget.bySeller,
+        );
+
   void _submit() {
     setState(() => _submitted = true);
-    if (_priceError != null || _quantityError != null) return;
+    // Everything missing is marked at once; scroll to the first of it.
+    final firstProblem = _priceError != null
+        ? _priceKey
+        : _quantityError != null
+            ? _quantityKey
+            : _fulfillmentError != null
+                ? _fulfillmentKey
+                : null;
+    if (firstProblem != null) {
+      final target = firstProblem.currentContext;
+      if (target != null) ensureFieldVisible(target);
+      return;
+    }
     final price = double.parse(_priceController.text.trim());
     final quantity = double.parse(_quantityController.text.trim());
     final fulfillment = _fulfillment;
-    if (fulfillment != null && !isCompleteFulfillment(fulfillment)) {
-      setState(() => _error = fulfillment.isPickup ? 'Pick a bagsakan center.' : 'Pick a courier.');
-      return;
-    }
     final handoverChanged = fulfillment != null && fulfillment != offer.fulfillment;
     if (price == offer.offeredPrice && quantity == offer.offeredQuantity && !handoverChanged) {
       setState(() => _error = 'Change the price, quantity or handover, or accept the offer instead.');
@@ -157,6 +203,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    key: _priceKey,
                     controller: _priceController,
                     autofocus: true,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -167,8 +214,10 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                       errorText: _priceError,
                     ),
                   ),
+                  if (_priceWarning != null) PriceWarningNote(_priceWarning!),
                   const SizedBox(height: 12),
                   TextField(
+                    key: _quantityKey,
                     controller: _quantityController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setState(() => _error = null),
@@ -180,11 +229,13 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                   ),
                   const SizedBox(height: 20),
                   FulfillmentPicker(
+                    key: _fulfillmentKey,
                     reach: _reach,
                     allowsMeetup: offer.allowsMeetup,
                     allowsDelivery: offer.allowsDelivery,
                     value: _fulfillment,
                     chooser: widget.bySeller ? FulfillmentChooser.seller : FulfillmentChooser.buyer,
+                    errorText: _fulfillmentError,
                     onChanged: (value) => setState(() {
                       _fulfillment = value;
                       _error = null;

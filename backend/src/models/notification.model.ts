@@ -1,6 +1,7 @@
 import { pool } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
 import { emitToUsers } from "#services/socket.service";
+import { NotificationTarget, notificationTarget } from "#services/notification-target";
 
 export interface Notification {
     notification_id: number;
@@ -18,6 +19,10 @@ export interface Notification {
     } | null;
     title: string;
     message: string;
+    // What the notification is about, so tapping it opens that screen: the
+    // chat thread, the offer in it, or the order. Null on notifications from
+    // before migration 012, which open their detail page instead.
+    target: NotificationTarget | null;
     is_read: boolean;
     created_at: string;
 }
@@ -48,6 +53,7 @@ const mapNotification = (row: Record<string, unknown>): Notification => ({
     },
     title: String(row.title),
     message: String(row.message),
+    target: notificationTarget(String(row.title), row),
     is_read: Boolean(row.is_read),
     created_at: String(row.created_at),
 });
@@ -57,6 +63,7 @@ export const NotificationModel = {
         const { rows } = await pool.query(`
                 SELECT n.notification_id, n.sender_id, n.recipient_id, n.product_id,
                    n.title, n.message, n.is_read, n.created_at,
+                   n.conversation_id, n.negotiation_id, n.order_id,
                    s.first_name || ' ' || s.last_name AS sender_name,
                    r.first_name || ' ' || r.last_name AS recipient_name,
                    r.email AS recipient_email,
@@ -85,13 +92,29 @@ export const NotificationModel = {
         productId: number | null;
         title: string;
         message: string;
+        conversationId?: number | null;
+        negotiationId?: number | null;
+        orderId?: number | null;
     }): Promise<void> {
-        await pool.query(`
-            INSERT INTO notifications (recipient_id, sender_id, product_id, title, message)
-            VALUES ($1, $2, $3, $4, $5)
-        `, [input.recipientId, input.senderId, input.productId, input.title, input.message]);
-        // Lets the app bump the bell's unread badge without polling.
-        emitToUsers([input.recipientId], 'notification:new', { title: input.title });
+        const ids = {
+            conversation_id: input.conversationId ?? null,
+            negotiation_id: input.negotiationId ?? null,
+            order_id: input.orderId ?? null,
+        };
+        const { rows: [row] } = await pool.query(`
+            INSERT INTO notifications (recipient_id, sender_id, product_id, title, message, conversation_id, negotiation_id, order_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING notification_id
+        `, [input.recipientId, input.senderId, input.productId, input.title, input.message,
+            ids.conversation_id, ids.negotiation_id, ids.order_id]);
+        // Lets the app bump the bell's unread badge without polling, and show
+        // the notification as a banner that opens its target when tapped.
+        emitToUsers([input.recipientId], 'notification:new', {
+            notification_id: Number(row.notification_id),
+            title: input.title,
+            message: input.message,
+            target: notificationTarget(input.title, ids),
+        });
     },
 
     /** How many of the recipient's notifications are unread, for the bell badge. */

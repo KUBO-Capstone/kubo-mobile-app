@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/name_format.dart';
 import '../../../shared/data/ph_addresses.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
@@ -271,6 +272,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   String? _addressError(_AddressField field) => _errorsVisible ? _addressErrors[field] : null;
 
   Future<void> _save({bool confirmed = false}) async {
+    // "juan dela cruz" / "JUAN DELA CRUZ" become "Juan Dela Cruz" here, as
+    // the server will save them, so what is confirmed is what is stored.
+    for (final field in [_firstName, _lastName, _location, _businessName, _businessType]) {
+      final normalized = normalizeNameCase(field.text);
+      if (normalized != field.text) field.text = normalized;
+    }
     final validation = _profileValidation;
     final addressErrors = _addressErrors;
     if (!validation.isValid || addressErrors.isNotEmpty) {

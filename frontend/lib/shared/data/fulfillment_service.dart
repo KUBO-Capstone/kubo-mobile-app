@@ -7,6 +7,18 @@ import '../../features/explore/models/bagsakan_center.dart';
 import 'api_request.dart';
 
 /// One bagsakan center, and whether this seller can drop off there.
+/// The couriers Kubo supports, in the order shown. Mirrors `COURIERS` in the
+/// backend, which refuses any other name.
+const List<String> supportedCouriers = [
+  'Lalamove',
+  'Grab Express',
+  'J&T Express',
+  'LBC Express',
+  'Ninja Van',
+  'Flash Express',
+  'Transportify',
+];
+
 class FulfillmentCenter {
   const FulfillmentCenter({required this.center, required this.supported});
 

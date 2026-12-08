@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/constants/app_colors.dart';
+import 'core/utils/focused_field_scroller.dart';
+import 'features/chat/screens/chat_page.dart';
 import 'features/chat/screens/messages_page.dart';
 import 'features/explore/screens/explore_page.dart';
 import 'features/login/screens/create_account_page.dart';
@@ -11,7 +14,9 @@ import 'features/login/screens/get_started_page.dart';
 import 'features/login/screens/login_page.dart';
 import 'features/login/services/auth_service.dart';
 import 'features/market/screens/market_page.dart';
+import 'features/notification/providers/notification_provider.dart';
 import 'features/notification/screens/notification_page.dart';
+import 'features/notification/services/notification_router.dart';
 import 'features/profile/screens/profile_page.dart';
 import 'features/report/screens/report_page.dart';
 import 'features/saved/providers/saved_listings_controller.dart';
@@ -20,6 +25,8 @@ import 'features/search/screens/search_page.dart';
 import 'features/shell/providers/app_shell_controller.dart';
 import 'features/shell/screens/app_shell.dart';
 import 'shared/data/api_request.dart';
+import 'shared/data/chat_socket.dart';
+import 'shared/widgets/kubo_top_banner.dart';
 
 /// Status and navigation bar look for the app's white screens. Pages with an
 /// app bar set their own; this covers the rest (the listing page, profiles)
@@ -49,12 +56,22 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final GlobalKey<ScaffoldMessengerState> _messengerKey = GlobalKey<ScaffoldMessengerState>();
   late final StreamSubscription<void> _sessionExpired;
+  late final StreamSubscription<Map<String, dynamic>> _notifications;
+
+  /// Keeps the field being typed into in view on every form (see the class).
+  final FocusedFieldScroller _focusedFieldScroller = FocusedFieldScroller();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sessionExpired = ApiSession.expired.listen((_) => _handleSessionExpired());
+    _notifications = ChatSocket.notifications.listen(_showNotificationBanner);
+    // A tapped notification opens its screen through this navigator, or
+    // after login when nobody is signed in.
+    NotificationRouter.navigatorKey = _navigatorKey;
+    NotificationRouter.loginRouteName = LoginPage.routeName;
+    _focusedFieldScroller.attach();
     // A restored session is shown at once; this swaps in the server's copy.
     if (AuthService.currentUser != null) AuthService.refreshSession();
   }
@@ -63,7 +80,36 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sessionExpired.cancel();
+    _notifications.cancel();
+    _focusedFieldScroller.detach();
     super.dispose();
+  }
+
+  // A notification that arrives while the app is open drops down as a
+  // banner; tapping it opens what it is about. Nothing is shown for a
+  // message in the thread already on screen, which shows it anyway.
+  void _showNotificationBanner(Map<String, dynamic> payload) {
+    final target = NotificationTarget.fromJson(payload['target']);
+    final conversationId = target?.conversationId;
+    if (target != null && !target.opensOrder && conversationId != null && ChatPage.isShowing(conversationId)) return;
+    final context = _navigatorKey.currentContext;
+    final title = payload['title']?.toString() ?? '';
+    if (context == null || title.isEmpty || AuthService.currentUserId == null) return;
+    final type = target?.type;
+    KuboTopBanner.show(
+      context,
+      title: title,
+      message: payload['message']?.toString() ?? '',
+      icon: switch (type) {
+        NotificationTargetType.offer => Icons.local_offer_outlined,
+        NotificationTargetType.order => Icons.receipt_long_outlined,
+        NotificationTargetType.review => Icons.star_outline,
+        _ => Icons.chat_bubble_outline,
+      },
+      actionLabel: target == null ? null : 'View',
+      onAction: target == null ? null : () => NotificationRouter.open(target),
+      tapToAct: target != null,
+    );
   }
 
   @override
@@ -104,6 +150,20 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
         useMaterial3: true,
         colorScheme: colorScheme,
         scaffoldBackgroundColor: AppColors.white,
+        // Every app bar's automatic back button is the same top-left chevron
+        // as KuboBackButton, on Android as well as iOS.
+        actionIconTheme: ActionIconThemeData(
+          backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
+        ),
+        // iOS pages slide in from the right and can be swiped back from the
+        // left edge; Android keeps its own transition and back gesture, which
+        // go through the same Navigator.maybePop as the on-screen back button.
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: <TargetPlatform, PageTransitionsBuilder>{
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          },
+        ),
         // Floating snackbars sit above the bottom bar and action bars instead
         // of covering them.
         snackBarTheme: SnackBarThemeData(

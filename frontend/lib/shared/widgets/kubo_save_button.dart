@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../features/login/services/auth_service.dart';
 import '../../features/saved/providers/saved_listings_controller.dart';
 import '../data/synthetic_records.dart';
+import 'kubo_undo_snackbar.dart';
 
 /// The heart on a listing: filled green when saved, outlined grey when not.
 ///
@@ -42,9 +43,18 @@ class KuboSaveButton extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
       return;
     }
+    if (!result) {
+      // Easy to tap by mistake on a card: offer to put it straight back.
+      showUndoSnackBarOn(
+        messenger,
+        message: '${listing.title} removed from saved',
+        onUndo: () => SavedListingsController.instance.toggle(listing),
+      );
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
-        content: Text(result ? '${listing.title} saved' : '${listing.title} removed from saved'),
+        content: Text('${listing.title} saved'),
         duration: const Duration(seconds: 2),
       ),
     );

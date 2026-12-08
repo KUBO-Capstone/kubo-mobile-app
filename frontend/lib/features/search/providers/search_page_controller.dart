@@ -168,15 +168,26 @@ class SearchPageController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes one history item from the list.
-  void removeRecentSearch(String query) {
-    final removed = _recentSearches.remove(query);
+  /// Removes one history item from the list; returns where it was, for
+  /// [restoreRecentSearch], or null when it was not there.
+  int? removeRecentSearch(String query) {
+    final index = _recentSearches.indexOf(query);
+    final removed = index >= 0;
     if (removed) {
+      _recentSearches.removeAt(index);
       if (_recentSearches.length <= _recentSearchPreviewLimit) {
         _showAllRecentSearches = false;
       }
       notifyListeners();
     }
+    return removed ? index : null;
+  }
+
+  /// Puts back a history item removed by mistake (the Undo).
+  void restoreRecentSearch(String query, int index) {
+    if (_recentSearches.contains(query)) return;
+    _recentSearches.insert(index.clamp(0, _recentSearches.length), query);
+    notifyListeners();
   }
 
   /// Switches between the collapsed and expanded history states.

@@ -7,6 +7,7 @@ import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
 import '../../../shared/widgets/kubo_section_header.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
+import '../../../shared/widgets/kubo_undo_snackbar.dart';
 import '../../explore/screens/explore_page.dart';
 import '../../shell/providers/app_shell_controller.dart';
 import '../providers/search_page_controller.dart';
@@ -87,6 +88,16 @@ class _SearchPageState extends State<SearchPage> {
           initialLocationLabel: widget.initialLocationLabel,
         ),
       ),
+    );
+  }
+
+  void _removeRecentSearch(String query) {
+    final index = _controller.removeRecentSearch(query);
+    if (index == null) return;
+    showUndoSnackBar(
+      context,
+      message: 'Removed "$query" from recent searches',
+      onUndo: () => _controller.restoreRecentSearch(query, index),
     );
   }
 
@@ -236,10 +247,7 @@ class _SearchPageState extends State<SearchPage> {
                         child: SearchRecentSearchTile(
                           query: query,
                           onTap: () => _searchAndOpen(query),
-                          onRemove:
-                              () => _controller.removeRecentSearch(
-                                query,
-                              ),
+                          onRemove: () => _removeRecentSearch(query),
                         ),
                       ),
                     ),

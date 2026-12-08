@@ -23,6 +23,62 @@ enum NotificationFilter {
       };
 }
 
+/// What a notification is about, so tapping it opens that screen. Mirrors
+/// backend/src/services/notification-target.ts.
+enum NotificationTargetType {
+  /// A chat message: opens the thread.
+  message,
+
+  /// An offer, counter, accept, decline or withdrawal: opens the thread,
+  /// whose card at the top carries the offer.
+  offer,
+
+  /// An order update: opens the order.
+  order,
+
+  /// A review of an order: opens the order, where the reviews show.
+  review,
+}
+
+class NotificationTarget {
+  const NotificationTarget({required this.type, this.conversationId, this.negotiationId, this.orderId});
+
+  /// Null when [json] names nothing the app can open (an older
+  /// notification, or a type this version does not know).
+  static NotificationTarget? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final type = NotificationTargetType.values.where((value) => value.name == json['type']).firstOrNull;
+    if (type == null) return null;
+    final target = NotificationTarget(
+      type: type,
+      conversationId: (json['conversation_id'] as num?)?.toInt(),
+      negotiationId: (json['negotiation_id'] as num?)?.toInt(),
+      orderId: (json['order_id'] as num?)?.toInt(),
+    );
+    return target.isOpenable ? target : null;
+  }
+
+  final NotificationTargetType type;
+  final int? conversationId;
+  final int? negotiationId;
+  final int? orderId;
+
+  bool get opensOrder => type == NotificationTargetType.order || type == NotificationTargetType.review;
+
+  bool get isOpenable => opensOrder ? orderId != null : conversationId != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotificationTarget &&
+      other.type == type &&
+      other.conversationId == conversationId &&
+      other.negotiationId == negotiationId &&
+      other.orderId == orderId;
+
+  @override
+  int get hashCode => Object.hash(type, conversationId, negotiationId, orderId);
+}
+
 class NotificationRecord {
   const NotificationRecord({
     this.id,
@@ -33,6 +89,7 @@ class NotificationRecord {
     required this.sender,
     required this.recipient,
     this.product,
+    this.target,
   });
 
   factory NotificationRecord.fromJson(Map<String, dynamic> json) {
@@ -54,10 +111,15 @@ class NotificationRecord {
       product: json['product'] is Map<String, dynamic>
           ? ProductDetails.fromJson(json['product'] as Map<String, dynamic>)
           : null,
+      target: NotificationTarget.fromJson(json['target']),
     );
   }
 
   final int? id;
+
+  /// The screen tapping it opens; null for notifications from before the
+  /// server recorded one, which open their detail page.
+  final NotificationTarget? target;
 
   /// False until the person opens it or taps Mark All as Read.
   final bool isRead;
@@ -86,6 +148,7 @@ class NotificationRecord {
         sender: sender,
         recipient: recipient,
         product: product,
+        target: target,
       );
   final PersonDetails? sender;
   final PersonDetails recipient;

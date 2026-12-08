@@ -105,6 +105,9 @@ export const createReview = async (req: Request, res: Response): Promise<void> =
             productId: order.product_id,
             title: 'New Review',
             message: `${review.reviewer_name} rated you ${rating} star${rating === 1 ? '' : 's'}${snippet ? `: "${snippet}"` : ''}`,
+            // Opens the order, where both sides' reviews show.
+            orderId,
+            negotiationId: order.negotiation_id,
         });
     } catch (error) {
         console.error(`Could not notify user ${revieweeId} about review ${review.review_id}:`, error);

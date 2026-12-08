@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../features/listing/screens/listing_page.dart';
 import '../../features/shell/providers/app_shell_controller.dart';
 import '../data/synthetic_records.dart';
+import 'kubo_page_route.dart';
 import 'kubo_image.dart';
 import 'kubo_save_button.dart';
 
@@ -37,7 +38,7 @@ class KuboListingCard extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => ListingPage(listing: listing)),
+      KuboPageRoute<bool>(builder: (_) => ListingPage(listing: listing)),
     );
     if (changed == true) {
       onChanged?.call();

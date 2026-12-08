@@ -86,6 +86,19 @@ function mapReview(row: Record<string, unknown>): Review {
     };
 }
 
+// Rating counts per star into the average / count / breakdown the app shows.
+function toSummary(rows: { rating: number; total: number }[]): RatingSummary {
+    const breakdown: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+    let count = 0;
+    let sum = 0;
+    for (const row of rows) {
+        breakdown[String(row.rating)] = Number(row.total);
+        count += Number(row.total);
+        sum += Number(row.rating) * Number(row.total);
+    }
+    return { average: count === 0 ? null : Math.round((sum / count) * 10) / 10, count, breakdown };
+}
+
 export const ReviewModel = {
     // Newest first: what the profile Reviews tab lists.
     async findForUser(revieweeId: number): Promise<Review[]> {
@@ -108,15 +121,36 @@ export const ReviewModel = {
     async summaryFor(userId: number): Promise<RatingSummary> {
         const { rows } = await pool.query<{ rating: number; total: number }>(
             `SELECT rating, COUNT(*) AS total FROM reviews WHERE reviewee_id = $1 GROUP BY rating`, [userId]);
-        const breakdown: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
-        let count = 0;
-        let sum = 0;
-        for (const row of rows) {
-            breakdown[String(row.rating)] = Number(row.total);
-            count += Number(row.total);
-            sum += Number(row.rating) * Number(row.total);
-        }
-        return { average: count === 0 ? null : Math.round((sum / count) * 10) / 10, count, breakdown };
+        return toSummary(rows);
+    },
+
+    // A grower's reviews for one produce: what buyers said about this
+    // seller's orders of that crop, across every listing of it ("this
+    // grower's tomatoes"), not their overall rating. The crop is matched on
+    // its name, trimmed and ignoring case, the way search groups listings.
+    // Only buyers' reviews count; a seller's review is about the buyer.
+    async findForProduce(sellerId: number, cropName: string): Promise<Review[]> {
+        const { rows } = await pool.query(`
+            ${reviewQuery}
+            WHERE r.reviewee_id = $1 AND o.seller_id = $1 AND o.buyer_id = r.reviewer_id
+              AND lower(btrim(p.crop_name)) = lower(btrim($2))
+            ORDER BY r.created_at DESC, r.review_id DESC
+        `, [sellerId, cropName]);
+        return rows.map(mapReview);
+    },
+
+    async produceSummaryFor(sellerId: number, cropName: string): Promise<RatingSummary> {
+        const { rows } = await pool.query<{ rating: number; total: number }>(`
+            SELECT r.rating, COUNT(*) AS total
+            FROM reviews r
+            JOIN orders o ON o.order_id = r.order_id
+            JOIN order_items oi ON oi.order_id = r.order_id
+            JOIN products p ON p.product_id = oi.product_id
+            WHERE r.reviewee_id = $1 AND o.seller_id = $1 AND o.buyer_id = r.reviewer_id
+              AND lower(btrim(p.crop_name)) = lower(btrim($2))
+            GROUP BY r.rating
+        `, [sellerId, cropName]);
+        return toSummary(rows);
     },
 
     // tags and photos are sent as JSON text: node-postgres would turn a JS

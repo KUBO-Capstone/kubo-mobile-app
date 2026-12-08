@@ -7,7 +7,9 @@ import {
     NegotiationModel,
     NegotiationStatus,
     OPEN_STATUSES,
+    WithdrawResult,
 } from "#models/negotiation.model";
+import { maxOfferWithdrawals } from "#config/offers";
 import { ProductListing, ProductModel } from "#models/product.model";
 import { BagsakanModel } from "#models/bagsakan.model";
 import { FulfillmentModel, isCourier } from "#models/fulfillment.model";
@@ -20,7 +22,7 @@ import { isUniqueViolation } from "#database/pg";
 // Mounted behind requireAuth: the acting user is always authUserId(res).
 
 const statuses = new Set<string>(['pending', 'countered', 'accepted', 'declined']);
-const actions = new Set<string>(['accept', 'decline', 'counter', 'cancel']);
+const actions = new Set<string>(['accept', 'decline', 'counter', 'cancel', 'withdraw']);
 const declineReasons = new Set<string>(DECLINE_REASONS);
 
 // What each reason reads as in the thread.
@@ -56,7 +58,7 @@ const fulfillmentText = (negotiation: Pick<Negotiation, 'delivery_method' | 'cen
 // terms. `content` is a plain-text fallback for clients that ignore the type.
 // The negotiations row is already committed by the time this runs, so a
 // failed DynamoDB write is logged rather than failing the request.
-const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type: MessageType): Promise<void> => {
+const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type: Exclude<MessageType, 'withdrawn'>): Promise<void> => {
     const terms = `PHP ${formatAmount(negotiation.offered_price)}/${negotiation.unit_measurement} x ${formatAmount(negotiation.offered_quantity)} ${negotiation.unit_measurement}`;
     const details = fulfillmentText(negotiation);
     const reason = type === 'declined' && negotiation.decline_reason ? declineReasonText[negotiation.decline_reason] : '';
@@ -65,6 +67,11 @@ const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type:
         : type === 'accepted' ? `Accepted the offer of ${terms}`
         : type === 'cancelled' ? `Cancelled the deal for ${terms}`
         : `Declined the offer of ${terms}${reason ? ` (${reason})` : ''}`;
+    // The offer or counter card names its history entry, so the app can
+    // later mark that one card withdrawn or replaced.
+    const offerId = (type === 'offer' || type === 'counter') && negotiation.active_offer_id !== null
+        ? { offer_id: negotiation.active_offer_id }
+        : {};
     try {
         await sendChatMessage({
             conversation_id: negotiation.conversation_id,
@@ -72,6 +79,7 @@ const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type:
             content,
             message_type: type,
             negotiation_id: negotiation.negotiation_id,
+            ...offerId,
             offer_price: negotiation.offered_price,
             offer_quantity: negotiation.offered_quantity,
             ...(details ? { offer_details: details } : {}),
@@ -79,6 +87,31 @@ const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type:
         });
     } catch (error) {
         console.error(`Could not record ${type} event for negotiation ${negotiation.negotiation_id}:`, error);
+    }
+};
+
+// A withdrawal in the thread: the card it names turns "Withdrawn", and the
+// line says what is on the table now. Logged, not failed, like the others.
+const recordWithdrawal = async (result: Extract<WithdrawResult, { refused?: undefined }>, actorId: number): Promise<void> => {
+    const { negotiation, withdrawn, restored } = result;
+    const unit = negotiation.unit_measurement;
+    const terms = `PHP ${formatAmount(withdrawn.offered_price)}/${unit} x ${formatAmount(withdrawn.offered_quantity)} ${unit}`;
+    const content = restored
+        ? `Withdrew the counter-offer of ${terms}. The previous offer of PHP ${formatAmount(negotiation.offered_price)}/${unit} x ${formatAmount(negotiation.offered_quantity)} ${unit} is back on the table.`
+        : `Withdrew the offer of ${terms}`;
+    try {
+        await sendChatMessage({
+            conversation_id: negotiation.conversation_id,
+            sender_id: actorId,
+            content,
+            message_type: 'withdrawn',
+            negotiation_id: negotiation.negotiation_id,
+            offer_id: withdrawn.offer_id,
+            offer_price: withdrawn.offered_price,
+            offer_quantity: withdrawn.offered_quantity,
+        });
+    } catch (error) {
+        console.error(`Could not record the withdrawal on negotiation ${negotiation.negotiation_id}:`, error);
     }
 };
 
@@ -241,14 +274,16 @@ export const createNegotiation = async (req: Request, res: Response): Promise<vo
 
 // Either party moves the negotiation along. Who may do what depends on whose
 // turn it is: 'pending' waits on the seller, 'countered' waits on the buyer.
-// Declining is allowed from either side at any point while the offer is open,
-// and cancelling from either side once it is accepted, until it is ordered.
+// Whoever's turn it is may decline; whoever made the offer on the table may
+// withdraw it (a limited number of times per listing, see config/offers.ts),
+// which puts the offer before it back on the table. Either side can cancel
+// once it is accepted, until it is ordered.
 export const respondToNegotiation = async (req: Request, res: Response): Promise<void> => {
     const userId = authUserId(res);
     const body: Record<string, unknown> = req.body ?? {};
     const action = typeof body.action === 'string' ? body.action : '';
     if (!actions.has(action)) {
-        res.status(400).json({ success: false, message: 'An action of accept, decline, counter, or cancel is required' });
+        res.status(400).json({ success: false, message: 'An action of accept, decline, counter, withdraw, or cancel is required' });
         return;
     }
 
@@ -298,9 +333,47 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
     const awaitingSeller = negotiation.status === 'pending';
     const isMyTurn = awaitingSeller ? isSeller : isBuyer;
 
+    // Taking back the offer or counter you made. "decline" from the person
+    // who made the offer on the table is the same thing (that is what older
+    // apps send for Withdraw), so the limit cannot be got round that way.
+    if (action === 'withdraw' || (action === 'decline' && !isMyTurn)) {
+        if (isMyTurn) {
+            res.status(409).json({ success: false, message: 'This offer is yours to accept, counter or decline, not withdraw' });
+            return;
+        }
+        const limit = maxOfferWithdrawals();
+        const result = await NegotiationModel.withdraw(negotiation.negotiation_id, negotiation, userId, limit);
+        if (result.refused === 'limit') {
+            res.status(409).json({
+                success: false,
+                code: 'withdrawal_limit',
+                message: limit === 0
+                    ? 'Offers cannot be withdrawn. The other side can still accept or decline it.'
+                    : `You have used all ${limit} withdrawal${limit === 1 ? '' : 's'} on this listing. The other side can still accept or decline your offer.`,
+            });
+            return;
+        }
+        if (result.refused) {
+            changedMeanwhile(res);
+            return;
+        }
+        await recordWithdrawal(result, userId);
+        res.json({
+            success: true,
+            data: {
+                ...result.negotiation,
+                withdrawn_offer: result.withdrawn,
+                restored: result.restored,
+                withdrawals_used: result.withdrawals_used,
+                withdrawal_limit: limit,
+            },
+        });
+        return;
+    }
+
     if (action === 'decline') {
         // A seller picks why from a short list so the buyer knows what to
-        // change; a buyer withdrawing or turning a counter down gives none.
+        // change; a buyer turning a counter down gives none.
         let reason: DeclineReason | null = null;
         if (body.reason !== undefined && body.reason !== null && body.reason !== '') {
             if (!isSeller || typeof body.reason !== 'string' || !declineReasons.has(body.reason)) {
@@ -309,7 +382,11 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
             }
             reason = body.reason as DeclineReason;
         }
-        const declined = await NegotiationModel.update(negotiation.negotiation_id, negotiation, { status: 'declined', decline_reason: reason });
+        const declined = await NegotiationModel.update(negotiation.negotiation_id, negotiation, {
+            actorId: userId,
+            status: 'declined',
+            decline_reason: reason,
+        });
         if (!declined) {
             changedMeanwhile(res);
             return;
@@ -374,6 +451,7 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
         fulfillment = parsed.value;
     }
     const updated = await NegotiationModel.update(negotiation.negotiation_id, negotiation, {
+        actorId: userId,
         status: isSeller ? 'countered' : 'pending',
         offered_price: offeredPrice,
         offered_quantity: offeredQuantity,

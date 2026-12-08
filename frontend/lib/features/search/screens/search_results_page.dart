@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
@@ -262,13 +263,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.start,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            tooltip: 'Back',
-                            onPressed: () {
-                              Navigator.pop(context);
-                            }
-                          ),
+                          const KuboBackButton(),
                           Expanded(
                             child: KuboSearchField(
                               controller: _searchController,

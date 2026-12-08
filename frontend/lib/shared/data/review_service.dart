@@ -181,6 +181,14 @@ class ReviewService {
     return UserReviews.fromJson(readData(response) as Map<String, dynamic>);
   }
 
+  /// What buyers said about the seller of listing [productId] for that crop,
+  /// across every listing of it they have had (`GET /products/:id/reviews`).
+  /// Public.
+  Future<UserReviews> fetchProduceReviews(int productId) async {
+    final response = await sendRequest(() => _client.get(Uri.parse('$_baseUrl/products/$productId/reviews')));
+    return UserReviews.fromJson(readData(response) as Map<String, dynamic>);
+  }
+
   /// Stores the photos for a review about to be posted on [orderId] and
   /// returns their server paths, in the same order, for [submitReview].
   Future<List<String>> uploadPhotos({required int orderId, required List<File> files}) async {

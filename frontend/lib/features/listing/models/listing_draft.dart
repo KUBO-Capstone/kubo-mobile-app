@@ -211,6 +211,40 @@ class ListingDraft {
   }
 
   /// Resets every field, keeping the draft itself in the list.
+  /// Remembers everything entered and returns what puts it all back, for
+  /// the Undo after [clear].
+  VoidCallback captureForUndo() {
+    final texts = [title.text, price.text, quantity.text, description.text];
+    final savedPhotos = List<ListingPhoto>.of(photos);
+    final savedCategory = category;
+    final savedUnit = unit;
+    final savedGrade = qualityGrade;
+    final savedMethod = farmingMethod;
+    final savedHarvest = harvestDate;
+    final savedPreorder = isPreorder;
+    final savedMeetup = allowsMeetup;
+    final savedDelivery = allowsDelivery;
+    final savedTemplate = template;
+    return () {
+      title.text = texts[0];
+      price.text = texts[1];
+      quantity.text = texts[2];
+      description.text = texts[3];
+      photos
+        ..clear()
+        ..addAll(savedPhotos);
+      category = savedCategory;
+      unit = savedUnit;
+      qualityGrade = savedGrade;
+      farmingMethod = savedMethod;
+      harvestDate = savedHarvest;
+      isPreorder = savedPreorder;
+      allowsMeetup = savedMeetup;
+      allowsDelivery = savedDelivery;
+      template = savedTemplate;
+    };
+  }
+
   void clear() {
     for (final controller in [title, price, quantity, description]) {
       controller.clear();

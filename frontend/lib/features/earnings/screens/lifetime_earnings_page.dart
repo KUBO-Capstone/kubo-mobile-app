@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/data/earnings_service.dart';
 import '../../../shared/data/listing_service.dart';
@@ -99,11 +100,7 @@ class _LifetimeEarningsPageState extends State<LifetimeEarningsPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.black),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const KuboBackButton(),
         title: const Text(
           'Lifetime Earnings',
           style: TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w800),

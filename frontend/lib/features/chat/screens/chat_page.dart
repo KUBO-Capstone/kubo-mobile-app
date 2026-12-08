@@ -9,6 +9,8 @@ import '../../../shared/data/order_service.dart';
 import '../../../shared/data/review_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_star_rating.dart';
 import '../../../shared/widgets/photo_picker_strip.dart';
 import '../../deals/screens/deal_celebration_page.dart';
@@ -34,13 +36,25 @@ class ChatPage extends StatefulWidget {
 
   final int conversationId;
 
+  static final Set<_ChatPageState> _open = <_ChatPageState>{};
+
+  /// Whether the thread [conversationId] is the screen on top right now. A
+  /// notification about it then neither drops a banner nor opens it again.
+  static bool isShowing(int conversationId) => _open.any(
+    (state) =>
+        state.mounted &&
+        state.widget.conversationId == conversationId &&
+        (ModalRoute.of(state.context)?.isCurrent ?? false),
+  );
+
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   late final ChatController _controller;
   final _composer = TextEditingController();
+  final _composerFocus = FocusNode();
   final _scroll = ScrollController();
   final _picker = ImagePicker();
   int _renderedCount = 0;
@@ -52,6 +66,8 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    ChatPage._open.add(this);
+    WidgetsBinding.instance.addObserver(this);
     _controller = ChatController(conversationId: widget.conversationId);
     _controller.addListener(_scrollToEndOnNewMessages);
     _controller.addListener(_celebrateClosedDeal);
@@ -60,12 +76,26 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    ChatPage._open.remove(this);
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_scrollToEndOnNewMessages);
     _controller.removeListener(_celebrateClosedDeal);
     _controller.dispose();
     _composer.dispose();
+    _composerFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  // The keyboard opening shrinks the thread from below; while typing, keep
+  // the newest message just above the composer instead of under the keyboard.
+  @override
+  void didChangeMetrics() {
+    if (!_composerFocus.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
   }
 
   // Keeps the newest message in view whenever the list grows.
@@ -250,7 +280,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _openOrder(int orderId) async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => OrderPage(orderId: orderId, openChat: false)),
+      KuboPageRoute<bool>(builder: (_) => OrderPage(orderId: orderId, openChat: false)),
     );
     if (mounted) await _controller.refresh(silent: true);
   }
@@ -295,10 +325,7 @@ class _ChatPageState extends State<ChatPage> {
             backgroundColor: AppColors.white,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            leading: const KuboBackButton(),
             title: Text(
               _controller.counterpartyName,
               style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700),
@@ -321,14 +348,17 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ],
               Expanded(child: _buildThread(userId)),
+              // In the body, not the bottom bar: the Scaffold lifts its body
+              // above the keyboard but leaves a bottom bar underneath it.
+              ChatInputBar(
+                controller: _composer,
+                focusNode: _composerFocus,
+                onSend: _send,
+                sending: _controller.isSending,
+                onAttachPhoto: thread == null ? null : _sendPhotos,
+                sendingPhoto: _controller.isSendingPhoto,
+              ),
             ],
-          ),
-          bottomNavigationBar: ChatInputBar(
-            controller: _composer,
-            onSend: _send,
-            sending: _controller.isSending,
-            onAttachPhoto: thread == null ? null : _sendPhotos,
-            sendingPhoto: _controller.isSendingPhoto,
           ),
         );
       },
@@ -393,29 +423,34 @@ class _ChatPageState extends State<ChatPage> {
       itemBuilder: (_, index) {
         if (index == 0) return counterparty;
         final message = messages[index - 1];
-        final isOfferCard = message.type == MessageType.offer || message.type == MessageType.counter;
+        final isOfferCard = _isOfferCard(message);
         return ChatMessageBubble(
           message: message,
           isMine: userId != null && message.isMine(userId),
           onOpenOrder: _openOrder,
           superseded: isOfferCard && message.id != live,
+          // Withdrawn, Replaced, Accepted or Declined, as the server recorded
+          // it; cards from before it kept a history fall back to the above.
+          outcome: isOfferCard ? thread?.statusOfOffer(message.offerId) : null,
           senderPhoto: thread?.photoOf(message.senderId),
         );
       },
     );
   }
 
-  // The one offer card still on the table: the newest offer or counter, as
-  // long as the offer it belongs to is open. Every earlier one was replaced
-  // by a counter, or closed by an accept or decline.
+  static bool _isOfferCard(MessageRecord message) =>
+      message.type == MessageType.offer || message.type == MessageType.counter;
+
+  // The one offer card still on the table: the newest offer or counter of
+  // the open offer that the history does not say was closed. A withdrawn
+  // counter is skipped, so the offer it had replaced is live again.
   String? _liveOfferMessageId(List<MessageRecord> messages) {
     final thread = _controller.conversation;
     if (thread == null || !thread.hasOpenOffer) return null;
     for (final message in messages.reversed) {
-      if ((message.type == MessageType.offer || message.type == MessageType.counter) &&
-          message.negotiationId == thread.negotiationId) {
-        return message.id;
-      }
+      if (!_isOfferCard(message) || message.negotiationId != thread.negotiationId) continue;
+      final status = thread.statusOfOffer(message.offerId);
+      if (status == null || status == OfferStepStatus.active) return message.id;
     }
     return null;
   }

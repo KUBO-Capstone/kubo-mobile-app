@@ -24,7 +24,8 @@ async function withSenderNames(messages: StoredMessage[]): Promise<ChatMessage[]
 // Offers (New Offer, Offer Update), Orders (Order Update, Delivered).
 function notificationTitle(message: StoredMessage): string {
     if (message.message_type === 'offer' || message.message_type === 'counter') return 'New Offer';
-    if (message.message_type === 'accepted' || message.message_type === 'declined' || message.message_type === 'cancelled') {
+    if (message.message_type === 'accepted' || message.message_type === 'declined' || message.message_type === 'cancelled'
+        || message.message_type === 'withdrawn') {
         return 'Offer Update';
     }
     if (message.message_type === 'order') {
@@ -52,12 +53,16 @@ export async function sendChatMessage(input: NewMessage): Promise<ChatMessage> {
     const recipientId = parties.buyer_id === input.sender_id ? parties.seller_id : parties.buyer_id;
 
     try {
+        // What it is about, so tapping it opens this thread, offer or order.
         await NotificationModel.create({
             recipientId,
             senderId: input.sender_id,
             productId: parties.product_id,
             title: notificationTitle(stored),
             message: stored.content,
+            conversationId: input.conversation_id,
+            negotiationId: input.negotiation_id ?? null,
+            orderId: input.order_id ?? null,
         });
     } catch (error) {
         console.error('Failed to create chat notification', error);

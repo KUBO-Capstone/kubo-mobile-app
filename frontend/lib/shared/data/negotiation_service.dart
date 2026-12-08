@@ -209,7 +209,56 @@ class NegotiationRecord {
 /// Actions accepted by `PATCH /api/negotiations/:id`. [cancel] calls off an
 /// accepted offer that has not been ordered yet, which puts the quantity it
 /// was holding back on the listing.
-enum NegotiationAction { accept, decline, counter, cancel }
+/// What the signed-in user can do to an offer. [withdraw] takes back the
+/// offer or counter they made; the offer before it goes back on the table.
+enum NegotiationAction { accept, decline, counter, cancel, withdraw }
+
+/// What became of one offer or counter in a negotiation's history. Mirrors
+/// negotiation_offers.status on the server.
+enum OfferStepStatus {
+  /// On the table now.
+  active,
+
+  /// A counter took its place.
+  superseded,
+
+  /// Taken back by whoever made it.
+  withdrawn,
+  accepted,
+  declined;
+
+  static OfferStepStatus parse(String? raw) =>
+      values.firstWhere((status) => status.name == raw, orElse: () => OfferStepStatus.superseded);
+}
+
+/// One offer or counter in a thread's history, oldest first in
+/// [ConversationRecord.offerHistory].
+class OfferHistoryEntry {
+  const OfferHistoryEntry({
+    required this.offerId,
+    required this.negotiationId,
+    required this.bySeller,
+    required this.price,
+    required this.quantity,
+    required this.status,
+  });
+
+  factory OfferHistoryEntry.fromJson(Map<String, dynamic> json) => OfferHistoryEntry(
+    offerId: (json['offer_id'] as num).toInt(),
+    negotiationId: (json['negotiation_id'] as num).toInt(),
+    bySeller: json['actor_role'] == 'seller',
+    price: (json['offered_price'] as num).toDouble(),
+    quantity: (json['offered_quantity'] as num).toDouble(),
+    status: OfferStepStatus.parse(json['status']?.toString()),
+  );
+
+  final int offerId;
+  final int negotiationId;
+  final bool bySeller;
+  final double price;
+  final double quantity;
+  final OfferStepStatus status;
+}
 
 /// HTTP client for the negotiation endpoints. The acting user is whoever the
 /// token says is signed in.
@@ -259,9 +308,10 @@ class NegotiationService {
     return NegotiationRecord.fromJson(readData(response) as Map<String, dynamic>);
   }
 
-  /// Accept, decline, counter or cancel. `price`, `quantity` and
+  /// Accept, decline, counter, withdraw or cancel. `price`, `quantity` and
   /// `fulfillment` are only read for a counter; `reason` only for a seller's
-  /// decline.
+  /// decline. A withdrawal past the limit is refused with the server's
+  /// explanation.
   Future<NegotiationRecord> respond({
     required int negotiationId,
     required NegotiationAction action,

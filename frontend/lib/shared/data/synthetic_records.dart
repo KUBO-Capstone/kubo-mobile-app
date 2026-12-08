@@ -79,6 +79,8 @@ class SyntheticListingRecord {
     this.allowsDelivery = true,
     this.sellerRating,
     this.sellerReviewCount = 0,
+    this.produceRating,
+    this.produceReviewCount = 0,
     this.sellerPhotoUrl,
     this.tripEstimate,
   });
@@ -115,6 +117,8 @@ class SyntheticListingRecord {
       allowsDelivery: json['allows_delivery'] != false,
       sellerRating: (json['seller_rating'] as num?)?.toDouble(),
       sellerReviewCount: (json['seller_review_count'] as num?)?.toInt() ?? 0,
+      produceRating: (json['produce_rating'] as num?)?.toDouble(),
+      produceReviewCount: (json['produce_review_count'] as num?)?.toInt() ?? 0,
       sellerPhotoUrl: resolveMediaUrl(json['seller_photo']?.toString()),
       tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
       date: createdAt == null ? 'Recently posted' : 'Posted ${createdAt.month}/${createdAt.day}/${createdAt.year}',
@@ -162,6 +166,12 @@ class SyntheticListingRecord {
   /// The seller's average rating; null until their first review.
   final double? sellerRating;
   final int sellerReviewCount;
+
+  /// The seller's rating from buyers of this crop (all their listings of
+  /// it), shown under their name on the listing page. Only on a listing
+  /// fetched on its own.
+  final double? produceRating;
+  final int produceReviewCount;
 
   /// About how far the seller is from the signed-in buyer. Only on a listing
   /// fetched by itself, and null without an address on either side.

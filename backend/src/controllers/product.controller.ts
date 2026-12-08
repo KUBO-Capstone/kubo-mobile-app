@@ -17,6 +17,7 @@ import { deleteStoredImage, storedImageExists, toStoredMediaUrl } from "#control
 import { queuePlaceLookups } from "#services/geocoding.service";
 import { tripBetween } from "#services/trip-estimate";
 import { PlaceModel } from "#models/place.model";
+import { ReviewModel } from "#models/review.model";
 
 const categories = new Set<string>(productCategories);
 const units = new Set<string>(productUnits);
@@ -190,7 +191,33 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
     const tripEstimate = viewerId && viewerId !== product.seller_id && product.latitude !== null && product.longitude !== null
         ? tripBetween(await PlaceModel.homePoint(viewerId), { latitude: product.latitude, longitude: product.longitude })
         : null;
-    res.json({ success: true, data: { ...product, trip_estimate: tripEstimate } });
+    // The grower's rating for this produce, shown under their name on the
+    // listing; seller_rating stays their overall one.
+    const produce = await ReviewModel.produceSummaryFor(product.seller_id, product.crop_name);
+    res.json({
+        success: true,
+        data: {
+            ...product,
+            trip_estimate: tripEstimate,
+            produce_rating: produce.average,
+            produce_review_count: produce.count,
+        },
+    });
+};
+
+// GET /products/:id/reviews - buyers' reviews of this listing's grower for
+// this produce (every listing of the same crop by them), with the summary.
+export const getProduceReviews = async (req: Request, res: Response): Promise<void> => {
+    const product = await ProductModel.findById(Number(req.params.id));
+    if (!product) {
+        res.status(404).json({ success: false, message: 'Listing not found' });
+        return;
+    }
+    const [summary, reviews] = await Promise.all([
+        ReviewModel.produceSummaryFor(product.seller_id, product.crop_name),
+        ReviewModel.findForProduce(product.seller_id, product.crop_name),
+    ]);
+    res.json({ success: true, data: { crop_name: product.crop_name, seller_id: product.seller_id, summary, reviews } });
 };
 
 // Stores the photos for a listing that is about to be created or edited and

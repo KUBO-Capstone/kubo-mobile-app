@@ -12,7 +12,11 @@ class ChatInputBar extends StatelessWidget {
     required this.sending,
     this.onAttachPhoto,
     this.sendingPhoto = false,
+    this.focusNode,
   });
+
+  /// Lets the chat keep the newest message in view while the keyboard is up.
+  final FocusNode? focusNode;
 
   final TextEditingController controller;
   final VoidCallback onSend;
@@ -68,10 +72,11 @@ class ChatInputBar extends StatelessWidget {
                   border: Border.all(color: AppColors.border),
                 ),
                 // No `alignment` here: an aligned Container grows to all the
-                // height it is offered, which under bottomNavigationBar is the
-                // whole screen. The box is as tall as the text, 1 to 5 lines.
+                // height it is offered, which in an unbounded slot is the whole
+                // screen. The box is as tall as the text, 1 to 5 lines.
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   minLines: 1,
                   maxLines: 5,
                   keyboardType: TextInputType.multiline,

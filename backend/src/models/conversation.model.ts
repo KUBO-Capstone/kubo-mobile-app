@@ -1,5 +1,6 @@
 import { isRowId, pool, Queryable } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
+import { maxOfferWithdrawals } from "#config/offers";
 
 // Conversation metadata only. The messages themselves are in DynamoDB (see
 // models/message.model.ts). The inbox reads the denormalized last-message
@@ -45,6 +46,16 @@ export interface ConversationSummary {
     courier_name: string | null;
     // Why the seller turned it down, when they said.
     decline_reason: string | null;
+    // Who withdrew it, when a withdrawal closed it (no earlier offer to go
+    // back to); the app says "Offer withdrawn" rather than "declined".
+    withdrawn_by: number | null;
+    // The caller's withdrawals in this thread so far, and how many they get
+    // (config/offers.ts), so Withdraw can say how many are left first.
+    my_withdrawals_used: number;
+    withdrawal_limit: number;
+    // Every offer and counter in the thread with what became of it, oldest
+    // first. Only on a single thread (findById), not the inbox list.
+    offer_history?: OfferHistoryEntry[];
     // Who accepted that negotiation, and whether the caller has yet to see
     // the "deal closed" screen, which comes once the buyer confirms receipt.
     accepted_by: number | null;
@@ -59,6 +70,16 @@ export interface ConversationSummary {
     buyer_review_count: number;
     seller_rating: number | null;
     seller_review_count: number;
+}
+
+// One negotiation_offers row as the chat needs it (see negotiation.model.ts).
+export interface OfferHistoryEntry {
+    offer_id: number;
+    negotiation_id: number;
+    actor_role: 'buyer' | 'seller';
+    offered_price: number;
+    offered_quantity: number;
+    status: string;
 }
 
 // Same length as conversations.last_message_preview in the RDS schema.
@@ -83,7 +104,10 @@ const conversationQuery = `
                 THEN 1 ELSE 0 END AS is_unread,
            n.negotiation_id, n.status AS negotiation_status, n.offered_price, n.offered_quantity,
            n.delivery_method, n.drop_off_center_id, bc.location_name AS center_name, n.courier_name, n.decline_reason,
-           n.accepted_by,
+           n.accepted_by, n.withdrawn_by,
+           (SELECT COUNT(*) FROM negotiation_offers wo
+            JOIN negotiations wn ON wn.negotiation_id = wo.negotiation_id
+            WHERE wn.conversation_id = c.conversation_id AND wo.actor_id = $1 AND wo.status = 'withdrawn') AS my_withdrawals_used,
            CASE WHEN o.order_status = 'delivered'
                  AND (CASE WHEN c.buyer_id = $1 THEN n.buyer_celebrated_at ELSE n.seller_celebrated_at END) IS NULL
                 THEN 1 ELSE 0 END AS celebration_pending,
@@ -141,6 +165,9 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
         center_name: str(row.center_name),
         courier_name: str(row.courier_name),
         decline_reason: str(row.decline_reason),
+        withdrawn_by: num(row.withdrawn_by),
+        my_withdrawals_used: Number(row.my_withdrawals_used ?? 0),
+        withdrawal_limit: maxOfferWithdrawals(),
         accepted_by: num(row.accepted_by),
         celebration_pending: Number(row.celebration_pending) === 1,
         order_id: num(row.order_id),
@@ -157,7 +184,25 @@ export const ConversationModel = {
     async findById(conversationId: number, userId: number): Promise<ConversationSummary | undefined> {
         if (!isRowId(conversationId)) return undefined;
         const { rows } = await pool.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
-        return rows[0] ? mapConversation(rows[0]) : undefined;
+        if (!rows[0]) return undefined;
+        const { rows: history } = await pool.query(`
+            SELECT o.offer_id, o.negotiation_id, o.actor_role, o.offered_price, o.offered_quantity, o.status
+            FROM negotiation_offers o
+            JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+            WHERE n.conversation_id = $1
+            ORDER BY o.offer_id
+        `, [conversationId]);
+        return {
+            ...mapConversation(rows[0]),
+            offer_history: history.map((entry) => ({
+                offer_id: Number(entry.offer_id),
+                negotiation_id: Number(entry.negotiation_id),
+                actor_role: entry.actor_role === 'seller' ? 'seller' : 'buyer',
+                offered_price: Number(entry.offered_price),
+                offered_quantity: Number(entry.offered_quantity),
+                status: String(entry.status),
+            })),
+        };
     },
 
     // Inbox: every thread the user is on, most recently active first. Threads

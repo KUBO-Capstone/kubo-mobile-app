@@ -6,6 +6,8 @@ import { deleteStoredImage } from "#controllers/upload.controller";
 import { signToken } from "#utils/token";
 import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
+import { passwordPolicyError } from "#utils/password-policy";
+import { normalizeNameCase } from "#utils/text-format";
 import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
 
@@ -23,6 +25,17 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     if (!first_name || !last_name || !email || !password || !contact_number ||
         !region || !city_municipality || !zip_code || (region !== 'NCR' && !province)) {
         res.status(400).json({ success: false, message: "All account and address fields are required" });
+        return;
+    }
+    if (typeof first_name !== 'string' || typeof last_name !== 'string' || typeof email !== 'string' ||
+        typeof password !== 'string' || typeof contact_number !== 'string') {
+        res.status(400).json({ success: false, message: "All account and address fields are required" });
+        return;
+    }
+    // The same rules the sign-up form ticks off as the password is typed.
+    const passwordError = passwordPolicyError(password);
+    if (passwordError) {
+        res.status(400).json({ success: false, message: passwordError });
         return;
     }
     if (typeof zip_code !== 'string' || !/^\d{4}$/.test(zip_code.trim())) {
@@ -48,8 +61,10 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     try {
         user = await UserModel.createWithAddress(
             {
-                first_name: first_name.trim(),
-                last_name: last_name.trim(),
+                // "juan dela cruz" is saved as "Juan Dela Cruz"; emails
+                // are kept lower case and passwords exactly as typed.
+                first_name: normalizeNameCase(first_name),
+                last_name: normalizeNameCase(last_name),
                 email: normalizedEmail,
                 password,
                 contact_number: contact_number.trim(),
@@ -189,13 +204,16 @@ export const unfollowUser = setFollowing(false);
 
 export const updateProfile = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
     const userId = Number(req.params.id);
-    const firstName = typeof req.body.first_name === 'string' ? req.body.first_name.trim() : '';
-    const lastName = typeof req.body.last_name === 'string' ? req.body.last_name.trim() : '';
+    // Names and the short profile fields are saved in one consistent case
+    // (text-format.ts); the bio is prose and stays as written.
+    const nameField = (value: unknown): string => (typeof value === 'string' ? normalizeNameCase(value) : '');
+    const firstName = nameField(req.body.first_name);
+    const lastName = nameField(req.body.last_name);
     const contactNumber = typeof req.body.contact_number === 'string' ? req.body.contact_number.trim() : '';
     const bio = typeof req.body.bio === 'string' ? req.body.bio.trim() : '';
-    const location = typeof req.body.location === 'string' ? req.body.location.trim() : '';
-    const businessName = typeof req.body.business_name === 'string' ? req.body.business_name.trim() : '';
-    const businessType = typeof req.body.business_type === 'string' ? req.body.business_type.trim() : '';
+    const location = nameField(req.body.location);
+    const businessName = nameField(req.body.business_name);
+    const businessType = nameField(req.body.business_type);
     // Only the settings sent change; the rest keep their saved value (or the
     // visible default when never saved). Left out entirely (Edit Profile
     // sends no privacy), nothing changes. An app that predates a setting
@@ -254,8 +272,9 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
         res.status(401).json({ success: false, message: 'Current password is incorrect' });
         return;
     }
-    if (newPassword.length < 8) {
-        res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+    const passwordError = passwordPolicyError(newPassword);
+    if (passwordError) {
+        res.status(400).json({ success: false, message: `New ${passwordError.charAt(0).toLowerCase()}${passwordError.slice(1)}` });
         return;
     }
     await UserModel.updatePassword(userId, newPassword);

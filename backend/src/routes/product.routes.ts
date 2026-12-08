@@ -4,6 +4,7 @@ import { receiveImages } from "#controllers/upload.controller";
 import {
     createProduct,
     deleteProduct,
+    getProduceReviews,
     getProduct,
     getProducts,
     getSuggestions,
@@ -34,6 +35,8 @@ router.get('/suggestions', getSuggestions);
 router.get('/:id', attachAuth, getProduct);
 // The centers and couriers a buyer can pick on this listing.
 router.get('/:id/fulfillment', getProductFulfillment);
+// The grower's reviews for this produce, opened from the rating on the listing.
+router.get('/:id/reviews', getProduceReviews);
 router.put('/:id/fulfillment', requireAuth, updateProductFulfillment);
 router.post('/images', requireAuth, receiveListingImages, uploadProductImages);
 router.post('/', requireAuth, createProduct);

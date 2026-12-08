@@ -22,6 +22,7 @@ abstract final class KuboTopBanner {
     String? actionLabel,
     VoidCallback? onAction,
     Duration duration = const Duration(seconds: 5),
+    bool tapToAct = false,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -43,6 +44,7 @@ abstract final class KuboTopBanner {
         icon: icon,
         actionLabel: actionLabel,
         onAction: onAction,
+        tapToAct: tapToAct,
         duration: duration,
         onGone: () => shown.remove(),
         onDisposed: () => shown.forget(),
@@ -92,6 +94,7 @@ class _TopBanner extends StatefulWidget {
     required this.onDisposed,
     this.actionLabel,
     this.onAction,
+    this.tapToAct = false,
   });
 
   final String title;
@@ -99,6 +102,9 @@ class _TopBanner extends StatefulWidget {
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A tap anywhere on the banner does [onAction], as with a notification.
+  final bool tapToAct;
 
   /// How long it stays before sliding back up by itself.
   final Duration duration;
@@ -249,60 +255,65 @@ class _TopBannerState extends State<_TopBanner> with SingleTickerProviderStateMi
         elevation: 8,
         shadowColor: Colors.black26,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(color: AppColors.softBackground, shape: BoxShape.circle),
-                    child: Icon(widget.icon, color: AppColors.green, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: const TextStyle(color: AppColors.black, fontSize: 15, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          widget.message,
-                          style: const TextStyle(color: AppColors.gray, fontSize: 13, height: 1.35),
-                        ),
-                      ],
+        clipBehavior: Clip.antiAlias,
+        // With tapToAct the whole card does what its button does.
+        child: InkWell(
+          onTap: widget.tapToAct && widget.onAction != null ? _act : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(color: AppColors.softBackground, shape: BoxShape.circle),
+                      child: Icon(widget.icon, color: AppColors.green, size: 20),
                     ),
-                  ),
-                ],
-              ),
-              if (actionLabel != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _act,
-                    style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                    child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                )
-              else
-                const SizedBox(height: 8),
-              // The handle hints that it can be swiped away.
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: const TextStyle(color: AppColors.black, fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.message,
+                            style: const TextStyle(color: AppColors.gray, fontSize: 13, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                if (actionLabel != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _act,
+                      style: TextButton.styleFrom(foregroundColor: AppColors.green),
+                      child: Text(actionLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 8),
+                // The handle hints that it can be swiped away.
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

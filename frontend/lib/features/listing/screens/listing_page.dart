@@ -17,6 +17,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/message_service.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
 import '../../../shared/widgets/trip_estimate_line.dart';
@@ -103,7 +104,7 @@ class _ListingPageState extends State<ListingPage> {
     BuildContext context,
     SyntheticListingRecord listing,
   ) async {
-    final offer = await showMakeOfferDialog(context, listing);
+    final offer = await showMakeOfferDialog(context, listing, market: _controller.marketReference);
     if (offer == null || !context.mounted) return;
     // The offer is the first message of the thread; land the buyer in it.
     await Navigator.of(context).push(
@@ -217,12 +218,10 @@ class _ListingPageState extends State<ListingPage> {
         final isOwner = listing.isOwnedBy(AuthService.currentUserId);
         final canSave = KuboSaveButton.canSave(listing);
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            Navigator.of(context).pop(_controller.changed);
-          },
+        // Every kind of back goes through (the button, Android back, the iOS
+        // swipe from the left edge) and hands back whether anything changed.
+        return KuboResultOnPop<bool>(
+          result: () => _controller.changed,
           child: Scaffold(
             backgroundColor: AppColors.white,
             body: SafeArea(

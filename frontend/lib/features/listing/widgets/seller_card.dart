@@ -5,6 +5,7 @@ import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
 import '../../../shared/widgets/kubo_star_rating.dart';
 import '../../profile/screens/profile_page.dart';
+import '../../reviews/screens/produce_reviews_page.dart';
 
 /// Seller box on the listing page. Tapping it opens the seller's profile;
 /// mock records carry no seller id, so for them the box is static.
@@ -28,6 +29,28 @@ class SellerCard extends StatelessWidget {
             ),
       ),
     );
+  }
+
+  void _openProduceReviews(BuildContext context) {
+    final productId = listing.productId;
+    if (productId == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProduceReviewsPage(
+          productId: productId,
+          cropName: listing.title,
+          sellerName: listing.sellerLabel,
+        ),
+      ),
+    );
+  }
+
+  // The grower's rating across everything they sell, under the crop one.
+  String get _sellerLine {
+    final rating = listing.sellerRating;
+    final count = listing.sellerReviewCount;
+    if (rating == null || count == 0) return 'No seller reviews yet';
+    return 'Seller rating ${rating.toStringAsFixed(1)} · $count review${count == 1 ? '' : 's'}';
   }
 
   @override
@@ -71,9 +94,28 @@ class SellerCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    if (canOpen)
-                      KuboRatingLine(average: listing.sellerRating, count: listing.sellerReviewCount)
-                    else
+                    if (canOpen) ...[
+                      // How buyers rated this grower's crop, right under the
+                      // name; a tap shows those reviews.
+                      Semantics(
+                        label: listing.produceReviewCount == 0
+                            ? 'No ${listing.title} reviews yet'
+                            : '${listing.title} rated ${listing.produceRating?.toStringAsFixed(1)} '
+                                'from ${listing.produceReviewCount} reviews',
+                        button: listing.productId != null,
+                        excludeSemantics: true,
+                        child: KuboRatingLine(
+                          average: listing.produceRating,
+                          count: listing.produceReviewCount,
+                          onTap: listing.productId == null ? null : () => _openProduceReviews(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _sellerLine,
+                        style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                      ),
+                    ] else
                       const Text(
                         'Verified Local Grower',
                         style: TextStyle(

@@ -30,7 +30,12 @@ class FulfillmentPicker extends StatelessWidget {
     required this.onChanged,
     required this.chooser,
     this.enabled = true,
+    this.errorText,
   });
+
+  /// Shown in red under the picker, with the part still to choose outlined
+  /// in red too (see [fulfillmentError]).
+  final String? errorText;
 
   /// What the seller can do; null while it loads.
   final SellerFulfillment? reach;
@@ -58,10 +63,13 @@ class FulfillmentPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final reach = this.reach;
     final method = _method;
+    final error = errorText;
+    final missingMethod = error != null && method == null;
+    final missingOption = error != null && method != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Label('How will it change hands?'),
+        _Label('How will it change hands?', error: error != null),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -71,6 +79,7 @@ class FulfillmentPicker extends StatelessWidget {
                   icon: Icons.warehouse_outlined,
                   label: 'Pickup',
                   selected: method == DeliveryMethod.meetup,
+                  error: missingMethod,
                   onTap: enabled ? () => _chooseMethod(DeliveryMethod.meetup) : null,
                 ),
               ),
@@ -81,6 +90,7 @@ class FulfillmentPicker extends StatelessWidget {
                   icon: Icons.local_shipping_outlined,
                   label: 'Courier Delivery',
                   selected: method == DeliveryMethod.courier,
+                  error: missingMethod,
                   onTap: enabled ? () => _chooseMethod(DeliveryMethod.courier) : null,
                 ),
               ),
@@ -97,9 +107,25 @@ class FulfillmentPicker extends StatelessWidget {
             ),
           )
         else if (method == DeliveryMethod.meetup)
-          ..._centers(reach)
+          ..._centers(reach, error: missingOption)
         else
-          ..._couriers(reach),
+          ..._couriers(reach, error: missingOption),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, size: 16, color: Colors.redAccent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    error,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -132,7 +158,7 @@ class FulfillmentPicker extends StatelessWidget {
       ? const OfferFulfillment.pickup(centerId: 0)
       : const OfferFulfillment.courier(courierName: '');
 
-  List<Widget> _centers(SellerFulfillment reach) {
+  List<Widget> _centers(SellerFulfillment reach, {bool error = false}) {
     final entries = [...reach.centers]
       ..sort((a, b) => (b.supported ? 1 : 0) - (a.supported ? 1 : 0));
     if (entries.isEmpty) {
@@ -147,6 +173,7 @@ class FulfillmentPicker extends StatelessWidget {
           title: entry.center.name,
           subtitle: [if (entry.center.addressLine.isNotEmpty) entry.center.addressLine, entry.center.locationLabel].join(', '),
           selected: value?.centerId == int.tryParse(entry.center.id),
+          error: error && entry.supported,
           available: entry.supported || !_isBuyer,
           unavailableNote: entry.supported
               ? null
@@ -160,7 +187,7 @@ class FulfillmentPicker extends StatelessWidget {
     ];
   }
 
-  List<Widget> _couriers(SellerFulfillment reach) {
+  List<Widget> _couriers(SellerFulfillment reach, {bool error = false}) {
     final entries = [...reach.couriers]
       ..sort((a, b) => (b.supported ? 1 : 0) - (a.supported ? 1 : 0));
     return [
@@ -185,6 +212,7 @@ class FulfillmentPicker extends StatelessWidget {
           icon: Icons.local_shipping_outlined,
           title: entry.name,
           selected: value?.courierName == entry.name,
+          error: error && entry.supported,
           available: entry.supported || !_isBuyer,
           unavailableNote: entry.supported
               ? null
@@ -197,6 +225,14 @@ class FulfillmentPicker extends StatelessWidget {
   }
 }
 
+/// What is still missing from [value] before an offer can be sent, worded
+/// for the red line under the picker; null when it is complete.
+String? fulfillmentError(OfferFulfillment? value) {
+  if (value == null) return 'Please select a pickup or delivery option.';
+  if (isCompleteFulfillment(value)) return null;
+  return value.isPickup ? 'Please select a bagsakan center for pickup.' : 'Please select a courier.';
+}
+
 /// Whether [value] names a real center or courier, not just a method.
 bool isCompleteFulfillment(OfferFulfillment? value) {
   if (value == null) return false;
@@ -204,11 +240,20 @@ bool isCompleteFulfillment(OfferFulfillment? value) {
 }
 
 class _MethodChoice extends StatelessWidget {
-  const _MethodChoice({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _MethodChoice({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.error = false,
+  });
 
   final IconData icon;
   final String label;
   final bool selected;
+
+  /// Outlined in red: a method still has to be chosen.
+  final bool error;
   final VoidCallback? onTap;
 
   @override
@@ -224,7 +269,10 @@ class _MethodChoice extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? AppColors.green.withValues(alpha: 0.08) : AppColors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? AppColors.green : AppColors.border, width: selected ? 1.6 : 1),
+            border: Border.all(
+              color: selected ? AppColors.green : error ? Colors.redAccent : AppColors.border,
+              width: selected || error ? 1.6 : 1,
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -259,7 +307,11 @@ class _OptionTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.unavailableNote,
+    this.error = false,
   });
+
+  /// Outlined in red: one of these still has to be picked.
+  final bool error;
 
   final IconData icon;
   final String title;
@@ -289,7 +341,10 @@ class _OptionTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: available ? AppColors.white : AppColors.softBackground,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: selected ? AppColors.green : AppColors.border, width: selected ? 1.6 : 1),
+              border: Border.all(
+                color: selected ? AppColors.green : error ? Colors.redAccent : AppColors.border,
+                width: selected || error ? 1.6 : 1,
+              ),
             ),
             child: Row(
               children: [
@@ -330,13 +385,14 @@ class _OptionTile extends StatelessWidget {
 }
 
 class _Label extends StatelessWidget {
-  const _Label(this.text);
+  const _Label(this.text, {this.error = false});
 
   final String text;
+  final bool error;
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: const TextStyle(color: AppColors.gray, fontSize: 14, fontWeight: FontWeight.w600));
+    return Text(text, style: TextStyle(color: error ? Colors.redAccent : AppColors.gray, fontSize: 14, fontWeight: FontWeight.w600));
   }
 }
 

@@ -62,9 +62,46 @@ export interface Negotiation {
     center_name: string | null;
     courier_name: string | null;
     decline_reason: DeclineReason | null;
+    // The negotiation_offers entry for the terms on the table while it is
+    // open; null once it is closed (and on rows from before migration 012).
+    active_offer_id: number | null;
+    // Who withdrew it when a withdrawal closed it; null otherwise.
+    withdrawn_by: number | null;
     buyer_name: string;
     seller_name: string;
 }
+
+// One offer or counter on a negotiation, as kept in negotiation_offers. The
+// chat draws each offer card with what became of its offer.
+export type OfferStepStatus = 'active' | 'superseded' | 'withdrawn' | 'accepted' | 'declined';
+export interface OfferStep {
+    offer_id: number;
+    negotiation_id: number;
+    actor_id: number | null;
+    actor_role: 'buyer' | 'seller';
+    offered_price: number;
+    offered_quantity: number;
+    status: OfferStepStatus;
+    created_at: string;
+}
+
+// Why a withdrawal wrote nothing.
+//   changed   - the offer is no longer what the caller checked
+//   not_yours - the offer on the table is the other person's to accept or decline
+//   limit     - the caller has used up their withdrawals on this listing
+export type WithdrawRefusal = 'changed' | 'not_yours' | 'limit';
+export type WithdrawResult =
+    | {
+        negotiation: Negotiation;
+        // The offer or counter that was taken back, and whether an earlier
+        // offer went back on the table (false: nothing before it, so the
+        // negotiation closed).
+        withdrawn: OfferStep;
+        restored: boolean;
+        withdrawals_used: number;
+        refused?: undefined;
+    }
+    | { refused: WithdrawRefusal; withdrawals_used?: number; negotiation?: undefined };
 
 // Why an accept or a cancel wrote nothing.
 //   changed            - the offer is no longer what the caller checked
@@ -81,6 +118,8 @@ const negotiationQuery = `
            p.crop_name, p.unit_measurement, p.base_price, p.status AS product_status,
            p.allows_meetup, p.allows_delivery,
            c.location_name AS center_name,
+           (SELECT o.offer_id FROM negotiation_offers o
+            WHERE o.negotiation_id = n.negotiation_id AND o.status = 'active') AS active_offer_id,
            b.first_name || ' ' || b.last_name AS buyer_name,
            s.first_name || ' ' || s.last_name AS seller_name
     FROM negotiations n
@@ -117,10 +156,45 @@ function mapNegotiation(row: Record<string, unknown>): Negotiation {
         center_name: str(row.center_name),
         courier_name: str(row.courier_name),
         decline_reason: str(row.decline_reason) as DeclineReason | null,
+        active_offer_id: num(row.active_offer_id),
+        withdrawn_by: num(row.withdrawn_by),
         buyer_name: String(row.buyer_name),
         seller_name: String(row.seller_name),
     };
 }
+
+function mapOfferStep(row: Record<string, unknown>): OfferStep {
+    return {
+        offer_id: Number(row.offer_id),
+        negotiation_id: Number(row.negotiation_id),
+        actor_id: num(row.actor_id),
+        actor_role: row.actor_role === 'seller' ? 'seller' : 'buyer',
+        offered_price: Number(row.offered_price),
+        offered_quantity: Number(row.offered_quantity),
+        status: String(row.status) as OfferStepStatus,
+        created_at: String(row.created_at),
+    };
+}
+
+// Puts the terms now on the negotiations row into the history as the offer
+// on the table, made by [actorId]. Called in the transaction that wrote them.
+const recordStep = async (q: Queryable, negotiationId: number, actorId: number): Promise<void> => {
+    await q.query(`
+        INSERT INTO negotiation_offers (negotiation_id, actor_id, actor_role, offered_price, offered_quantity,
+                                        delivery_method, drop_off_center_id, courier_name, status)
+        SELECT negotiation_id, $2, CASE WHEN buyer_id = $2 THEN 'buyer' ELSE 'seller' END,
+               offered_price, offered_quantity, delivery_method, drop_off_center_id, courier_name, 'active'
+        FROM negotiations WHERE negotiation_id = $1
+    `, [negotiationId, actorId]);
+};
+
+// Closes the offer on the table as [status] (a counter replaced it, it was
+// accepted or declined).
+const closeActiveStep = async (q: Queryable, negotiationId: number, status: Exclude<OfferStepStatus, 'active'>): Promise<void> => {
+    await q.query(
+        `UPDATE negotiation_offers SET status = $2, closed_at = now() WHERE negotiation_id = $1 AND status = 'active'`,
+        [negotiationId, status]);
+};
 
 export const NegotiationModel = {
     async findById(negotiationId: number, q: Queryable = pool): Promise<Negotiation | undefined> {
@@ -170,6 +244,7 @@ export const NegotiationModel = {
                 RETURNING negotiation_id
             `, [conversationId, input.product_id, input.buyer_id, input.seller_id, input.offered_price, input.offered_quantity,
                 input.delivery_method, input.drop_off_center_id, input.courier_name]);
+            await recordStep(client, Number(row.negotiation_id), input.buyer_id);
             return (await NegotiationModel.findById(Number(row.negotiation_id), client)) as Negotiation;
         });
     },
@@ -181,11 +256,14 @@ export const NegotiationModel = {
     // enough, since a counter and a counter back return it to the same
     // status with other terms. Undefined means the offer changed meanwhile
     // and nothing was written. The result is read while the row is still
-    // locked, so it is this change and not a later one.
+    // locked, so it is this change and not a later one. The offer history
+    // follows in the same transaction: a counter replaces the offer on the
+    // table with a new entry made by [actorId]; a decline closes it.
     async update(
         negotiationId: number,
         expected: Pick<Negotiation, 'status' | 'offered_price' | 'offered_quantity'>,
         changes: {
+            actorId: number;
             status: 'pending' | 'countered' | 'declined';
             offered_price?: number;
             offered_quantity?: number;
@@ -209,8 +287,111 @@ export const NegotiationModel = {
                 expected.offered_price, expected.offered_quantity,
                 fulfillment !== undefined, fulfillment?.delivery_method ?? null, fulfillment?.drop_off_center_id ?? null, fulfillment?.courier_name ?? null,
                 changes.decline_reason ?? null]);
-            return rowCount ? NegotiationModel.findById(negotiationId, client) : undefined;
+            if (!rowCount) return undefined;
+            if (changes.status === 'declined') {
+                await closeActiveStep(client, negotiationId, 'declined');
+            } else {
+                await closeActiveStep(client, negotiationId, 'superseded');
+                await recordStep(client, negotiationId, changes.actorId);
+            }
+            return NegotiationModel.findById(negotiationId, client);
         });
+    },
+
+    // The person who made the offer on the table takes it back. Only that
+    // entry is marked withdrawn: the offer before it (the other side's)
+    // goes back on the table, with the turn back to whoever withdrew, so the
+    // negotiation carries on from the last offer still standing. With no
+    // offer before it (a buyer's first offer), the negotiation closes.
+    // Each person gets [limit] withdrawals per thread; the negotiation row
+    // is locked while they are counted, so two taps cannot both get through.
+    async withdraw(
+        negotiationId: number,
+        expected: Pick<Negotiation, 'status' | 'offered_price' | 'offered_quantity'>,
+        actorId: number,
+        limit: number,
+    ): Promise<WithdrawResult> {
+        return withTransaction(async (client) => {
+            const { rows: [current] } = await client.query(`
+                SELECT conversation_id, buyer_id, seller_id, status FROM negotiations
+                WHERE negotiation_id = $1 AND status = $2 AND offered_price = $3 AND offered_quantity = $4
+                FOR UPDATE
+            `, [negotiationId, expected.status, expected.offered_price, expected.offered_quantity]);
+            if (!current) return { refused: 'changed' };
+            // 'pending' waits on the seller, so the buyer made the offer on
+            // the table; 'countered' the seller.
+            const madeBy = current.status === 'pending' ? Number(current.buyer_id) : Number(current.seller_id);
+            if (madeBy !== actorId) return { refused: 'not_yours' };
+
+            const used = await NegotiationModel.withdrawalsUsed(Number(current.conversation_id), actorId, client);
+            if (used >= limit) return { refused: 'limit', withdrawals_used: used };
+
+            let { rows: [active] } = await client.query(
+                `SELECT * FROM negotiation_offers WHERE negotiation_id = $1 AND status = 'active' FOR UPDATE`, [negotiationId]);
+            if (!active) {
+                // An offer made before the history existed: put it in, so the
+                // withdrawal counts and shows like any other.
+                await recordStep(client, negotiationId, actorId);
+                ({ rows: [active] } = await client.query(
+                    `SELECT * FROM negotiation_offers WHERE negotiation_id = $1 AND status = 'active' FOR UPDATE`, [negotiationId]));
+            }
+            await client.query(
+                `UPDATE negotiation_offers SET status = 'withdrawn', closed_at = now() WHERE offer_id = $1`, [active.offer_id]);
+
+            const { rows: [previous] } = await client.query(`
+                SELECT * FROM negotiation_offers
+                WHERE negotiation_id = $1 AND status = 'superseded' AND offer_id < $2
+                ORDER BY offer_id DESC LIMIT 1
+                FOR UPDATE
+            `, [negotiationId, active.offer_id]);
+            if (previous) {
+                await client.query(`UPDATE negotiation_offers SET status = 'active', closed_at = NULL WHERE offer_id = $1`, [previous.offer_id]);
+                await client.query(`
+                    UPDATE negotiations
+                    SET status = CASE WHEN $2 = 'buyer' THEN 'pending' ELSE 'countered' END,
+                        offered_price = $3, offered_quantity = $4,
+                        delivery_method = $5, drop_off_center_id = $6, courier_name = $7,
+                        decline_reason = NULL
+                    WHERE negotiation_id = $1
+                `, [negotiationId, previous.actor_role, previous.offered_price, previous.offered_quantity,
+                    previous.delivery_method, previous.drop_off_center_id, previous.courier_name]);
+            } else {
+                await client.query(
+                    `UPDATE negotiations SET status = 'declined', decline_reason = NULL, withdrawn_by = $2 WHERE negotiation_id = $1`,
+                    [negotiationId, actorId]);
+            }
+            const { rows: [withdrawn] } = await client.query('SELECT * FROM negotiation_offers WHERE offer_id = $1', [active.offer_id]);
+            return {
+                negotiation: (await NegotiationModel.findById(negotiationId, client)) as Negotiation,
+                withdrawn: mapOfferStep(withdrawn),
+                restored: previous !== undefined,
+                withdrawals_used: used + 1,
+            };
+        });
+    },
+
+    // How many offers or counters [actorId] has withdrawn in this thread
+    // (one buyer, one seller, one listing).
+    async withdrawalsUsed(conversationId: number, actorId: number, q: Queryable = pool): Promise<number> {
+        const { rows: [row] } = await q.query(`
+            SELECT COUNT(*)::int AS used
+            FROM negotiation_offers o
+            JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+            WHERE n.conversation_id = $1 AND o.actor_id = $2 AND o.status = 'withdrawn'
+        `, [conversationId, actorId]);
+        return Number(row?.used ?? 0);
+    },
+
+    // Every offer and counter made in a thread, oldest first, so the chat can
+    // label each offer card (replaced, withdrawn, accepted...).
+    async historyForConversation(conversationId: number): Promise<OfferStep[]> {
+        const { rows } = await pool.query(`
+            SELECT o.* FROM negotiation_offers o
+            JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+            WHERE n.conversation_id = $1
+            ORDER BY o.offer_id
+        `, [conversationId]);
+        return rows.map(mapOfferStep);
     },
 
     // Closes the deal. The agreed quantity comes off the listing in the same
@@ -273,6 +454,7 @@ export const NegotiationModel = {
                     reserved_quantity = CASE WHEN $3 THEN NULL ELSE offered_quantity END
                 WHERE negotiation_id = $1
             `, [negotiationId, acceptedBy, orderId !== undefined]);
+            await closeActiveStep(client, negotiationId, 'accepted');
             return { negotiation: (await NegotiationModel.findById(negotiationId, client)) as Negotiation, order_id: orderId };
         });
     },

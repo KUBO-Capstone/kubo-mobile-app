@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/bagsakan_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/order_service.dart';
@@ -103,10 +104,7 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const KuboBackButton(),
         title: const Text(
           'ARRANGE PICKUP',
           style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),

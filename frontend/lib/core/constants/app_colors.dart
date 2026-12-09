@@ -12,7 +12,7 @@ abstract final class AppColors {
   /// Main text and icon color for high-contrast foreground content.
   static const black = Color(0xFF221F1F);
   /// Secondary text color for helper copy, metadata, and inactive elements.
-  static const gray = Color(0xFF7D7B7B);
+  static const gray = Color(0xFF636161);
   /// White surface color used for cards, sheets, and the general page background.
   static const white = Color(0xFFFFFFFF);
   /// Soft cream background used for light panels and fallback containers.

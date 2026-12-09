@@ -486,12 +486,17 @@ class MessageService {
 
   /// Uploads [file] (a photo or a video of up to 10 MB) and sends it as a
   /// message: the file goes up first, then the message that points at it.
-  Future<MessageRecord> sendPhoto({required int conversationId, required File file}) async {
+  /// [onProgress] follows the upload, 0 to 1.
+  Future<MessageRecord> sendPhoto({
+    required int conversationId,
+    required File file,
+    void Function(double sent)? onProgress,
+  }) async {
     final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/conversations/$conversationId/photos'));
     request.files.add(await http.MultipartFile.fromPath('photos', file.path, contentType: uploadContentType(file.path)));
     // Photos take longer than the usual JSON round trip on rural data.
     final uploaded = await sendRequest(
-      () async => http.Response.fromStream(await _client.send(request)),
+      () async => http.Response.fromStream(await _client.send(withUploadProgress(request, onProgress))),
       timeout: const Duration(seconds: 90),
     );
     final images = (readData(uploaded) as Map<String, dynamic>)['images'] as List<dynamic>;
@@ -503,6 +508,17 @@ class MessageService {
       ),
     );
     return MessageRecord.fromJson(readData(response) as Map<String, dynamic>);
+  }
+
+  /// "Delete chat", for the signed-in user only. A soft delete: the server
+  /// keeps every message and the other person still sees the thread; it
+  /// leaves this user's inbox until someone writes in it again, and then
+  /// shows them only what came after.
+  Future<void> deleteConversation({required int conversationId}) async {
+    final response = await sendRequest(
+      () => _client.delete(Uri.parse('$_baseUrl/conversations/$conversationId')),
+    );
+    checkResponse(response);
   }
 
   Future<void> markRead({required int conversationId}) async {

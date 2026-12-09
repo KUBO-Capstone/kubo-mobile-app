@@ -10,6 +10,7 @@ import '../../../shared/data/review_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_star_rating.dart';
 import '../../../shared/widgets/photo_picker_strip.dart';
@@ -25,6 +26,7 @@ import '../providers/chat_controller.dart';
 import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/chat_product_header.dart';
+import '../widgets/delete_conversation_dialog.dart';
 
 /// One buyer/seller thread about a listing. The listing card at the top
 /// carries the offer controls; offers, counters and accept/decline show up
@@ -116,6 +118,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   void _showError(String? error) {
     if (error == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
+
+  /// "Delete chat" from the menu: asks, deletes it for this user only (a
+  /// soft delete), and leaves the chat. The inbox reloads on the way back.
+  Future<void> _deleteChat() async {
+    final confirmed = await confirmDeleteConversation(context, counterpartyName: _controller.counterpartyName);
+    if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await _controller.deleteForMe();
+    } catch (error) {
+      _showError('Could not delete the chat. ${error.toString().replaceFirst('Exception: ', '')}');
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(content: Text('Chat deleted')));
+    if (navigator.mounted) navigator.pop();
   }
 
   // Opens the "deal closed" screen the first time this person sees a deal
@@ -339,6 +358,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700),
             ),
             centerTitle: true,
+            actions: [
+              if (thread != null)
+                KuboMoreMenu(
+                  elevation: 0,
+                  tooltip: 'Chat options',
+                  actions: [
+                    KuboMenuAction(
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Delete chat',
+                      isWarning: true,
+                      onSelected: _deleteChat,
+                    ),
+                  ],
+                ),
+            ],
           ),
           body: Column(
             children: [
@@ -365,6 +399,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 sending: _controller.isSending,
                 onAttachPhoto: thread == null ? null : _sendPhotos,
                 sendingPhoto: _controller.isSendingPhoto,
+                uploadProgress: _controller.uploadProgress,
+                uploadingVideo: _controller.uploadingVideo,
               ),
             ],
           ),
@@ -503,7 +539,7 @@ class _CounterpartyBlock extends StatelessWidget {
                 children: [
                   const Icon(Icons.location_on_outlined, size: 12, color: AppColors.gray),
                   const SizedBox(width: 2),
-                  Text(location!, style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+                  Text(location!, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
                 ],
               ),
             ],

@@ -75,7 +75,8 @@ class _SearchPageState extends State<SearchPage> {
 
   void _submitSearch() {
     final query = _searchController.text.trim();
-    if (query.isEmpty) {
+    // Too short to search; the page is already saying "Keep typing".
+    if (query.length < SearchPageController.minQueryLength) {
       return;
     }
 
@@ -132,7 +133,9 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                   ),
                 ),
-                if (_controller.isTyping)
+                if (_controller.needsMoreCharacters)
+                  const SliverToBoxAdapter(child: _KeepTypingHint())
+                else if (_controller.isTyping)
                   ..._buildTypedSuggestions()
                 else
                   ..._buildBrowse(),
@@ -312,6 +315,34 @@ class _SearchPageState extends State<SearchPage> {
             onTap: () => _searchAndOpen(suggestion.text),
           );
         }, childCount: popular.length),
+      ),
+    );
+  }
+}
+
+/// Shown while fewer than [SearchPageController.minQueryLength] letters are
+/// typed: nothing is searched yet, and this says why.
+class _KeepTypingHint extends StatelessWidget {
+  const _KeepTypingHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(24, 32, 24, 0),
+      child: Column(
+        children: [
+          Text(
+            'Keep typing to search',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Enter at least ${SearchPageController.minQueryLength} characters to begin search.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.gray, fontSize: 14, height: 1.4),
+          ),
+        ],
       ),
     );
   }

@@ -96,6 +96,37 @@ Future<http.Response> sendRequest(
   }
 }
 
+/// [request] reporting, through [onProgress], how much of it has gone up:
+/// 0 to 1. The count follows the bytes the connection has taken, so on a
+/// slow link it moves with the upload rather than jumping to the end.
+/// Without [onProgress], [request] itself.
+http.BaseRequest withUploadProgress(http.MultipartRequest request, void Function(double sent)? onProgress) {
+  return onProgress == null ? request : _ProgressRequest(request, onProgress);
+}
+
+class _ProgressRequest extends http.BaseRequest {
+  _ProgressRequest(this._inner, this._onProgress) : super(_inner.method, _inner.url);
+
+  final http.MultipartRequest _inner;
+  final void Function(double sent) _onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final body = _inner.finalize(); // also sets the multipart content type
+    headers.addAll(_inner.headers);
+    contentLength = _inner.contentLength;
+    super.finalize();
+    final total = _inner.contentLength;
+    var sent = 0;
+    _onProgress(0);
+    return http.ByteStream(body.map((chunk) {
+      sent += chunk.length;
+      _onProgress(total <= 0 ? 1 : (sent / total).clamp(0, 1).toDouble());
+      return chunk;
+    }));
+  }
+}
+
 /// Throws with the backend's `message` for any non-2xx response.
 void checkResponse(http.Response response) {
   if (response.statusCode >= 200 && response.statusCode < 300) return;

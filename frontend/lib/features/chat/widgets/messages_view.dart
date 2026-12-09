@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/message_service.dart';
@@ -6,6 +7,7 @@ import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
 import '../providers/messages_controller.dart';
 import '../screens/chat_page.dart';
+import 'delete_conversation_dialog.dart';
 
 /// Inbox body: one row per thread, newest activity first, with the listing's
 /// photo, the last message as the preview, when it was sent, and a green dot
@@ -38,8 +40,32 @@ class _MessagesViewState extends State<MessagesView> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => ChatPage(conversationId: thread.id)),
     );
-    // Whatever happened in the thread (read, replied, offered) changes the row.
+    // Whatever happened in the thread (read, replied, offered, deleted)
+    // changes the row.
     if (mounted) _controller.load(silent: true);
+  }
+
+  Future<bool> _confirmDelete(ConversationRecord thread, int userId) {
+    return confirmDeleteConversation(context, counterpartyName: thread.counterpartyName(userId));
+  }
+
+  /// Removes the row (already confirmed) and says so, or puts it back with
+  /// the reason when the server refuses.
+  Future<void> _delete(ConversationRecord thread) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _controller.delete(thread);
+      messenger.showSnackBar(const SnackBar(content: Text('Chat deleted')));
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not delete the chat. ${error.toString().replaceFirst('Exception: ', '')}')),
+      );
+    }
+  }
+
+  /// The long-press way to the same delete, for anyone who does not swipe.
+  Future<void> _askAndDelete(ConversationRecord thread, int userId) async {
+    if (await _confirmDelete(thread, userId) && mounted) await _delete(thread);
   }
 
   @override
@@ -73,10 +99,19 @@ class _MessagesViewState extends State<MessagesView> {
             separatorBuilder: (_, __) => const Divider(height: 1, indent: 80, color: AppColors.border),
             itemBuilder: (_, index) {
               final thread = _controller.conversations[index];
-              return _ConversationTile(
-                thread: thread,
-                userId: userId,
-                onTap: () => _open(thread),
+              // Swipe left to delete; it asks first, and springs back on Cancel.
+              return Dismissible(
+                key: ValueKey('conversation-${thread.id}'),
+                direction: DismissDirection.endToStart,
+                background: const _DeleteSwipeBackground(),
+                confirmDismiss: (_) => _confirmDelete(thread, userId),
+                onDismissed: (_) => _delete(thread),
+                child: _ConversationTile(
+                  thread: thread,
+                  userId: userId,
+                  onTap: () => _open(thread),
+                  onDelete: () => _askAndDelete(thread, userId),
+                ),
               );
             },
           ),
@@ -106,12 +141,37 @@ String inboxTimeLabel(DateTime? sentAt, {DateTime? now}) {
   return '${local.month}/${local.day}/${local.year % 100}';
 }
 
+/// What shows under a row as it is swiped left: red, with Delete.
+class _DeleteSwipeBackground extends StatelessWidget {
+  const _DeleteSwipeBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.red.shade600,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.delete_outline_rounded, color: Colors.white, size: 24),
+          SizedBox(height: 2),
+          Text('Delete', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
 class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({required this.thread, required this.userId, required this.onTap});
+  const _ConversationTile({required this.thread, required this.userId, required this.onTap, required this.onDelete});
 
   final ConversationRecord thread;
   final int userId;
   final VoidCallback onTap;
+
+  /// Asks, then deletes; long-press, or a screen reader's action.
+  final VoidCallback onDelete;
 
   /// "Display name: last message", with offer events summarised so the
   /// inbox reads like Carousell's rather than showing raw text.
@@ -130,8 +190,12 @@ class _ConversationTile extends StatelessWidget {
 
     return Semantics(
       label: unread ? 'Unread conversation with $name' : 'Conversation with $name',
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Delete chat'): onDelete,
+      },
       child: InkWell(
         onTap: onTap,
+        onLongPress: onDelete,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -170,7 +234,7 @@ class _ConversationTile extends StatelessWidget {
                             time,
                             style: TextStyle(
                               color: unread ? AppColors.green : AppColors.gray,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
                             ),
                           ),

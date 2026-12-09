@@ -108,6 +108,23 @@ class ListingSuggestion {
   final String? imageUrl;
 }
 
+/// One page of the explore feed ([ListingService.fetchFeedPage]).
+class ListingFeedPage {
+  const ListingFeedPage({required this.listings, required this.nextCursor, this.rows = const []});
+
+  /// Listings asked for per page: enough to fill a phone screen twice.
+  static const int size = 20;
+
+  final List<SyntheticListingRecord> listings;
+
+  /// Asks for the page after this one; null when this was the last. A
+  /// server that does not page answers without one, so the feed ends there.
+  final String? nextCursor;
+
+  /// The JSON the listings came from, for the feed cache.
+  final List<Map<String, dynamic>> rows;
+}
+
 class ListingService {
   ListingService({http.Client? client}) : _client = client ?? apiClient();
 
@@ -146,6 +163,49 @@ class ListingService {
     final uri = Uri.parse('$_baseUrl/products').replace(
       queryParameters: queryParameters.isEmpty ? null : queryParameters,
     );
+    final response = await sendRequest(() => _client.get(uri));
+    return (readData(response) as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .map(SyntheticListingRecord.fromJson)
+        .toList(growable: false);
+  }
+
+  /// One page of the explore feed, newest first with sold-out listings
+  /// last, already narrowed by [region] (a chip such as "Region III") or
+  /// [near] (within a radius of a point). [cursor] is the
+  /// [ListingFeedPage.nextCursor] of the page before; null for the first.
+  Future<ListingFeedPage> fetchFeedPage({
+    String? cursor,
+    int limit = ListingFeedPage.size,
+    String? region,
+    ({double latitude, double longitude, double radiusKm})? near,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/products').replace(queryParameters: {
+      'limit': '$limit',
+      if (cursor != null) 'cursor': cursor,
+      if (region != null && region != 'All') 'region': region,
+      if (near != null) ...{
+        'lat': '${near.latitude}',
+        'lng': '${near.longitude}',
+        'radius_km': '${near.radiusKm}',
+      },
+    });
+    final response = await sendRequest(() => _client.get(uri));
+    checkResponse(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final rows = (body['data'] as List<dynamic>).whereType<Map<String, dynamic>>().toList(growable: false);
+    return ListingFeedPage(
+      listings: rows.map(SyntheticListingRecord.fromJson).toList(growable: false),
+      nextCursor: body['next_cursor'] as String?,
+      rows: rows,
+    );
+  }
+
+  /// Other listings up for sale that are like [productId] (same crop or
+  /// category, nearby, similar price), most alike first. The server does
+  /// the ranking: backend/src/services/similar-listings.ts.
+  Future<List<SyntheticListingRecord>> fetchSimilar(int productId, {int limit = 10}) async {
+    final uri = Uri.parse('$_baseUrl/products/$productId/similar').replace(queryParameters: {'limit': '$limit'});
     final response = await sendRequest(() => _client.get(uri));
     return (readData(response) as List<dynamic>)
         .whereType<Map<String, dynamic>>()

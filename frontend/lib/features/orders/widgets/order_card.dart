@@ -82,11 +82,11 @@ class OrderCard extends StatelessWidget {
                       '#${order.id} · ${order.handoverLabel}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                      style: const TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                     Text(
                       'Order $role ${order.counterpartyName(userId)}',
-                      style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                      style: const TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                     if (order.canReview(userId)) ...[
                       const SizedBox(height: 4),

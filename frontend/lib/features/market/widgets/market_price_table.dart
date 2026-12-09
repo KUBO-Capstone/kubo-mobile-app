@@ -154,7 +154,7 @@ class MarketTableRow extends StatelessWidget {
               child: Text(
                 unit,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             ),
             Expanded(

@@ -175,7 +175,7 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
           const Text(
             'Payment is settled with the farmer at handover. Kubo does not take payments yet.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.gray, fontSize: 11),
+            style: TextStyle(color: AppColors.gray, fontSize: 12),
           ),
         ],
       ),
@@ -335,7 +335,7 @@ class _MethodTile extends StatelessWidget {
                 children: [
                   Text(title, style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+                  Text(subtitle, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
                 ],
               ),
             ),
@@ -380,7 +380,7 @@ class _CenterTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     [if (center.addressLine.isNotEmpty) center.addressLine, center.locationLabel].join(', '),
-                    style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                    style: const TextStyle(color: AppColors.gray, fontSize: 12),
                   ),
                 ],
               ),

@@ -15,9 +15,13 @@ class SearchPageController extends ChangeNotifier {
   /// How many of the user's own earlier searches lead the typed suggestions.
   static const int _recentMatchLimit = 3;
 
-  /// Pause after the last keystroke before asking the server, so a word
-  /// typed quickly is one request rather than one per letter.
-  static const Duration typingPause = Duration(milliseconds: 250);
+  /// Pause after the last keystroke before asking the server (a debounce),
+  /// so a word typed quickly is one request rather than one per letter.
+  static const Duration typingPause = Duration(milliseconds: 300);
+
+  /// Shortest text that is searched or looked up. Fewer letters match
+  /// nearly everything, so the page asks the user to keep typing instead.
+  static const int minQueryLength = 3;
 
   final ListingService _service;
 
@@ -65,6 +69,10 @@ class SearchPageController extends ChangeNotifier {
   /// Whether the page should show typed suggestions instead of the history
   /// and the popular grid.
   bool get isTyping => typedQuery.isNotEmpty;
+
+  /// Something is typed, but less than [minQueryLength]: the page shows
+  /// "Keep typing to search" and nothing is looked up yet.
+  bool get needsMoreCharacters => isTyping && typedQuery.length < minQueryLength;
 
   /// Recent searches currently visible based on the collapsed/expanded state.
   List<String> get visibleRecentSearches {
@@ -122,13 +130,14 @@ class SearchPageController extends ChangeNotifier {
   }
 
   /// Follows the search field. Suggestions for the new text are fetched once
-  /// typing pauses; clearing the field goes back to the history at once.
+  /// typing pauses, and only from [minQueryLength] letters on; clearing the
+  /// field goes back to the history at once.
   void updateTypedQuery(String text) {
     final query = text.trim();
     if (query == typedQuery) return;
     typedQuery = query;
     _typing?.cancel();
-    if (query.isEmpty) {
+    if (query.length < minQueryLength) {
       matches = const <ListingSuggestion>[];
       isLoadingMatches = false;
       notifyListeners();

@@ -6,10 +6,12 @@ import 'package:share_plus/share_plus.dart';
 
 import '../providers/listing_page_controller.dart';
 import '../widgets/action_button.dart';
+import '../widgets/expandable_description.dart';
 import '../widgets/listing_image_carousel.dart';
 import '../widgets/listing_info_row.dart';
 import '../widgets/listing_tag.dart';
 import '../widgets/seller_card.dart';
+import '../widgets/similar_listings_section.dart';
 import '../widgets/make_offer_dialog.dart';
 import '../widgets/manage_listing_sheet.dart';
 import '../widgets/market_reference_line.dart';
@@ -394,14 +396,7 @@ class _ListingPageState extends State<ListingPage> {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              Text(
-                                listing.description,
-                                style: const TextStyle(
-                                  color: AppColors.gray,
-                                  fontSize: 15,
-                                  height: 1.6,
-                                ),
-                              ),
+                              ExpandableDescription(text: listing.description),
                               if (listing.productId != null) ...[
                                 const SizedBox(height: 24),
                                 const Text(
@@ -432,6 +427,10 @@ class _ListingPageState extends State<ListingPage> {
                             ],
                           ),
                         ),
+                        // Buyers comparing; a seller looking at their own listing
+                        // is not shopping for more of it.
+                        if (listing.productId != null && !isOwner)
+                          SimilarListingsSection(productId: listing.productId!, cropName: listing.title),
                       ],
                     ),
                   ),
@@ -505,10 +504,12 @@ class _ListingPageState extends State<ListingPage> {
                             return Row(
                               children: [
                                 Expanded(
+                                  // Secondary: outlined, so Make Offer leads.
                                   child: ActionButton(
                                     label: 'Message',
-                                    color: AppColors.softBackground,
-                                    textColor: AppColors.black,
+                                    color: AppColors.green,
+                                    textColor: AppColors.green,
+                                    outlined: true,
                                     onPressed: () => _message(context, listing),
                                   ),
                                 ),
@@ -705,15 +706,8 @@ class _DealMethodRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.softBackground,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: AppColors.green, size: 20),
-          ),
-          const SizedBox(width: 12),
+          Icon(icon, color: AppColors.green, size: 24),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

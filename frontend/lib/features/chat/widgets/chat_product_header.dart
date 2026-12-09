@@ -398,7 +398,7 @@ class _OfferControl extends StatelessWidget {
                     padding: EdgeInsets.only(top: 2),
                     child: Text(
                       'No withdrawals left on this listing',
-                      style: TextStyle(color: AppColors.gray, fontSize: 11),
+                      style: TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                   ),
               ],

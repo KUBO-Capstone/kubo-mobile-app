@@ -44,6 +44,10 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
   late int _rating = widget.initialRating.clamp(0, 5);
   bool _submitting = false;
 
+  /// How much of the photos and videos has gone up, 0 to 1, while they
+  /// upload; the submit button shows it.
+  double? _uploadProgress;
+
   /// Photos picked on this device, in the order they will show.
   final List<File> _photos = <File>[];
 
@@ -124,7 +128,15 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     try {
       var photos = _uploadedPhotos;
       if (photos == null && _photos.isNotEmpty) {
-        photos = await _service.uploadPhotos(orderId: widget.order.id, files: List<File>.of(_photos));
+        photos = await _service.uploadPhotos(
+          orderId: widget.order.id,
+          files: List<File>.of(_photos),
+          onProgress: (fraction) {
+            if (!mounted || (fraction * 100).floor() == ((_uploadProgress ?? 0) * 100).floor()) return;
+            setState(() => _uploadProgress = fraction);
+          },
+        );
+        if (mounted) setState(() => _uploadProgress = null);
         if (photos.length != _photos.length) {
           throw Exception('Some photos or videos could not be uploaded. Please use JPG, PNG, or WebP photos, or MP4, MOV, or WebM videos.');
         }
@@ -144,7 +156,10 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       Navigator.of(context).pop(review);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _submitting = false);
+      setState(() {
+        _submitting = false;
+        _uploadProgress = null;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
       );
@@ -269,7 +284,12 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                   backgroundColor: AppColors.green,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: _submitting
+                child: _submitting && _uploadProgress != null
+                    ? Text(
+                        _uploadProgress! >= 1 ? 'Saving photos…' : 'Uploading photos… ${(_uploadProgress! * 100).round()}%',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      )
+                    : _submitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
                     : const Text('Submit Review', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),

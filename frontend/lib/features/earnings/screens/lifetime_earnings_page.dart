@@ -361,7 +361,7 @@ class _TopListingCard extends StatelessWidget {
                       '${formatAmount(listing.quantitySold)} ${listing.unit} sold · ${listing.orders} order${listing.orders == 1 ? '' : 's'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                      style: const TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                   ],
                 ),

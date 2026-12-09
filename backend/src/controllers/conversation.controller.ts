@@ -142,6 +142,15 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
     res.status(201).json({ success: true, data: message });
 };
 
+// "Delete chat": hides the thread and its messages so far from the caller
+// only. A soft delete; nothing is removed (ConversationModel.hideFor).
+export const deleteConversation = async (req: Request, res: Response): Promise<void> => {
+    const conversation = await loadOwnConversation(req, res);
+    if (!conversation) return;
+    await ConversationModel.hideFor(conversation.conversation_id, authUserId(res));
+    res.json({ success: true, data: { conversation_id: conversation.conversation_id, deleted: true } });
+};
+
 // Clears the unread dot for the caller.
 export const markConversationRead = async (req: Request, res: Response): Promise<void> => {
     const conversation = await loadOwnConversation(req, res);

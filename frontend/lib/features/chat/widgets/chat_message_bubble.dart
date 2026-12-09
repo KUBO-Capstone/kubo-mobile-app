@@ -237,7 +237,7 @@ class _OfferBubble extends StatelessWidget {
             if (total != null)
               Text(
                 'Total PHP ${formatAmount(total)}',
-                style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             if ((details ?? '').isNotEmpty)
               Padding(
@@ -314,7 +314,7 @@ class _OrderBubble extends StatelessWidget {
             if (onTap != null)
               const Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text('View Order', style: TextStyle(color: AppColors.gray, fontSize: 11)),
+                child: Text('View Order', style: TextStyle(color: AppColors.gray, fontSize: 12)),
               ),
           ],
         ),

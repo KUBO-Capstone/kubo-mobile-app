@@ -56,6 +56,27 @@ class MessagesController extends ChangeNotifier {
     }
   }
 
+  /// Deletes [thread] for this user (a soft delete; see
+  /// [MessageService.deleteConversation]). It leaves the list at once and
+  /// goes back where it was if the server says no; the error is rethrown
+  /// for the screen to show.
+  Future<void> delete(ConversationRecord thread) async {
+    final before = conversations;
+    conversations = [for (final c in before) if (c.id != thread.id) c];
+    notifyListeners();
+    try {
+      await _service.deleteConversation(conversationId: thread.id);
+    } catch (_) {
+      if (_disposed) rethrow;
+      // Back in place, unless a reload already brought a fresher list.
+      if (!conversations.any((c) => c.id == thread.id)) {
+        conversations = before;
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;

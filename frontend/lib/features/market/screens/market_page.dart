@@ -223,7 +223,7 @@ class _ClassificationSection extends StatelessWidget {
               Expanded(
                 child: Text(name, style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w700)),
               ),
-              Text('${products.length}', style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+              Text('${products.length}', style: const TextStyle(color: AppColors.gray, fontSize: 12)),
             ],
           ),
         ),

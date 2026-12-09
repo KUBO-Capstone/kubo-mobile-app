@@ -344,7 +344,7 @@ class _OrderPageState extends State<OrderPage> {
       buttons.add(const Text(
         'Tap once you have the produce. Then you can rate the seller.',
         textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.gray, fontSize: 11),
+        style: TextStyle(color: AppColors.gray, fontSize: 12),
       ));
     } else if (order.status == OrderStatus.pending) {
       buttons.add(_Hint(order.isBuyer(userId)
@@ -398,7 +398,7 @@ class _ReviewPanel extends StatelessWidget {
           KuboStarRatingInput(value: 0, size: 36, onChanged: onRate),
           const SizedBox(height: 2),
           const Center(
-            child: Text('Tap a star to rate', style: TextStyle(color: AppColors.gray, fontSize: 11)),
+            child: Text('Tap a star to rate', style: TextStyle(color: AppColors.gray, fontSize: 12)),
           ),
         ] else ...[
           const Text('Your Review', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),

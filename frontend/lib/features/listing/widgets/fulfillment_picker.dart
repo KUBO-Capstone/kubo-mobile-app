@@ -356,13 +356,13 @@ class _OptionTile extends StatelessWidget {
                     children: [
                       Text(title, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700)),
                       if ((subtitle ?? '').isNotEmpty)
-                        Text(subtitle!, style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+                        Text(subtitle!, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
                       if (unavailableNote != null)
                         Text(
                           unavailableNote!,
                           style: TextStyle(
                             color: available ? Colors.orange.shade800 : AppColors.gray,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

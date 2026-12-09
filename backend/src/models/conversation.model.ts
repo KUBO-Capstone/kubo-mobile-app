@@ -70,6 +70,11 @@ export interface ConversationSummary {
     buyer_review_count: number;
     seller_rating: number | null;
     seller_review_count: number;
+    // When the caller deleted this chat (ISO), or null. Deleting is soft and
+    // only for them: the messages stay stored and the other person still
+    // sees everything, but the caller is shown none sent up to this moment
+    // (chat-thread-filter.ts). See ConversationModel.hideFor.
+    hidden_before: string | null;
 }
 
 // One negotiation_offers row as the chat needs it (see negotiation.model.ts).
@@ -85,10 +90,15 @@ export interface OfferHistoryEntry {
 // Same length as conversations.last_message_preview in the RDS schema.
 const PREVIEW_LENGTH = 200;
 
-// $1 is the caller: it drives is_unread, celebration_pending and
-// my_review_rating; every other column is the same for both parties.
+// The caller's own "deleted this chat" time; $1 is the caller.
+const callerHiddenAt = 'CASE WHEN c.buyer_id = $1 THEN c.buyer_hidden_at ELSE c.seller_hidden_at END';
+
+// $1 is the caller: it drives is_unread, celebration_pending,
+// my_review_rating and my_hidden_at; every other column is the same for
+// both parties.
 const conversationQuery = `
     SELECT c.*,
+           ${callerHiddenAt} AS my_hidden_at,
            b.first_name || ' ' || b.last_name AS buyer_name,
            s.first_name || ' ' || s.last_name AS seller_name,
            b.profile_photo_key AS buyer_photo, s.profile_photo_key AS seller_photo,
@@ -177,6 +187,10 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
         buyer_review_count: Number(row.buyer_review_count ?? 0),
         seller_rating: num(row.seller_rating),
         seller_review_count: Number(row.seller_review_count ?? 0),
+        // ISO keeps the milliseconds the message cut-off compares on.
+        hidden_before: row.my_hidden_at instanceof Date
+            ? row.my_hidden_at.toISOString()
+            : str(row.my_hidden_at),
     };
 }
 
@@ -214,14 +228,34 @@ export const ConversationModel = {
 
     // Inbox: every thread the user is on, most recently active first. Threads
     // with no messages yet (created by the Message button, never written to)
-    // sort by creation so they still show up.
+    // sort by creation so they still show up. A thread the user deleted is
+    // left out until someone writes in it again, the way messaging apps do.
     async findForUser(userId: number): Promise<ConversationSummary[]> {
         const { rows } = await pool.query(`
             ${conversationQuery}
-            WHERE c.buyer_id = $1 OR c.seller_id = $1
+            WHERE (c.buyer_id = $1 OR c.seller_id = $1)
+              AND (${callerHiddenAt} IS NULL OR COALESCE(c.last_message_at, c.created_at) > ${callerHiddenAt})
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.conversation_id DESC
         `, [userId]);
         return rows.map(mapConversation);
+    },
+
+    // "Delete chat" for one of the two people: a soft delete. Nothing is
+    // removed (the messages stay in DynamoDB, the row and its offers and
+    // orders stay here) and the other person still sees the whole thread.
+    // The caller's buyer_hidden_at / seller_hidden_at (001_init.sql) is set
+    // to now, or to the last message if that is stamped later by the app
+    // server's clock, so every message so far is behind it. The inbox then
+    // skips the thread until a newer message, and the chat only shows the
+    // caller messages after it. Deleting again moves the cut-off up.
+    async hideFor(conversationId: number, userId: number): Promise<boolean> {
+        const { rowCount } = await pool.query(`
+            UPDATE conversations
+            SET buyer_hidden_at  = CASE WHEN buyer_id  = $2 THEN GREATEST(now(), last_message_at) ELSE buyer_hidden_at END,
+                seller_hidden_at = CASE WHEN seller_id = $2 THEN GREATEST(now(), last_message_at) ELSE seller_hidden_at END
+            WHERE conversation_id = $1 AND (buyer_id = $2 OR seller_id = $2)
+        `, [conversationId, userId]);
+        return (rowCount ?? 0) > 0;
     },
 
     async parties(conversationId: number): Promise<{ buyer_id: number; seller_id: number; product_id: number | null } | undefined> {

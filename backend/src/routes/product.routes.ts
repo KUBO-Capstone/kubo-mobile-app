@@ -5,6 +5,7 @@ import {
     createProduct,
     deleteProduct,
     getProduceReviews,
+    getSimilarProducts,
     getProduct,
     getProducts,
     getSuggestions,
@@ -37,6 +38,8 @@ router.get('/:id', attachAuth, getProduct);
 router.get('/:id/fulfillment', getProductFulfillment);
 // The grower's reviews for this produce, opened from the rating on the listing.
 router.get('/:id/reviews', getProduceReviews);
+// Other listings like this one, for the listing page.
+router.get('/:id/similar', getSimilarProducts);
 router.put('/:id/fulfillment', requireAuth, updateProductFulfillment);
 router.post('/images', requireAuth, receiveListingImages, uploadProductImages);
 router.post('/', requireAuth, createProduct);

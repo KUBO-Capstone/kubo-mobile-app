@@ -44,7 +44,11 @@ class _FakeReviewService extends ReviewService {
   final uploads = <List<String>>[];
 
   @override
-  Future<List<String>> uploadPhotos({required int orderId, required List<File> files}) async {
+  Future<List<String>> uploadPhotos({
+    required int orderId,
+    required List<File> files,
+    void Function(double sent)? onProgress,
+  }) async {
     uploads.add([for (final file in files) file.path]);
     return [for (var i = 0; i < files.length; i++) 'reviews/$orderId-$i.jpg'];
   }

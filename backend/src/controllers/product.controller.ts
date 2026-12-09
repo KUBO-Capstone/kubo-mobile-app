@@ -5,6 +5,7 @@ import {
     ProductChanges,
     ProductDetails,
     ProductListing,
+    FeedFilters,
     ProductModel,
     ProductStatus,
     productCategories,
@@ -18,6 +19,9 @@ import { queuePlaceLookups } from "#services/geocoding.service";
 import { tripBetween } from "#services/trip-estimate";
 import { PlaceModel } from "#models/place.model";
 import { ReviewModel } from "#models/review.model";
+import { SellerStatsModel } from "#models/seller-stats.model";
+import { parseFeedCursor } from "#services/feed-cursor";
+import { rankSimilar } from "#services/similar-listings";
 
 const categories = new Set<string>(productCategories);
 const units = new Set<string>(productUnits);
@@ -156,7 +160,47 @@ const deleteUnusedUploads = async (images: string[]): Promise<void> => {
     }
 };
 
+const defaultFeedPage = 20;
+const maxFeedPage = 50;
+
+// The explore feed a page at a time: ?limit=20[&cursor=…][&region=Region III]
+// [&lat=…&lng=…&radius_km=25]. Answers { data: [...], next_cursor } with
+// next_cursor null after the last page. Sold-out listings come after the
+// rest, as in the unpaged list.
+const getFeedPage = async (req: Request, res: Response): Promise<void> => {
+    const requested = Number(req.query.limit);
+    const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, maxFeedPage) : defaultFeedPage;
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null;
+    if (cursor !== null && !parseFeedCursor(cursor)) {
+        res.status(400).json({ success: false, message: 'cursor must be a next_cursor from the page before' });
+        return;
+    }
+    const filters: FeedFilters = {};
+    const region = typeof req.query.region === 'string' ? req.query.region.trim().slice(0, 60) : '';
+    if (region && region !== 'All') filters.region = region;
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const radiusKm = Number(req.query.radius_km);
+    if (req.query.lat !== undefined || req.query.lng !== undefined || req.query.radius_km !== undefined) {
+        const valid = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
+            && Number.isFinite(radiusKm) && radiusKm > 0 && radiusKm <= 1000;
+        if (!valid) {
+            res.status(400).json({ success: false, message: 'lat, lng and radius_km (up to 1000) go together' });
+            return;
+        }
+        filters.near = { latitude: lat, longitude: lng, radiusKm };
+    }
+    const page = await ProductModel.findFeedPage(limit, cursor, filters);
+    res.json({ success: true, data: page.items, next_cursor: page.next_cursor });
+};
+
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
+    // The explore feed pages; searches, profiles and the map take the list
+    // whole, as before.
+    if (req.query.limit !== undefined && req.query.q === undefined && req.query.seller_id === undefined) {
+        await getFeedPage(req, res);
+        return;
+    }
     const query = typeof req.query.q === 'string' ? req.query.q : '';
     const sellerId = typeof req.query.seller_id === 'string' ? Number(req.query.seller_id) : undefined;
     // The app's feeds, search and profiles ask for sold-out rows too, so
@@ -193,7 +237,11 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
         : null;
     // The grower's rating for this produce, shown under their name on the
     // listing; seller_rating stays their overall one.
-    const produce = await ReviewModel.produceSummaryFor(product.seller_id, product.crop_name);
+    const [produce, sellerStats] = await Promise.all([
+        ReviewModel.produceSummaryFor(product.seller_id, product.crop_name),
+        // Trust signals under "Sold By"; only on the single listing.
+        SellerStatsModel.forSeller(product.seller_id),
+    ]);
     res.json({
         success: true,
         data: {
@@ -201,6 +249,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
             trip_estimate: tripEstimate,
             produce_rating: produce.average,
             produce_review_count: produce.count,
+            seller_stats: sellerStats ?? null,
         },
     });
 };
@@ -218,6 +267,23 @@ export const getProduceReviews = async (req: Request, res: Response): Promise<vo
         ReviewModel.findForProduce(product.seller_id, product.crop_name),
     ]);
     res.json({ success: true, data: { crop_name: product.crop_name, seller_id: product.seller_id, summary, reviews } });
+};
+
+const defaultSimilar = 10;
+const maxSimilar = 20;
+
+// GET /products/:id/similar - "similar produce" for the listing page: other
+// listings up for sale, most alike first (services/similar-listings.ts).
+export const getSimilarProducts = async (req: Request, res: Response): Promise<void> => {
+    const product = await ProductModel.findById(Number(req.params.id));
+    if (!product) {
+        res.status(404).json({ success: false, message: 'Listing not found' });
+        return;
+    }
+    const requested = Number(req.query.limit);
+    const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, maxSimilar) : defaultSimilar;
+    const candidates = await ProductModel.findSimilarCandidates(product);
+    res.json({ success: true, data: rankSimilar(product, candidates, limit) });
 };
 
 // Stores the photos for a listing that is about to be created or edited and

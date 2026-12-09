@@ -191,7 +191,12 @@ class ReviewService {
 
   /// Stores the photos for a review about to be posted on [orderId] and
   /// returns their server paths, in the same order, for [submitReview].
-  Future<List<String>> uploadPhotos({required int orderId, required List<File> files}) async {
+  /// [onProgress] follows the upload, 0 to 1.
+  Future<List<String>> uploadPhotos({
+    required int orderId,
+    required List<File> files,
+    void Function(double sent)? onProgress,
+  }) async {
     if (files.isEmpty) return const <String>[];
     final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/orders/$orderId/review/photos'));
     for (final file in files) {
@@ -200,7 +205,7 @@ class ReviewService {
     }
     // Photos take longer than the usual JSON round trip on rural data.
     final response = await sendRequest(
-      () async => http.Response.fromStream(await _client.send(request)),
+      () async => http.Response.fromStream(await _client.send(withUploadProgress(request, onProgress))),
       timeout: const Duration(seconds: 90),
     );
     final data = readData(response) as Map<String, dynamic>;

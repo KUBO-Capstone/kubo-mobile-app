@@ -1,5 +1,6 @@
 import 'api_request.dart';
 import 'listing_options.dart';
+import 'seller_stats.dart';
 import 'trip_estimate.dart';
 
 /// Synthetic notification shown while the notification API is unavailable.
@@ -83,6 +84,7 @@ class SyntheticListingRecord {
     this.produceReviewCount = 0,
     this.sellerPhotoUrl,
     this.tripEstimate,
+    this.sellerStats,
   });
 
   factory SyntheticListingRecord.fromJson(Map<String, dynamic> json) {
@@ -121,6 +123,7 @@ class SyntheticListingRecord {
       produceReviewCount: (json['produce_review_count'] as num?)?.toInt() ?? 0,
       sellerPhotoUrl: resolveMediaUrl(json['seller_photo']?.toString()),
       tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
+      sellerStats: SellerStats.fromJson(json['seller_stats']),
       date: createdAt == null ? 'Recently posted' : 'Posted ${createdAt.month}/${createdAt.day}/${createdAt.year}',
       groups: <String>[json['category']?.toString() ?? 'produce'],
       latitude: (json['latitude'] as num?)?.toDouble(),
@@ -176,6 +179,10 @@ class SyntheticListingRecord {
   /// About how far the seller is from the signed-in buyer. Only on a listing
   /// fetched by itself, and null without an address on either side.
   final TripEstimate? tripEstimate;
+
+  /// Member since, completed deals and reply time for "Sold By". Only on a
+  /// listing fetched by itself.
+  final SellerStats? sellerStats;
 
   /// The seller's profile photo; null when they have none.
   final String? sellerPhotoUrl;

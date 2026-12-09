@@ -191,8 +191,17 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
     });
   }
 
+  bool _wasPlaying = false;
+
   void _onTick() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Playing again after a pause the buttons did not make (scrubbing
+    // pauses the video until the finger lifts): hide the controls after the
+    // usual few seconds, since a timer that ran out meanwhile did not.
+    final playing = _controller.value.isPlaying;
+    if (playing && !_wasPlaying && _controlsVisible) _scheduleHide();
+    _wasPlaying = playing;
+    setState(() {});
   }
 
   @override

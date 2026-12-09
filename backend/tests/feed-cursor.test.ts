@@ -21,4 +21,11 @@ describe("feed cursor", () => {
             assert.equal(parseFeedCursor(bad as string | null | undefined), null, String(bad));
         }
     });
+
+    test("a product id outside Postgres' integer range is no cursor", () => {
+        assert.equal(parseFeedCursor("1.1700000000000.0"), null);
+        assert.equal(parseFeedCursor("1.1700000000000.2147483648"), null);
+        assert.equal(parseFeedCursor("1.1700000000000.9999999999"), null);
+        assert.equal(parseFeedCursor("1.1700000000000.2147483647")?.productId, 2_147_483_647);
+    });
 });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/chat/providers/messages_controller.dart';
 import 'package:frontend/features/chat/widgets/messages_view.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
@@ -35,10 +36,21 @@ void main() {
   });
   tearDown(() => AuthService.currentUser = null);
 
-  FakeApi inbox() => FakeApi({
-        'GET /conversations': (_) => [_thread(4, 'Maria Santos'), _thread(5, 'Pedro Reyes')],
-        'DELETE /conversations/4': (_) => {'conversation_id': 4, 'deleted': true},
-      });
+  // Like the server, the inbox leaves out a chat once it is deleted. Only
+  // chat 4 can be deleted; any other answers 404.
+  FakeApi inbox() {
+    final hidden = <int>{};
+    return FakeApi({
+      'GET /conversations': (_) => [
+            for (final thread in [_thread(4, 'Maria Santos'), _thread(5, 'Pedro Reyes')])
+              if (!hidden.contains(thread['conversation_id'])) thread,
+          ],
+      'DELETE /conversations/4': (_) {
+        hidden.add(4);
+        return {'conversation_id': 4, 'deleted': true};
+      },
+    });
+  }
 
   Iterable<String> deletes(FakeApi api) =>
       api.requests.where((r) => r.method == 'DELETE').map((r) => r.url.path);
@@ -95,5 +107,25 @@ void main() {
 
     expect(find.text('Maria Santos'), findsNothing);
     expect(deletes(api), ['/api/conversations/4']);
+  });
+
+  test('a failed delete puts back only that chat, not one deleted since', () async {
+    final api = inbox();
+    await api.run(() async {
+      final controller = MessagesController();
+      await controller.load();
+      final maria = controller.conversations.firstWhere((c) => c.id == 4);
+      final pedro = controller.conversations.firstWhere((c) => c.id == 5);
+
+      // Pedro's delete (refused) starts first; Maria's goes through.
+      final failed = controller.delete(pedro);
+      final deleted = controller.delete(maria);
+      await expectLater(failed, throwsA(anything));
+      await deleted;
+      await pumpEventQueue();
+
+      expect(controller.conversations.map((c) => c.id), [5]);
+      controller.dispose();
+    });
   });
 }

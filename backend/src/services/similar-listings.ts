@@ -33,6 +33,10 @@ const DISTANCE_FADE_KM = 60;
 const NOISE = new Set([
     'fresh', 'freshly', 'organic', 'local', 'native', 'premium', 'sweet', 'big', 'small', 'large', 'medium',
     'per', 'kilo', 'kilos', 'pack', 'harvest', 'harvested', 'new', 'sale', 'for', 'and', 'the', 'from', 'with',
+    // Grade, size and packing words, which often trail the crop ("Tomatoes Grade A", "Onions per sack").
+    'grade', 'class', 'quality', 'select', 'export', 'jumbo', 'extra', 'size', 'sized', 'ripe', 'whole', 'mixed', 'assorted',
+    'box', 'boxes', 'sack', 'sacks', 'bag', 'bags', 'bundle', 'bundles', 'bunch', 'bunches', 'tray', 'trays', 'crate',
+    'crates', 'basket', 'baskets', 'piece', 'pieces', 'pcs', 'dozen', 'gram', 'grams', 'packs', 'kgs', 'farm',
 ]);
 
 // "Tomatoes" and "tomato" are the same crop.

@@ -105,6 +105,9 @@ void main() {
       expect(SimilarListingsSection.seeAllQuery('TOMATOES (per kilo)'), 'tomato');
       expect(SimilarListingsSection.seeAllQuery('Ampalaya'), 'ampalaya');
       expect(SimilarListingsSection.seeAllQuery('Ok'), 'Ok');
+      // Grade and packing words after the crop are not the crop.
+      expect(SimilarListingsSection.seeAllQuery('Tomatoes Grade A'), 'tomato');
+      expect(SimilarListingsSection.seeAllQuery('Red Onions per sack (10 kgs)'), 'onion');
     });
 
     testWidgets('shows the listings the server ranked, in its order', (tester) async {

@@ -189,10 +189,12 @@ const recordStep = async (q: Queryable, negotiationId: number, actorId: number):
 };
 
 // Closes the offer on the table as [status] (a counter replaced it, it was
-// accepted or declined).
+// accepted or declined). closed_at stays when it was first answered: an
+// offer put back on the table by a withdrawn counter keeps that time, which
+// SellerStatsModel measures reply times by.
 const closeActiveStep = async (q: Queryable, negotiationId: number, status: Exclude<OfferStepStatus, 'active'>): Promise<void> => {
     await q.query(
-        `UPDATE negotiation_offers SET status = $2, closed_at = now() WHERE negotiation_id = $1 AND status = 'active'`,
+        `UPDATE negotiation_offers SET status = $2, closed_at = COALESCE(closed_at, now()) WHERE negotiation_id = $1 AND status = 'active'`,
         [negotiationId, status]);
 };
 
@@ -361,7 +363,8 @@ export const NegotiationModel = {
                 FOR UPDATE
             `, [negotiationId, active.offer_id]);
             if (previous) {
-                await client.query(`UPDATE negotiation_offers SET status = 'active', closed_at = NULL WHERE offer_id = $1`, [previous.offer_id]);
+                // Back on the table; closed_at keeps when it was first answered.
+                await client.query(`UPDATE negotiation_offers SET status = 'active' WHERE offer_id = $1`, [previous.offer_id]);
                 await client.query(`
                     UPDATE negotiations
                     SET status = CASE WHEN $2 = 'buyer' THEN 'pending' ELSE 'countered' END,

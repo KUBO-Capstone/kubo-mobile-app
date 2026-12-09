@@ -127,6 +127,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (!confirmed || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    // This chat's own route: while the delete is on its way the user may
+    // have opened something over it (an order, the listing), which must
+    // not be the page that closes.
+    final route = ModalRoute.of(context);
     try {
       await _controller.deleteForMe();
     } catch (error) {
@@ -134,7 +138,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       return;
     }
     messenger.showSnackBar(const SnackBar(content: Text('Chat deleted')));
-    if (navigator.mounted) navigator.pop();
+    if (!navigator.mounted || route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   // Opens the "deal closed" screen the first time this person sees a deal

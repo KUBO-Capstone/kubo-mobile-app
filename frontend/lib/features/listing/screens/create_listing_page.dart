@@ -55,6 +55,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final Map<String, MarketReference?> _references = <String, MarketReference?>{};
   Timer? _referenceDebounce;
 
+  /// The Undo on screen for something done on this form, or null. Closed
+  /// with the form, so it is not left over the page underneath, where Undo
+  /// could do nothing.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoBar;
+
   bool get _isEditing => widget.existing != null;
   ListingDraft get _draft => _drafts[_index];
 
@@ -69,6 +74,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   void dispose() {
     _referenceDebounce?.cancel();
+    _undoBar?.close();
     for (final draft in _drafts) {
       draft.dispose();
     }
@@ -138,8 +144,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     if (draft.isBlank) return;
     final restore = draft.captureForUndo();
     setState(draft.clear);
-    showUndoSnackBar(
-      context,
+    _showUndo(
       message: 'Listing ${_index + 1} cleared',
       onUndo: () {
         if (mounted && _drafts.contains(draft) && _canUndoNow()) setState(restore);
@@ -162,8 +167,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       if (_index < 0) _index = 0;
     });
     var undone = false;
-    showUndoSnackBar(
-      context,
+    _showUndo(
       message: 'Listing ${index + 1} deleted',
       onUndo: () {
         if (!mounted) return;
@@ -291,8 +295,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       if (action == 'cover') draft.photos.insert(0, photo);
     });
     if (action != 'remove') return;
-    showUndoSnackBar(
-      context,
+    _showUndo(
       message: 'Photo removed',
       onUndo: () {
         if (!mounted || !_drafts.contains(draft) || !_canUndoNow()) return;
@@ -506,7 +509,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   String _errorText(Object error) => error.toString().replaceFirst('Exception: ', '');
 
+  /// [showUndoSnackBar], remembered as [_undoBar] while it is up.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showUndo({
+    required String message,
+    required VoidCallback onUndo,
+  }) {
+    final bar = showUndoSnackBar(context, message: message, onUndo: onUndo);
+    _undoBar = bar;
+    bar.closed.then((_) {
+      if (_undoBar == bar) _undoBar = null;
+    });
+    return bar;
+  }
+
   void _showMessage(String message) {
+    // Hides an Undo that is up; it is no longer the one to close.
+    _undoBar = null;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));

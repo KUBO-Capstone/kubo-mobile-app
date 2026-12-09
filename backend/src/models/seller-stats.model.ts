@@ -19,22 +19,36 @@ export interface SellerStats {
 const REPLY_SAMPLE = 20;
 const MIN_REPLY_SAMPLES = 2;
 
+// The migration that started the offer history (and backfilled it).
+const OFFER_HISTORY_MIGRATION = '012_offer_history_notification_targets_and_name_case.sql';
+
 export const SellerStatsModel = {
     // Chat messages are in DynamoDB and carry no reply links, so the reply
     // time comes from the offer history (negotiation_offers): a buyer's
     // offer closed as accepted, declined or superseded was closed by the
     // seller's answer (a counter supersedes it; the buyer cannot counter
-    // their own offer). Withdrawn ones are left out.
+    // their own offer). Withdrawn ones are left out. So are offers from
+    // before the history existed: migration 012 filled those in with the
+    // negotiation's start and the migration's own time, which say nothing
+    // about how fast anyone answered.
     async forSeller(sellerId: number): Promise<SellerStats | undefined> {
         const { rows } = await pool.query(`
-            WITH answered AS (
+            WITH history_start AS (
+                SELECT COALESCE(
+                    (SELECT applied_at FROM schema_migrations WHERE filename = $3),
+                    '-infinity'::timestamptz
+                ) AS at
+            ),
+            answered AS (
                 SELECT EXTRACT(EPOCH FROM (o.closed_at - o.created_at)) / 60 AS minutes
                 FROM negotiation_offers o
                 JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+                CROSS JOIN history_start h
                 WHERE n.seller_id = $1
                   AND o.actor_role = 'buyer'
                   AND o.status IN ('accepted', 'declined', 'superseded')
                   AND o.closed_at IS NOT NULL
+                  AND o.created_at > h.at
                 ORDER BY o.closed_at DESC
                 LIMIT $2
             )
@@ -45,7 +59,7 @@ export const SellerStatsModel = {
                    (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) FROM answered) AS reply_minutes
             FROM users u
             WHERE u.user_id = $1
-        `, [sellerId, REPLY_SAMPLE]);
+        `, [sellerId, REPLY_SAMPLE, OFFER_HISTORY_MIGRATION]);
         const row = rows[0];
         if (!row) return undefined;
         const samples = Number(row.reply_samples ?? 0);

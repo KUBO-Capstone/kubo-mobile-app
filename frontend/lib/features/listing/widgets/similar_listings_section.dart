@@ -23,6 +23,12 @@ class SimilarListingsSection extends StatefulWidget {
   static const Set<String> _noise = {
     'fresh', 'freshly', 'organic', 'local', 'native', 'premium', 'sweet', 'big', 'small', 'large', 'medium',
     'per', 'kilo', 'kilos', 'pack', 'harvest', 'harvested', 'new', 'sale', 'for', 'and', 'the', 'from', 'with',
+    // Grade, size and packing words, which often trail the crop ("Tomatoes
+    // Grade A", "Onions per sack"), so the last word left is the crop.
+    'grade', 'class', 'quality', 'select', 'export', 'jumbo', 'extra', 'size', 'sized', 'ripe', 'whole', 'mixed',
+    'assorted', 'box', 'boxes', 'sack', 'sacks', 'bag', 'bags', 'bundle', 'bundles', 'bunch', 'bunches', 'tray',
+    'trays', 'crate', 'crates', 'basket', 'baskets', 'piece', 'pieces', 'pcs', 'dozen', 'gram', 'grams', 'packs',
+    'kgs', 'farm',
   };
 
   /// What "See all" searches for: the crop itself, singular, without the

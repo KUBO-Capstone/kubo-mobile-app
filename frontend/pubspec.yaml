@@ -122,7 +122,7 @@ flutter_launcher_icons:
   # Lower = bigger logo (zoom in), higher = smaller (zoom out). Around 20
   # the whole logo fits even a round mask; below that the stilts' feet start
   # to be cut off on round icons. Run dart run flutter_launcher_icons after.
-  adaptive_icon_foreground_inset: 14
+  adaptive_icon_foreground_inset: 16
   # iOS refuses icons with transparency.
   remove_alpha_ios: true
   background_color_ios: "#FFFFFF"

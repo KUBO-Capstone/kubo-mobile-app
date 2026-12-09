@@ -87,6 +87,10 @@ abstract final class KuboTopBanner {
 
   /// Slides away the banner on screen, if there is one.
   static void hide() => _current?.key.currentState?.close();
+
+  /// Takes the banner on screen down at once, with no slide: on logout, so
+  /// nothing about the old account is left over the login screen.
+  static void dismiss() => _current?.remove();
 }
 
 class _ShownBanner {

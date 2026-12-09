@@ -73,10 +73,13 @@ class _SearchPageState extends State<SearchPage> {
 
   void _followTypedText() => _controller.updateTypedQuery(_searchController.text);
 
-  void _submitSearch() {
+  /// Opens the results for what is in the field. Typed text needs
+  /// [SearchPageController.minQueryLength] letters; a suggestion or recent
+  /// search that was [picked] opens whatever its length ("Lu").
+  void _submitSearch({bool picked = false}) {
     final query = _searchController.text.trim();
     // Too short to search; the page is already saying "Keep typing".
-    if (query.length < SearchPageController.minQueryLength) {
+    if (query.isEmpty || (!picked && query.length < SearchPageController.minQueryLength)) {
       return;
     }
 
@@ -105,7 +108,7 @@ class _SearchPageState extends State<SearchPage> {
   void _searchAndOpen(String query) {
     _searchController.text = query;
     _searchController.selection = TextSelection.collapsed(offset: query.length);
-    _submitSearch();
+    _submitSearch(picked: true);
   }
 
   @override

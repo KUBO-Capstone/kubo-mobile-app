@@ -402,11 +402,19 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
                 .catch((error) => console.error('Could not remove replaced listing photos:', error));
         }
         // The app shows this in place of the listing it had, so it carries
-        // the crop rating getProduct adds (for the crop name as saved).
-        const produce = updated ? await ReviewModel.produceSummaryFor(updated.seller_id, updated.crop_name) : undefined;
+        // what getProduct adds: the crop rating (for the crop name as saved)
+        // and the seller's trust signals.
+        const [produce, sellerStats] = updated
+            ? await Promise.all([
+                ReviewModel.produceSummaryFor(updated.seller_id, updated.crop_name),
+                SellerStatsModel.forSeller(updated.seller_id),
+            ])
+            : [undefined, undefined];
         res.json({
             success: true,
-            data: updated && produce ? { ...updated, produce_rating: produce.average, produce_review_count: produce.count } : updated,
+            data: updated && produce
+                ? { ...updated, produce_rating: produce.average, produce_review_count: produce.count, seller_stats: sellerStats ?? null }
+                : updated,
         });
     } catch (error) {
         res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Unable to update listing' });

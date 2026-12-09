@@ -17,5 +17,8 @@ export function feedCursorOf(row: Record<string, unknown>): string {
 export function parseFeedCursor(cursor: string | null | undefined): FeedCursor | null {
     const match = /^([01])\.(\d{1,15})\.(\d{1,10})$/.exec(cursor ?? '');
     if (!match) return null;
-    return { available: match[1] === '1', createdAtMs: Number(match[2]), productId: Number(match[3]) };
+    const productId = Number(match[3]);
+    // product_id is a Postgres integer; anything outside it is not a row.
+    if (productId < 1 || productId > 2_147_483_647) return null;
+    return { available: match[1] === '1', createdAtMs: Number(match[2]), productId };
 }

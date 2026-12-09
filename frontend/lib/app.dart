@@ -96,7 +96,8 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     // looking one up from the navigator's context would find nothing.
     final overlay = _navigatorKey.currentState?.overlay;
     final title = payload['title']?.toString() ?? '';
-    if (overlay == null || title.isEmpty || AuthService.currentUserId == null) return;
+    final shownTo = AuthService.currentUserId;
+    if (overlay == null || title.isEmpty || shownTo == null) return;
     final type = target?.type;
     KuboTopBanner.showOn(
       overlay,
@@ -109,7 +110,13 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
         _ => Icons.chat_bubble_outline,
       },
       actionLabel: target == null ? null : 'View',
-      onAction: target == null ? null : () => NotificationRouter.open(target),
+      // Only for the account it was shown to: logout takes the banner
+      // down, and this covers a tap that lands while it is going.
+      onAction: target == null
+          ? null
+          : () {
+              if (AuthService.currentUserId == shownTo) NotificationRouter.open(target);
+            },
       destination: target,
       tapToAct: target != null,
     );
@@ -125,6 +132,7 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
   void _handleSessionExpired() {
     AuthService.logout();
     SavedListingsController.instance.clear();
+    KuboTopBanner.dismiss();
     _navigatorKey.currentState?.pushNamedAndRemoveUntil(LoginPage.routeName, (_) => false);
     _messengerKey.currentState
       ?..hideCurrentSnackBar()

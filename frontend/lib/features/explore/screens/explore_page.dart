@@ -114,6 +114,11 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
   /// page that arrives for an older feed is dropped.
   int _feedGeneration = 0;
 
+  /// A first-page fetch is on its way. Cards cached from last time stay on
+  /// screen meanwhile, but no next page is asked for: their cursor may not
+  /// follow the fresh first page, which replaces them when it lands.
+  bool _revalidating = false;
+
   /// True until the feed's first page (or the cached one) is in; the grid
   /// shows placeholder cards meanwhile rather than claiming there are no
   /// listings.
@@ -352,9 +357,11 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
   Future<bool> _loadFeed() async {
     final generation = ++_feedGeneration;
     final unfiltered = !_hasActiveFilter;
+    _revalidating = true;
     try {
       final page = await _listingService.fetchFeedPage(region: _selectedRegionFilter, near: _nearFilter);
       if (!mounted || generation != _feedGeneration) return true;
+      _revalidating = false;
       setState(() {
         _feed = page.listings;
         _feedCursor = page.nextCursor;
@@ -370,6 +377,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
     } catch (error) {
       debugPrint('Explore feed fetch failed: $error');
       if (!mounted || generation != _feedGeneration) return false;
+      _revalidating = false;
       setState(() {
         _isLoading = false;
         _loadingMore = false;
@@ -398,7 +406,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
   /// Appends the next page. Cards already shown are not added twice.
   Future<void> _loadMoreFeed() async {
     final cursor = _feedCursor;
-    if (cursor == null || _loadingMore || _isLoading) return;
+    if (cursor == null || _loadingMore || _isLoading || _revalidating) return;
     final generation = _feedGeneration;
     setState(() {
       _loadingMore = true;

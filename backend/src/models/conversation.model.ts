@@ -244,17 +244,20 @@ export const ConversationModel = {
     // removed (the messages stay in DynamoDB, the row and its offers and
     // orders stay here) and the other person still sees the whole thread.
     // The caller's buyer_hidden_at / seller_hidden_at (001_init.sql) is set
-    // to now, or to the last message if that is stamped later by the app
-    // server's clock, so every message so far is behind it. The inbox then
-    // skips the thread until a newer message, and the chat only shows the
-    // caller messages after it. Deleting again moves the cut-off up.
+    // to now, or to the last message if that is stamped later, so every
+    // message so far is behind it. "Now" is the app server's clock, the one
+    // that stamps sent_at and last_message_at, not the database's: a
+    // database clock running ahead would hide a message sent just after the
+    // delete. The inbox then skips the thread until a newer message, and the
+    // chat only shows the caller messages after it. Deleting again moves the
+    // cut-off up.
     async hideFor(conversationId: number, userId: number): Promise<boolean> {
         const { rowCount } = await pool.query(`
             UPDATE conversations
-            SET buyer_hidden_at  = CASE WHEN buyer_id  = $2 THEN GREATEST(now(), last_message_at) ELSE buyer_hidden_at END,
-                seller_hidden_at = CASE WHEN seller_id = $2 THEN GREATEST(now(), last_message_at) ELSE seller_hidden_at END
+            SET buyer_hidden_at  = CASE WHEN buyer_id  = $2 THEN GREATEST($3::timestamptz, last_message_at) ELSE buyer_hidden_at END,
+                seller_hidden_at = CASE WHEN seller_id = $2 THEN GREATEST($3::timestamptz, last_message_at) ELSE seller_hidden_at END
             WHERE conversation_id = $1 AND (buyer_id = $2 OR seller_id = $2)
-        `, [conversationId, userId]);
+        `, [conversationId, userId, new Date().toISOString()]);
         return (rowCount ?? 0) > 0;
     },
 

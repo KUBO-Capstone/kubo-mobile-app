@@ -29,8 +29,10 @@ class _ExpandableDescriptionState extends State<ExpandableDescription> {
       builder: (context, constraints) {
         // Measured with the phone's text size, so "too long" means too long
         // on this screen.
+        // Text merges its style into the DefaultTextStyle (font family and
+        // the like); measure with the same.
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: ExpandableDescription.style),
+          text: TextSpan(text: widget.text, style: DefaultTextStyle.of(context).style.merge(ExpandableDescription.style)),
           maxLines: widget.collapsedLines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),

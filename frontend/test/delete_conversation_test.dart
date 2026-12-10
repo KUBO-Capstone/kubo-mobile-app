@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/chat/providers/messages_controller.dart';
@@ -111,6 +113,14 @@ void main() {
 
   test('a failed delete puts back only that chat, not one deleted since', () async {
     final api = inbox();
+    // Maria's delete is held back, so the reload after it cannot hide what
+    // the rollback did.
+    final release = Completer<void>();
+    final deleteMaria = api.routes['DELETE /conversations/4']!;
+    api.routes['DELETE /conversations/4'] = (request) async {
+      await release.future;
+      return deleteMaria(request);
+    };
     await api.run(() async {
       final controller = MessagesController();
       await controller.load();
@@ -121,6 +131,9 @@ void main() {
       final failed = controller.delete(pedro);
       final deleted = controller.delete(maria);
       await expectLater(failed, throwsA(anything));
+      expect(controller.conversations.map((c) => c.id), [5]);
+
+      release.complete();
       await deleted;
       await pumpEventQueue();
 

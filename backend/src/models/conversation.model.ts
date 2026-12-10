@@ -229,12 +229,14 @@ export const ConversationModel = {
     // Inbox: every thread the user is on, most recently active first. Threads
     // with no messages yet (created by the Message button, never written to)
     // sort by creation so they still show up. A thread the user deleted is
-    // left out until someone writes in it again, the way messaging apps do.
+    // left out until someone writes in it again, the way messaging apps do;
+    // one with no messages stays out (created_at is the database's clock, so
+    // it is not compared with the app-clock cut-off).
     async findForUser(userId: number): Promise<ConversationSummary[]> {
         const { rows } = await pool.query(`
             ${conversationQuery}
             WHERE (c.buyer_id = $1 OR c.seller_id = $1)
-              AND (${callerHiddenAt} IS NULL OR COALESCE(c.last_message_at, c.created_at) > ${callerHiddenAt})
+              AND (${callerHiddenAt} IS NULL OR c.last_message_at > ${callerHiddenAt})
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.conversation_id DESC
         `, [userId]);
         return rows.map(mapConversation);

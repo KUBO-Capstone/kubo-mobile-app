@@ -403,18 +403,26 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
         }
         // The app shows this in place of the listing it had, so it carries
         // what getProduct adds: the crop rating (for the crop name as saved)
-        // and the seller's trust signals.
+        // and the seller's trust signals. The edit is already saved here, so
+        // a failed lookup only leaves its part empty; it never fails the edit.
+        const lookupFailed = (error: unknown): undefined => {
+            console.error('Could not load ratings or seller stats after a listing edit:', error);
+            return undefined;
+        };
         const [produce, sellerStats] = updated
             ? await Promise.all([
-                ReviewModel.produceSummaryFor(updated.seller_id, updated.crop_name),
-                SellerStatsModel.forSeller(updated.seller_id),
+                ReviewModel.produceSummaryFor(updated.seller_id, updated.crop_name).catch(lookupFailed),
+                SellerStatsModel.forSeller(updated.seller_id).catch(lookupFailed),
             ])
             : [undefined, undefined];
         res.json({
             success: true,
-            data: updated && produce
-                ? { ...updated, produce_rating: produce.average, produce_review_count: produce.count, seller_stats: sellerStats ?? null }
-                : updated,
+            data: updated && {
+                ...updated,
+                produce_rating: produce?.average ?? null,
+                produce_review_count: produce?.count ?? 0,
+                seller_stats: sellerStats ?? null,
+            },
         });
     } catch (error) {
         res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Unable to update listing' });

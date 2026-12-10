@@ -65,7 +65,8 @@ export interface ConversationSummary {
     order_status: string | null;
     // The caller's rating of that order, null until they review it.
     my_review_rating: number | null;
-    // Both parties' rating summaries, for the block under the listing card.
+    // Both parties' rating summaries, for the block under the listing card:
+    // the buyer's from every review they received, the seller's from buyers.
     buyer_rating: number | null;
     buyer_review_count: number;
     seller_rating: number | null;
@@ -125,8 +126,12 @@ const conversationQuery = `
            (SELECT r.rating FROM reviews r WHERE r.order_id = o.order_id AND r.reviewer_id = $1) AS my_review_rating,
            (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = c.buyer_id) AS buyer_rating,
            (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = c.buyer_id) AS buyer_review_count,
-           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = c.seller_id) AS seller_rating,
-           (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = c.seller_id) AS seller_review_count
+           -- From buyers of their produce only, the same as on the listing
+           -- (listingQuery in product.model.ts).
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN orders ro ON ro.order_id = r.order_id
+            WHERE r.reviewee_id = c.seller_id AND ro.seller_id = c.seller_id AND ro.buyer_id = r.reviewer_id) AS seller_rating,
+           (SELECT COUNT(*) FROM reviews r JOIN orders ro ON ro.order_id = r.order_id
+            WHERE r.reviewee_id = c.seller_id AND ro.seller_id = c.seller_id AND ro.buyer_id = r.reviewer_id) AS seller_review_count
     FROM conversations c
     JOIN users b ON b.user_id = c.buyer_id
     JOIN users s ON s.user_id = c.seller_id

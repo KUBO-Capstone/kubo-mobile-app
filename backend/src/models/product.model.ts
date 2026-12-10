@@ -51,7 +51,7 @@ export interface ProductListing extends ProductDetails {
     latitude: number | null;
     longitude: number | null;
     images: string[];
-    // The seller's average rating across every review they received.
+    // The seller's average rating from buyers; reviews they got as a buyer are left out.
     seller_rating: number | null;
     seller_review_count: number;
     // The seller's profile photo, for the seller card; null when they have none.
@@ -83,8 +83,12 @@ export const listingQuery = `
            CASE WHEN ${hasFarmPoint} THEN a.latitude ELSE pc.latitude END AS latitude,
            CASE WHEN ${hasFarmPoint} THEN a.longitude ELSE pc.longitude END AS longitude,
            ARRAY(SELECT pi.image_key FROM product_images pi WHERE pi.product_id = p.product_id ORDER BY pi.display_order) AS images,
-           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = p.seller_id) AS seller_rating,
-           (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = p.seller_id) AS seller_review_count
+           -- As a seller only: reviews by buyers of their produce, not the
+           -- ones they got as a buyer.
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN orders o ON o.order_id = r.order_id
+            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_rating,
+           (SELECT COUNT(*) FROM reviews r JOIN orders o ON o.order_id = r.order_id
+            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_review_count
     FROM products p
     JOIN users u ON u.user_id = p.seller_id
     ${sellerPlaceJoins}

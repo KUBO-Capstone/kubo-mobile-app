@@ -236,7 +236,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
         ? tripBetween(await PlaceModel.homePoint(viewerId), { latitude: product.latitude, longitude: product.longitude })
         : null;
     // The grower's rating for this produce, shown under their name on the
-    // listing; seller_rating stays their overall one.
+    // listing; seller_rating is from buyers of anything they sell.
     const [produce, sellerStats] = await Promise.all([
         ReviewModel.produceSummaryFor(product.seller_id, product.crop_name),
         // Trust signals under "Sold By"; only on the single listing.

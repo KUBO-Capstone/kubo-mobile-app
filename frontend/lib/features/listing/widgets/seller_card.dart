@@ -130,7 +130,8 @@ class SellerCard extends StatelessWidget {
           ),
         ),
         if (canOpen) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
+          // Two equal halves, each rating centered in its own.
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,7 +182,7 @@ class SellerCard extends StatelessWidget {
       if (stats.replyLabel case final reply?) (Icons.schedule_rounded, reply),
     ];
     return [
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       for (final (icon, text) in lines)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
@@ -221,7 +222,6 @@ class _RatingStat extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
@@ -231,8 +231,15 @@ class _RatingStat extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(child: KuboRatingLine(average: average, count: count)),
+              // Shrinks rather than overflows on a narrow phone or large text.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: KuboRatingLine(average: average, count: count),
+                ),
+              ),
               if (onTap != null)
                 const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.gray),
             ],

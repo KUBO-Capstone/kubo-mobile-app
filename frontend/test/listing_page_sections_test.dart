@@ -66,6 +66,12 @@ void main() {
 
       expect(find.text('Sold By'), findsOneWidget);
       expect(find.text('Seller rating'), findsOneWidget);
+      // Each is centered in its half of the section.
+      final section = tester.getRect(find.byType(SellerCard));
+      final seller = tester.getCenter(find.text('Seller rating')).dx;
+      final crop = tester.getCenter(find.text('Rating for Tomatoes')).dx;
+      expect(seller - section.left, moreOrLessEquals(section.right - crop, epsilon: 1));
+      expect(tester.getCenter(find.byType(VerticalDivider)).dx, moreOrLessEquals(section.center.dx, epsilon: 1));
       expect(find.text('4.8'), findsOneWidget);
       expect(find.text(' · 6 reviews'), findsOneWidget);
       // The crop's own count, headed by the crop, apart from the seller's.

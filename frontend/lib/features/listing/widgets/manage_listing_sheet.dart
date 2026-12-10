@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../login/services/auth_service.dart';
@@ -87,9 +88,7 @@ class _ManageListingSheetState extends State<_ManageListingSheet> {
 
   Future<void> _edit() async {
     final saved = await Navigator.of(context).push<SyntheticListingRecord>(
-      MaterialPageRoute<SyntheticListingRecord>(
-        builder: (_) => CreateListingPage(existing: listing),
-      ),
+      KuboPageRoute<SyntheticListingRecord>(builder: (_) => CreateListingPage(existing: listing)),
     );
     if (!mounted) return;
     Navigator.of(context).pop(

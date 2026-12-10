@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/kubo_top_banner.dart';
+import '../../notification/services/notification_router.dart';
 import '../../saved/providers/saved_listings_controller.dart';
 import '../screens/login_page.dart';
 import '../services/auth_service.dart';
@@ -30,5 +32,8 @@ Future<void> confirmAndLogOut(BuildContext context) async {
   if (confirmed != true || !navigator.mounted) return;
   AuthService.logout();
   SavedListingsController.instance.clear();
+  // A notification tapped for the old account must not open for the next.
+  NotificationRouter.clearPending();
+  KuboTopBanner.dismiss();
   navigator.pushNamedAndRemoveUntil(LoginPage.routeName, (_) => false);
 }

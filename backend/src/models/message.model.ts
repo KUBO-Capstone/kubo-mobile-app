@@ -22,7 +22,10 @@ import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
 // in the chat: `image_url` holds it, and `content` a plain-text stand-in
 // ("Sent a photo") for the inbox preview, notifications and older apps.
 // 'video' is the same for a short clip (MP4, MOV or WebM, up to 10 MB).
-export type MessageType = 'text' | 'offer' | 'counter' | 'accepted' | 'declined' | 'cancelled' | 'order' | 'photo' | 'video';
+// 'withdrawn' is an offer or counter taken back by the person who made it;
+// `offer_id` names it, and the offer before it is back on the table (an
+// older app shows it as a text line, which `content` reads well as).
+export type MessageType = 'text' | 'offer' | 'counter' | 'accepted' | 'declined' | 'cancelled' | 'withdrawn' | 'order' | 'photo' | 'video';
 
 /** A message as stored in DynamoDB. */
 export interface StoredMessage {
@@ -32,6 +35,9 @@ export interface StoredMessage {
     content: string;
     message_type: MessageType;
     negotiation_id?: number;
+    // On 'offer', 'counter' and 'withdrawn': the negotiation_offers entry the
+    // event is about, so the app can mark the card replaced or withdrawn.
+    offer_id?: number;
     order_id?: number;
     offer_price?: number;
     offer_quantity?: number;

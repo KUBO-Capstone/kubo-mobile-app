@@ -4,6 +4,7 @@ import { readStoredImages } from "#controllers/upload.controller";
 import { NegotiationModel } from "#models/negotiation.model";
 import { ProductListing, ProductModel } from "#models/product.model";
 import { BagsakanModel } from "#models/bagsakan.model";
+import { COURIERS, isCourier } from "#models/fulfillment.model";
 import { ReviewModel } from "#models/review.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { sendChatMessage } from "#services/chat.service";
@@ -282,16 +283,34 @@ export const updateOrder = async (req: Request, res: Response): Promise<void> =>
             res.status(403).json({ success: false, message: 'Only the seller can mark an order as on its way' });
             return;
         }
+        // Once handed over, the courier (and the rest of the handover) is
+        // locked: this is the only write, and it needs a pending order.
         if (order.order_status !== 'pending') {
-            res.status(409).json({ success: false, message: `This order is already ${order.order_status}` });
+            res.status(409).json({
+                success: false,
+                message: order.order_status === 'in transit'
+                    ? 'This order was already handed over. Its courier can no longer be changed.'
+                    : `This order is already ${order.order_status}`,
+            });
             return;
         }
-        // Both optional for a courier order: the seller may send the
-        // courier's tracking link or details in the chat instead.
-        const courierName = order.delivery_method === 'courier' ? readText(req.body.courier_name) : '';
+        // A courier order goes with one of the couriers Kubo works with:
+        // the one agreed in the offer, unless the seller picks another from
+        // the same list. Free text is refused. The tracking number stays
+        // optional; the seller may send the tracking link in the chat.
+        const sentCourier = order.delivery_method === 'courier' ? readText(req.body.courier_name) : '';
         const trackingNumber = order.delivery_method === 'courier' ? readText(req.body.tracking_number) : '';
-        if (courierName.length > 100 || trackingNumber.length > 100) {
-            res.status(400).json({ success: false, message: 'courier_name and tracking_number can be at most 100 characters' });
+        if (sentCourier && !isCourier(sentCourier)) {
+            res.status(400).json({ success: false, message: `Choose one of the couriers Kubo works with: ${COURIERS.join(', ')}` });
+            return;
+        }
+        const courierName = sentCourier || (order.delivery_method === 'courier' ? order.courier_name ?? '' : '');
+        if (order.delivery_method === 'courier' && !courierName) {
+            res.status(400).json({ success: false, message: 'Choose the courier this order is going with' });
+            return;
+        }
+        if (trackingNumber.length > 100) {
+            res.status(400).json({ success: false, message: 'tracking_number can be at most 100 characters' });
             return;
         }
         // Optional photos of the produce as handed over, each uploaded first

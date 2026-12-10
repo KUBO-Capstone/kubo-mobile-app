@@ -7,6 +7,7 @@ import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
 import '../../../shared/widgets/kubo_section_header.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
+import '../../../shared/widgets/kubo_undo_snackbar.dart';
 import '../../explore/screens/explore_page.dart';
 import '../../shell/providers/app_shell_controller.dart';
 import '../providers/search_page_controller.dart';
@@ -72,9 +73,13 @@ class _SearchPageState extends State<SearchPage> {
 
   void _followTypedText() => _controller.updateTypedQuery(_searchController.text);
 
-  void _submitSearch() {
+  /// Opens the results for what is in the field. Typed text needs
+  /// [SearchPageController.minQueryLength] letters; a suggestion or recent
+  /// search that was [picked] opens whatever its length ("Lu").
+  void _submitSearch({bool picked = false}) {
     final query = _searchController.text.trim();
-    if (query.isEmpty) {
+    // Too short to search; the page is already saying "Keep typing".
+    if (query.isEmpty || (!picked && query.length < SearchPageController.minQueryLength)) {
       return;
     }
 
@@ -90,10 +95,20 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  void _removeRecentSearch(String query) {
+    final index = _controller.removeRecentSearch(query);
+    if (index == null) return;
+    showUndoSnackBar(
+      context,
+      message: 'Removed "$query" from recent searches',
+      onUndo: () => _controller.restoreRecentSearch(query, index),
+    );
+  }
+
   void _searchAndOpen(String query) {
     _searchController.text = query;
     _searchController.selection = TextSelection.collapsed(offset: query.length);
-    _submitSearch();
+    _submitSearch(picked: true);
   }
 
   @override
@@ -121,7 +136,9 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                   ),
                 ),
-                if (_controller.isTyping)
+                if (_controller.needsMoreCharacters)
+                  const SliverToBoxAdapter(child: _KeepTypingHint())
+                else if (_controller.isTyping)
                   ..._buildTypedSuggestions()
                 else
                   ..._buildBrowse(),
@@ -236,10 +253,7 @@ class _SearchPageState extends State<SearchPage> {
                         child: SearchRecentSearchTile(
                           query: query,
                           onTap: () => _searchAndOpen(query),
-                          onRemove:
-                              () => _controller.removeRecentSearch(
-                                query,
-                              ),
+                          onRemove: () => _removeRecentSearch(query),
                         ),
                       ),
                     ),
@@ -304,6 +318,34 @@ class _SearchPageState extends State<SearchPage> {
             onTap: () => _searchAndOpen(suggestion.text),
           );
         }, childCount: popular.length),
+      ),
+    );
+  }
+}
+
+/// Shown while fewer than [SearchPageController.minQueryLength] letters are
+/// typed: nothing is searched yet, and this says why.
+class _KeepTypingHint extends StatelessWidget {
+  const _KeepTypingHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(24, 32, 24, 0),
+      child: Column(
+        children: [
+          Text(
+            'Keep typing to search',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Enter at least ${SearchPageController.minQueryLength} characters to begin search.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.gray, fontSize: 14, height: 1.4),
+          ),
+        ],
       ),
     );
   }

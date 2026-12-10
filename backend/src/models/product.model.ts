@@ -1,5 +1,7 @@
 import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
+import { feedCursorOf, parseFeedCursor } from "#services/feed-cursor";
+import { cropWords } from "#services/similar-listings";
 
 // Mirror the CHECK constraints on products in database/migrations.
 export const productCategories = ['vegetable', 'fruit', 'grain', 'legume', 'herb', 'spice'] as const;
@@ -49,7 +51,7 @@ export interface ProductListing extends ProductDetails {
     latitude: number | null;
     longitude: number | null;
     images: string[];
-    // The seller's average rating across every review they received.
+    // The seller's average rating from buyers; reviews they got as a buyer are left out.
     seller_rating: number | null;
     seller_review_count: number;
     // The seller's profile photo, for the seller card; null when they have none.
@@ -81,8 +83,12 @@ export const listingQuery = `
            CASE WHEN ${hasFarmPoint} THEN a.latitude ELSE pc.latitude END AS latitude,
            CASE WHEN ${hasFarmPoint} THEN a.longitude ELSE pc.longitude END AS longitude,
            ARRAY(SELECT pi.image_key FROM product_images pi WHERE pi.product_id = p.product_id ORDER BY pi.display_order) AS images,
-           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = p.seller_id) AS seller_rating,
-           (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = p.seller_id) AS seller_review_count
+           -- As a seller only: reviews by buyers of their produce, not the
+           -- ones they got as a buyer.
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN orders o ON o.order_id = r.order_id
+            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_rating,
+           (SELECT COUNT(*) FROM reviews r JOIN orders o ON o.order_id = r.order_id
+            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_review_count
     FROM products p
     JOIN users u ON u.user_id = p.seller_id
     ${sellerPlaceJoins}
@@ -101,6 +107,20 @@ export interface ListingSuggestion {
 // LIKE treats % and _ as wildcards; typed text has to match them literally.
 const escapeLike = (text: string): string => text.replace(/[\\%_]/g, '\\$&');
 const likePattern = (text: string): string => `%${escapeLike(text)}%`;
+
+/** What narrows the explore feed; both optional, as on the app. */
+export interface FeedFilters {
+    /** A region chip, e.g. "Region III". */
+    region?: string;
+    /** "Within radiusKm of this point." */
+    near?: { latitude: number; longitude: number; radiusKm: number };
+}
+
+export interface FeedPage {
+    items: ProductListing[];
+    /** Pass back for the next page; null after the last one. */
+    next_cursor: string | null;
+}
 
 /** An edit that would leave a listing's status at odds with its stock. */
 export class StockRuleError extends Error {}
@@ -174,6 +194,69 @@ export const ProductModel = {
         }
         const where = `WHERE ${conditions.join(' AND ')}`;
         const { rows } = await pool.query(`${listingQuery} ${where} ORDER BY (p.status = 'available') DESC, p.created_at DESC`, params);
+        return rows.map(mapListing);
+    },
+
+    // One page of the explore feed: what findAll(…, true) returns, in the
+    // same order, [limit] at a time. `cursor` is the next_cursor of the page
+    // before (null for the first). It marks the last row shown rather than
+    // an offset, so listings posted while someone scrolls never repeat or
+    // skip a card. The region chip and the "within N km" filter are applied
+    // here, so every page is already narrowed and a page is never empty
+    // only because its rows were filtered out on the phone.
+    async findFeedPage(limit: number, cursor: string | null, filters: FeedFilters = {}): Promise<FeedPage> {
+        const after = parseFeedCursor(cursor);
+        const near = filters.near;
+        // Same rule as the app: "Region III - Central Luzon" is "REGION III".
+        const regionKey = (column: string) => `upper(btrim(split_part(${column}, ' - ', 1)))`;
+        const distanceKm = `6371 * 2 * asin(LEAST(1, sqrt(
+            power(sin(radians(l.latitude::float8 - $2::float8) / 2), 2)
+            + cos(radians($2::float8)) * cos(radians(l.latitude::float8))
+            * power(sin(radians(l.longitude::float8 - $3::float8) / 2), 2))))`;
+        const sortKey = `(l.status = 'available'), date_trunc('milliseconds', l.created_at), l.product_id`;
+        const { rows } = await pool.query(`
+            SELECT * FROM (
+                ${listingQuery}
+                WHERE p.status IN ('available', 'out of stock')
+            ) l
+            WHERE ($1::text IS NULL OR ${regionKey('l.region_label')} = ${regionKey('$1::text')})
+              AND ($2::float8 IS NULL OR (l.latitude IS NOT NULL AND l.longitude IS NOT NULL AND ${distanceKm} <= $4::float8))
+              AND ($5::boolean IS NULL OR (${sortKey}) < ($5::boolean, $6::timestamptz, $7::int))
+            ORDER BY (l.status = 'available') DESC, date_trunc('milliseconds', l.created_at) DESC, l.product_id DESC
+            LIMIT $8
+        `, [
+            filters.region ?? null,
+            near?.latitude ?? null,
+            near?.longitude ?? null,
+            near?.radiusKm ?? null,
+            after?.available ?? null,
+            after ? new Date(after.createdAtMs).toISOString() : null,
+            after?.productId ?? null,
+            // One extra row says whether there is another page.
+            limit + 1,
+        ]);
+        const pageRows = rows.slice(0, limit);
+        const last = pageRows[pageRows.length - 1];
+        return {
+            items: pageRows.map(mapListing),
+            next_cursor: rows.length > limit && last ? feedCursorOf(last) : null,
+        };
+    },
+
+    // Listings up for sale that could be "similar produce" for [product]:
+    // the same category or a name sharing a word with it (services/
+    // similar-listings.ts scores and orders them). Capped, newest first, so
+    // ranking stays cheap however many listings there are.
+    async findSimilarCandidates(product: ProductListing, cap = 300): Promise<ProductListing[]> {
+        // Singular stems, so "tomato" also finds "Tomatoes".
+        const words = [...cropWords(product.crop_name)].map(likePattern);
+        const { rows } = await pool.query(`
+            ${listingQuery}
+            WHERE p.status = 'available' AND p.product_id <> $1
+              AND (p.category = $2 OR LOWER(p.crop_name) LIKE ANY($3::text[]))
+            ORDER BY p.created_at DESC
+            LIMIT $4
+        `, [product.product_id, product.category, words, cap]);
         return rows.map(mapListing);
     },
 

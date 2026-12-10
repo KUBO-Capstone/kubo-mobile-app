@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../login/services/auth_service.dart';
 import 'edit_profile_page.dart';
 import 'change_password_page.dart';
@@ -144,12 +145,10 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     final name = '${_user['first_name'] ?? ''} ${_user['last_name'] ?? ''}'.trim();
     final email = _user['email']?.toString() ?? '';
 
-    return PopScope<Map<String, dynamic>>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        Navigator.of(context).pop(_latestUser());
-      },
+    // Every kind of back goes through, the iOS edge swipe included, and
+    // hands the profile page the latest copy of the account.
+    return KuboResultOnPop<Map<String, dynamic>>(
+      result: _latestUser,
       child: Scaffold(
       appBar: const KuboPageAppBar(title: 'Account Settings'),
       body: ListView(

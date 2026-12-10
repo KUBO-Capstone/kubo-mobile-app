@@ -8,8 +8,11 @@ import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/orders/screens/hand_over_page.dart';
 import 'package:frontend/features/orders/screens/order_page.dart';
 import 'package:frontend/shared/data/api_request.dart';
+import 'package:frontend/shared/data/fulfillment_service.dart';
+import 'package:frontend/shared/data/order_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
 import 'package:frontend/shared/widgets/kubo_photo_viewer.dart';
+import 'package:frontend/shared/widgets/photo_picker_strip.dart';
 
 import 'support/fake_api.dart';
 
@@ -125,15 +128,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HandOverPage), findsOneWidget);
       expect(find.text('Order #12 · Calamansi'), findsOneWidget);
-      // The courier agreed in the offer is filled in.
-      expect(find.widgetWithText(TextField, 'Lalamove'), findsOneWidget);
+      // One radio per supported courier, with the one agreed in the offer
+      // picked; picking another unpicks it.
+      RadioGroup<String> couriers() => tester.widget(find.byType(RadioGroup<String>));
+      expect(find.byType(RadioListTile<String>), findsNWidgets(supportedCouriers.length));
+      expect(couriers().groupValue, 'Lalamove');
       expect(find.text('Agreed in the offer'), findsOneWidget);
+      await tester.tap(find.text('J&T Express'));
+      await tester.pump();
+      expect(couriers().groupValue, 'J&T Express');
+      await tester.tap(find.text('Lalamove'));
+      await tester.pump();
+      expect(couriers().groupValue, 'Lalamove');
       expect(find.text('Photo of the produce (optional)'), findsOneWidget);
 
+      await tester.ensureVisible(find.byTooltip('Paste tracking number'));
       await tester.tap(find.byTooltip('Paste tracking number'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'JT-PASTED-77'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('+ Add Photo'));
       await tester.tap(find.text('+ Add Photo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Take a Photo'));
@@ -179,6 +193,12 @@ void main() {
     await api.run(() async {
       await tester.tap(find.text('Hand Over to Courier'));
       await tester.pumpAndSettle();
+      // The courier list pushes the photo strip below the fold.
+      await tester.scrollUntilVisible(
+        find.text('+ Add Photo').hitTestable(),
+        200,
+        scrollable: find.descendant(of: find.byType(HandOverPage), matching: find.byType(Scrollable)).first,
+      );
       await tester.tap(find.text('+ Add Photo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Take a Photo'));
@@ -196,6 +216,104 @@ void main() {
     });
     expect(find.byType(HandOverPage), findsNothing);
     expect(api.requests.where((r) => r.url.path.endsWith('/handover/photos')), hasLength(1));
+  });
+
+  testWidgets('a courier must be picked from the list before it can be marked as shipped', (tester) async {
+    AuthService.currentUser = Map<String, dynamic>.of(seller);
+    final agreedOnNothing = order()..remove('courier_name');
+    HandoverDetails? shipped;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: HandOverPage(
+        order: OrderRecord.fromJson(agreedOnNothing),
+        uploadPhotos: (_) async => const <String>[],
+        ship: (details) async {
+          shipped = details;
+          return null;
+        },
+      ),
+    ));
+
+    await tester.tap(find.text('Mark as Shipped'));
+    await tester.pumpAndSettle();
+    expect(shipped, isNull, reason: 'nothing is sent without a courier');
+    expect(find.text('Please select the courier you handed it to.'), findsOneWidget);
+
+    await tester.tap(find.text('Ninja Van'));
+    await tester.pump();
+    expect(find.text('Please select the courier you handed it to.'), findsNothing);
+    await submit(tester, 'Mark as Shipped');
+    expect(shipped?.courierName, 'Ninja Van');
+  });
+
+  testWidgets('Undo does not put a removed photo back past the limit', (tester) async {
+    AuthService.currentUser = Map<String, dynamic>.of(seller);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: HandOverPage(
+        order: OrderRecord.fromJson(order()),
+        uploadPhotos: (_) async => const <String>[],
+        ship: (_) async => null,
+      ),
+    ));
+    Future<void> addPhoto() async {
+      // The courier list pushes the photo strip below the fold.
+      await tester.scrollUntilVisible(
+        find.text('Photo of the produce (optional)'),
+        200,
+        scrollable: find.descendant(of: find.byType(HandOverPage), matching: find.byType(Scrollable)).first,
+      );
+      // The add tile comes after the photos, along the sideways strip.
+      await tester.scrollUntilVisible(
+        find.text('+ Add Photo'),
+        100,
+        scrollable: find.descendant(of: find.byType(PhotoPickerStrip), matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Add Photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take a Photo'));
+      await tester.pumpAndSettle();
+    }
+
+    for (var i = 0; i < maxHandoverPhotos; i++) {
+      await addPhoto();
+    }
+    expect(find.text('5/5'), findsOneWidget);
+
+    // The × on the last photo, the one in view.
+    await tester.tap(find.descendant(of: find.byType(PhotoPickerStrip), matching: find.byIcon(Icons.close)).last);
+    await tester.pumpAndSettle();
+    expect(find.text('4/5'), findsOneWidget);
+    // The freed place is taken before the Undo is tapped.
+    await addPhoto();
+    expect(find.text('5/5'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('5/5'), findsOneWidget);
+    expect(find.text('An order can have up to 5 photos.'), findsOneWidget);
+  });
+
+  testWidgets('once handed over, the courier shows as text and cannot be changed', (tester) async {
+    AuthService.currentUser = Map<String, dynamic>.of(seller);
+    await tester.pumpWidget(MaterialApp(
+      home: HandOverPage(
+        order: OrderRecord.fromJson(order(status: 'in transit', tracking: 'JT0001')),
+        uploadPhotos: (_) async => const <String>[],
+        ship: (_) async => fail('a handed-over order is not shipped again'),
+      ),
+    ));
+
+    expect(find.text('Lalamove'), findsOneWidget);
+    expect(find.text('JT0001'), findsOneWidget);
+    expect(find.byType(RadioListTile<String>), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Mark as Shipped'), findsNothing);
   });
 
   testWidgets('a bagsakan drop-off shows the center and asks only for photos', (tester) async {

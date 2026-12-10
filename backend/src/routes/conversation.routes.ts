@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "#middleware/auth.middleware";
 import {
     createConversation,
+    deleteConversation,
     getConversation,
     getConversations,
     getMessages,
@@ -32,6 +33,8 @@ router.use(requireAuth);
 router.get('/', getConversations);
 router.post('/', createConversation);
 router.get('/:id', getConversation);
+// Soft delete for the caller only; see ConversationModel.hideFor.
+router.delete('/:id', deleteConversation);
 router.get('/:id/messages', getMessages);
 router.post('/:id/messages', sendMessage);
 router.post('/:id/photos', requireOwnConversation, receiveChatPhoto, uploadChatPhoto);

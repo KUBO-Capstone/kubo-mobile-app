@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/market_service.dart';
 import '../providers/market_product_controller.dart';
 import '../widgets/market_price_map.dart';
@@ -55,10 +56,7 @@ class _MarketProductPageState extends State<MarketProductPage> {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             centerTitle: true,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            leading: const KuboBackButton(),
             title: Text(
               product?.name ?? widget.productName,
               style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),

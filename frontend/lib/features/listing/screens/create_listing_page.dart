@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
+import '../../../shared/widgets/kubo_undo_snackbar.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/market_service.dart';
@@ -52,6 +55,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final Map<String, MarketReference?> _references = <String, MarketReference?>{};
   Timer? _referenceDebounce;
 
+  /// The Undo on screen for something done on this form, or null. Closed
+  /// with the form, so it is not left over the page underneath, where Undo
+  /// could do nothing.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoBar;
+
   bool get _isEditing => widget.existing != null;
   ListingDraft get _draft => _drafts[_index];
 
@@ -66,6 +74,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   void dispose() {
     _referenceDebounce?.cancel();
+    _undoBar?.close();
     for (final draft in _drafts) {
       draft.dispose();
     }
@@ -120,22 +129,57 @@ class _CreateListingPageState extends State<CreateListingPage> {
     return confirmed == true;
   }
 
-  Future<void> _clearDraft() async {
-    if (!_draft.isBlank &&
-        !await _confirm(title: 'Clear details?', message: 'Photos and everything typed in Listing ${_index + 1} will be cleared.', action: 'Clear')) {
-      return;
-    }
-    if (!mounted) return;
-    setState(_draft.clear);
+  // Putting details or photos back while listings are posting would change
+  // a draft mid-upload (a photo put back would never be uploaded), so that
+  // Undo is refused, and says so.
+  bool _canUndoNow() {
+    if (!_saving) return true;
+    _showMessage("Can't undo while listings are posting.");
+    return false;
   }
 
-  Future<void> _deleteDraft() async {
-    if (!_draft.isBlank &&
-        !await _confirm(title: 'Delete this draft?', message: 'Listing ${_index + 1} will be removed. Your other drafts stay.', action: 'Delete')) {
+  // No "are you sure": it clears at once and offers Undo for a few seconds.
+  void _clearDraft() {
+    final draft = _draft;
+    if (draft.isBlank) return;
+    final restore = draft.captureForUndo();
+    setState(draft.clear);
+    _showUndo(
+      message: 'Listing ${_index + 1} cleared',
+      onUndo: () {
+        if (mounted && _drafts.contains(draft) && _canUndoNow()) setState(restore);
+      },
+    );
+  }
+
+  // Deleted at once, with Undo for a few seconds. The draft is only
+  // disposed once the Undo is gone unused.
+  void _deleteDraft() {
+    final index = _index;
+    final draft = _drafts[index];
+    if (draft.isBlank) {
+      setState(() => _removeDraftAt(index));
       return;
     }
-    if (!mounted) return;
-    setState(() => _removeDraftAt(_index));
+    setState(() {
+      _drafts.removeAt(index);
+      if (_index >= _drafts.length) _index = _drafts.length - 1;
+      if (_index < 0) _index = 0;
+    });
+    var undone = false;
+    _showUndo(
+      message: 'Listing ${index + 1} deleted',
+      onUndo: () {
+        if (!mounted) return;
+        undone = true;
+        setState(() {
+          _drafts.insert(index.clamp(0, _drafts.length), draft);
+          _index = index.clamp(0, _drafts.length - 1);
+        });
+      },
+    ).closed.then((_) {
+      if (!undone) draft.dispose();
+    });
   }
 
   // Drops a draft once it is posted or deleted; the caller wraps it in setState.
@@ -144,6 +188,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
     if (_index >= _drafts.length) _index = _drafts.length - 1;
     if (_index < 0) _index = 0;
   }
+
+  // Nothing typed that has not been posted, so leaving loses nothing.
+  bool get _canLeaveWithoutAsking => !_saving && (_isEditing || _drafts.every((draft) => draft.isBlank));
 
   Future<void> _close() async {
     if (_saving) return;
@@ -242,10 +289,23 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
     );
     if (action == null || !mounted) return;
+    late final ListingPhoto photo;
     setState(() {
-      final photo = draft.photos.removeAt(index);
+      photo = draft.photos.removeAt(index);
       if (action == 'cover') draft.photos.insert(0, photo);
     });
+    if (action != 'remove') return;
+    _showUndo(
+      message: 'Photo removed',
+      onUndo: () {
+        if (!mounted || !_drafts.contains(draft) || !_canUndoNow()) return;
+        if (draft.remainingPhotoSlots <= 0) {
+          _showMessage('The photo was not put back: a listing can have up to $maxListingPhotos photos.');
+          return;
+        }
+        setState(() => draft.photos.insert(index.clamp(0, draft.photos.length), photo));
+      },
+    );
   }
 
   void _reorderPhoto(int from, int to) {
@@ -406,9 +466,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
     setState(() => _saving = true);
     var posted = 0;
-    final total = _drafts.length;
+    final batch = List<ListingDraft>.of(_drafts);
+    final total = batch.length;
     try {
-      for (final draft in List<ListingDraft>.of(_drafts)) {
+      for (final draft in batch) {
         if (!mounted) return;
         setState(() => _index = _drafts.indexOf(draft));
         _lastSaved = await _save(draft);
@@ -419,7 +480,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
         if (_drafts.length > 1) setState(() => _removeDraftAt(_drafts.indexOf(draft)));
       }
       if (!mounted) return;
-      _showMessage('Posted $posted listing${posted == 1 ? '' : 's'}.');
+      final postedLabel = 'Posted $posted listing${posted == 1 ? '' : 's'}.';
+      // A deleted draft put back with Undo while these were posting was not
+      // in the batch. Leaving now would lose it, so the page stays on it.
+      final restored = _drafts.where((draft) => !batch.contains(draft)).length;
+      if (restored > 0) {
+        setState(() {
+          for (final draft in batch) {
+            final at = _drafts.indexOf(draft);
+            if (at >= 0) _removeDraftAt(at);
+          }
+          _index = 0;
+        });
+        _showMessage('$postedLabel $restored draft${restored == 1 ? '' : 's'} left.');
+        return;
+      }
+      _showMessage(postedLabel);
       Navigator.of(context).pop(_lastSaved);
     } catch (error) {
       // The draft that failed is selected and stays; earlier ones are posted.
@@ -433,7 +509,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   String _errorText(Object error) => error.toString().replaceFirst('Exception: ', '');
 
+  /// [showUndoSnackBar], remembered as [_undoBar] while it is up.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showUndo({
+    required String message,
+    required VoidCallback onUndo,
+  }) {
+    final bar = showUndoSnackBar(context, message: message, onUndo: onUndo);
+    _undoBar = bar;
+    bar.closed.then((_) {
+      if (_undoBar == bar) _undoBar = null;
+    });
+    return bar;
+  }
+
   void _showMessage(String message) {
+    // Hides an Undo that is up; it is no longer the one to close.
+    _undoBar = null;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -448,22 +539,29 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final draft = _draft;
     final errors = draft.showErrors ? _errorsFor(draft) : const <DraftField, String>{};
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
-      },
+    // Whatever was posted goes back to the caller however the form is left.
+    KuboPageRoute.resultOnPop<SyntheticListingRecord>(context, () => _lastSaved);
+    // Back (the arrow, Android back, the iOS edge swipe) just leaves while
+    // nothing would be lost; with drafts typed in it asks first. Rebuilt as
+    // the drafts are typed in, so the swipe is never a step behind.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        for (final d in _drafts) ...[d.title, d.price, d.quantity, d.description],
+      ]),
+      builder: (context, child) => PopScope(
+        canPop: _canLeaveWithoutAsking,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _close();
+        },
+        child: child!,
+      ),
       child: Scaffold(
         backgroundColor: AppColors.white,
         appBar: AppBar(
           backgroundColor: AppColors.white,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
-            tooltip: 'Close',
-            icon: const Icon(Icons.close, color: AppColors.black),
-            onPressed: _close,
-          ),
+          leading: const KuboBackButton(),
           title: Text(
             _isEditing ? 'EDIT LISTING' : 'SELL YOUR PRODUCE',
             style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),

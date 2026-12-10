@@ -1,5 +1,6 @@
 import { OAuth2Client } from "google-auth-library";
 import type { User } from "#models/user.model";
+import { normalizeNameCase } from "#utils/text-format";
 
 // Sign in with Google: the app gets an ID token from Google's own sign-in
 // on the phone and sends it here; this checks it really is Google's and
@@ -103,12 +104,15 @@ export async function verifyGoogleIdToken(
     const hostedDomain = typeof claims?.hd === 'string' ? claims.hd.trim().toLowerCase() : '';
     const emailAuthoritative = emailVerified
         && (email.endsWith('@gmail.com') || (hostedDomain !== '' && email.endsWith(`@${hostedDomain}`)));
-    let firstName = clip(claims?.given_name ?? '', NAME_MAX);
-    let lastName = clip(claims?.family_name ?? '', NAME_MAX);
+    // Google's names go through the same case rule as a typed sign-up
+    // (text-format.ts); an email's local part is a handle, not a name, and
+    // is kept as it is.
+    let firstName = clip(normalizeNameCase(claims?.given_name ?? ''), NAME_MAX);
+    let lastName = clip(normalizeNameCase(claims?.family_name ?? ''), NAME_MAX);
     if (!firstName) {
         // No given name (some Workspace accounts): use the full name, or the
         // email's local part, so the profile has something to show.
-        const [first, ...rest] = (claims?.name?.trim() || email.split('@')[0]).split(/\s+/);
+        const [first, ...rest] = (normalizeNameCase(claims?.name ?? '') || email.split('@')[0]).split(/\s+/);
         firstName = clip(first, NAME_MAX);
         if (!lastName) lastName = clip(rest.join(' '), NAME_MAX);
     }

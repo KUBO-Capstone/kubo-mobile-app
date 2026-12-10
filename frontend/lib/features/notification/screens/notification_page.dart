@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/notification_badge_controller.dart';
 import '../providers/notification_provider.dart';
+import '../services/notification_router.dart';
 import 'notification_detail_page.dart';
 import '../widgets/notification_card.dart';
 
@@ -107,6 +108,13 @@ class _NotificationPageState extends State<NotificationPage> {
       // Not worth bothering anyone over: it shows as unread again next time.
       _provider.markRead(id).catchError((_) {});
     }
+    // Straight to what it is about: the chat, the offer in it, the order.
+    final target = notification.target;
+    if (target != null) {
+      NotificationRouter.open(target, navigator: Navigator.of(context));
+      return;
+    }
+    // Older notifications name nothing to open; show what they say.
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => NotificationDetailPage(notification: notification),

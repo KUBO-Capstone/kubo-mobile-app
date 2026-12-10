@@ -17,14 +17,18 @@ abstract final class ChatSocket {
 
   static final _messages = StreamController<MessageRecord>.broadcast();
   static final _connects = StreamController<void>.broadcast();
-  static final _notifications = StreamController<void>.broadcast();
+  static final _notifications = StreamController<Map<String, dynamic>>.broadcast();
 
   /// Every message saved on any of the signed-in user's threads.
   static Stream<MessageRecord> get messages => _messages.stream;
 
-  /// A new notification was created for the signed-in user (the bell badge
-  /// recounts).
-  static Stream<void> get notifications => _notifications.stream;
+  /// A new notification was created for the signed-in user: the bell badge
+  /// recounts, and the app shows it as a banner. The payload is the
+  /// server's `{notification_id, title, message, target}`.
+  static Stream<Map<String, dynamic>> get notifications => _notifications.stream;
+
+  /// Feeds [notifications] as if the server had pushed [payload]; tests only.
+  static void debugPushNotification(Map<String, dynamic> payload) => _notifications.add(payload);
 
   /// Fires on every (re)connect, including the first one.
   static Stream<void> get connects => _connects.stream;
@@ -46,7 +50,9 @@ abstract final class ChatSocket {
     socket.on('message:new', (data) {
       if (data is Map) _messages.add(MessageRecord.fromJson(Map<String, dynamic>.from(data)));
     });
-    socket.on('notification:new', (_) => _notifications.add(null));
+    socket.on('notification:new', (data) {
+      _notifications.add(data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{});
+    });
     socket.connect();
     _socket = socket;
   }

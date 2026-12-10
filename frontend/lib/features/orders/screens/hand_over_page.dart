@@ -5,8 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/focused_field_scroller.dart';
+import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/data/order_service.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/photo_picker_strip.dart';
+import '../../../shared/widgets/kubo_undo_snackbar.dart';
 import '../../chat/widgets/counter_offer_dialog.dart' show formatAmount;
 
 /// Most handover photos one order can carry; matches the backend limit.
@@ -46,7 +50,13 @@ class HandOverPage extends StatefulWidget {
 }
 
 class _HandOverPageState extends State<HandOverPage> {
-  late final _courier = TextEditingController(text: widget.order.courierName ?? '');
+  /// The one courier picked. Starts on the one agreed in the offer, when it
+  /// is one Kubo supports.
+  late String? _courier = supportedCouriers.contains(widget.order.courierName) ? widget.order.courierName : null;
+
+  /// Set by Mark as Shipped without a courier picked: the list turns red.
+  bool _courierMissing = false;
+  final _courierKey = GlobalKey();
   final _tracking = TextEditingController();
   late final ImagePicker _picker = widget.picker ?? ImagePicker();
   final List<File> _photos = <File>[];
@@ -60,7 +70,6 @@ class _HandOverPageState extends State<HandOverPage> {
 
   @override
   void dispose() {
-    _courier.dispose();
     _tracking.dispose();
     super.dispose();
   }
@@ -68,17 +77,43 @@ class _HandOverPageState extends State<HandOverPage> {
   Future<void> _addPhoto() async {
     final picked = await pickPhotos(context, _picker, remaining: maxHandoverPhotos - _photos.length, max: maxHandoverPhotos);
     if (picked == null || picked.isEmpty || !mounted) return;
+    // Counted again: an Undo may have put a photo back while the picker was open.
+    final room = maxHandoverPhotos - _photos.length;
     setState(() {
-      _photos.addAll(picked);
+      _photos.addAll(picked.take(room < 0 ? 0 : room));
       _uploaded = null;
     });
+    if (picked.length > room) _showPhotoLimit();
+  }
+
+  void _showPhotoLimit() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('An order can have up to $maxHandoverPhotos photos.')),
+    );
   }
 
   void _removePhoto(int index) {
+    final photo = _photos[index];
     setState(() {
       _photos.removeAt(index);
       _uploaded = null;
     });
+    showUndoSnackBar(
+      context,
+      message: 'Photo removed',
+      onUndo: () {
+        if (!mounted || _submitting) return;
+        // Its place was filled by a new photo meanwhile.
+        if (_photos.length >= maxHandoverPhotos) {
+          _showPhotoLimit();
+          return;
+        }
+        setState(() {
+          _photos.insert(index.clamp(0, _photos.length), photo);
+          _uploaded = null;
+        });
+      },
+    );
   }
 
   Future<void> _pasteTracking() async {
@@ -89,8 +124,14 @@ class _HandOverPageState extends State<HandOverPage> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || !_isPending) return;
     FocusScope.of(context).unfocus();
+    // A courier order goes out with exactly one supported courier.
+    if (!order.isMeetup && _courier == null) {
+      setState(() => _courierMissing = true);
+      ensureFieldVisibleAfterLayout(_courierKey);
+      return;
+    }
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
     String? error;
@@ -104,7 +145,7 @@ class _HandOverPageState extends State<HandOverPage> {
         _uploaded = photos;
       }
       error = await widget.ship(HandoverDetails(
-        courierName: order.isMeetup ? '' : _courier.text.trim(),
+        courierName: order.isMeetup ? '' : _courier ?? '',
         trackingNumber: order.isMeetup ? '' : _tracking.text.trim(),
         photos: photos,
       ));
@@ -125,6 +166,11 @@ class _HandOverPageState extends State<HandOverPage> {
     Navigator.of(context).pop(true);
   }
 
+  /// Only a pending order can be handed over. Once it has been, the courier
+  /// and tracking number are fixed (the server refuses changes), so they
+  /// show as plain text.
+  bool get _isPending => order.status == OrderStatus.pending;
+
   @override
   Widget build(BuildContext context) {
     final meetup = order.isMeetup;
@@ -133,6 +179,7 @@ class _HandOverPageState extends State<HandOverPage> {
       appBar: AppBar(
         backgroundColor: AppColors.white,
         surfaceTintColor: Colors.transparent,
+        leading: const KuboBackButton(),
         title: Text(meetup ? 'Drop Off at the Center' : 'Hand Over to Courier'),
       ),
       body: ListView(
@@ -140,21 +187,28 @@ class _HandOverPageState extends State<HandOverPage> {
         children: [
           _OrderLine(order: order),
           const SizedBox(height: 20),
-          if (meetup) ..._dropOff() else ..._courierFields(),
-          const SizedBox(height: 24),
-          PhotoPickerStrip(
-            title: 'Photo of the produce (optional)',
-            photos: _photos,
-            max: maxHandoverPhotos,
-            onAdd: _submitting ? null : _addPhoto,
-            onRemove: _submitting ? null : _removePhoto,
-            helper: meetup
-                ? 'Show how it was packed and left at the center. ${order.buyerName} sees it on the order.'
-                : 'Show the packed produce or the parcel as handed over. ${order.buyerName} sees it on the order.',
-          ),
+          if (meetup)
+            ..._dropOff()
+          else if (_isPending)
+            ..._courierFields()
+          else
+            ..._handedOver(),
+          if (_isPending) ...[
+            const SizedBox(height: 24),
+            PhotoPickerStrip(
+              title: 'Photo of the produce (optional)',
+              photos: _photos,
+              max: maxHandoverPhotos,
+              onAdd: _submitting ? null : _addPhoto,
+              onRemove: _submitting ? null : _removePhoto,
+              helper: meetup
+                  ? 'Show how it was packed and left at the center. ${order.buyerName} sees it on the order.'
+                  : 'Show the packed produce or the parcel as handed over. ${order.buyerName} sees it on the order.',
+            ),
+          ],
         ],
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: !_isPending ? null : SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: SizedBox(
@@ -212,22 +266,69 @@ class _HandOverPageState extends State<HandOverPage> {
     ];
   }
 
+  // Already handed over: what was recorded, as text that cannot be changed.
+  List<Widget> _handedOver() {
+    final tracking = order.trackingNumber ?? '';
+    return [
+      _ReadOnlyLine(label: 'Courier', value: order.courierName ?? 'Not recorded'),
+      if (tracking.isNotEmpty) _ReadOnlyLine(label: 'Tracking Number', value: tracking),
+      const SizedBox(height: 8),
+      const Text(
+        'This order has been handed over, so the courier can no longer be changed.',
+        style: TextStyle(color: AppColors.gray, fontSize: 12),
+      ),
+    ];
+  }
+
   List<Widget> _courierFields() {
     final agreed = order.courierName;
+    final error = _courierMissing && _courier == null;
     return [
-      TextField(
-        controller: _courier,
-        enabled: !_submitting,
-        textCapitalization: TextCapitalization.words,
-        maxLength: 100,
-        decoration: InputDecoration(
-          labelText: 'Courier',
-          hintText: 'e.g. J&T Express, LBC, Lalamove',
-          helperText: (agreed ?? '').isEmpty ? null : 'Agreed in the offer',
-          border: const OutlineInputBorder(),
-          counterText: '',
+      Text(
+        'Courier',
+        key: _courierKey,
+        style: TextStyle(
+          color: error ? Colors.redAccent : AppColors.black,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
         ),
       ),
+      const SizedBox(height: 6),
+      // Exactly one, from the couriers Kubo supports.
+      RadioGroup<String>(
+        groupValue: _courier,
+        onChanged: (value) {
+          if (_submitting) return;
+          setState(() => _courier = value);
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: error ? Colors.redAccent : AppColors.border, width: error ? 1.6 : 1),
+          ),
+          child: Column(
+            children: [
+              for (final name in supportedCouriers)
+                RadioListTile<String>(
+                  value: name,
+                  enabled: !_submitting,
+                  dense: true,
+                  activeColor: AppColors.green,
+                  title: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  subtitle: name == agreed ? const Text('Agreed in the offer') : null,
+                ),
+            ],
+          ),
+        ),
+      ),
+      if (error)
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text(
+            'Please select the courier you handed it to.',
+            style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
       const SizedBox(height: 16),
       TextField(
         controller: _tracking,
@@ -249,10 +350,38 @@ class _HandOverPageState extends State<HandOverPage> {
       ),
       const SizedBox(height: 8),
       const Text(
-        'Both are optional. You can also send the tracking link in the chat.',
+        'The tracking number is optional. You can also send the tracking link in the chat. '
+        'The courier cannot be changed once the order is marked as shipped.',
         style: TextStyle(color: AppColors.gray, fontSize: 12),
       ),
     ];
+  }
+}
+
+/// A recorded detail that can no longer be edited.
+class _ReadOnlyLine extends StatelessWidget {
+  const _ReadOnlyLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(label, style: const TextStyle(color: AppColors.gray, fontSize: 13)),
+          ),
+          Expanded(
+            child: Text(value, style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
   }
 }
 

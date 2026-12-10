@@ -17,9 +17,11 @@ class ListingImageCarousel extends StatefulWidget {
     this.showControls = true,
   });
 
-  /// Height the carousel takes; the listing page's top bar turns solid once
-  /// the user has scrolled past it.
-  static const double height = 300;
+  /// Height of the produce photos at the top of the listing page. Change
+  /// this one number to make them bigger or smaller; the photo fills the
+  /// width and is cropped to this height. The page's top bar turns solid
+  /// once the user has scrolled past it.
+  static const double height = 380;
 
   /// Draws the back / save buttons over the photos. The listing page turns
   /// this off and keeps them, with its Share / Report menu, in a top bar that

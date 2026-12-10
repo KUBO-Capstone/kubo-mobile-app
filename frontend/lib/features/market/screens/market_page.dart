@@ -9,7 +9,6 @@ import '../../../shared/widgets/kubo_search_field.dart';
 import '../../shell/providers/app_shell_controller.dart';
 import '../providers/market_watch_controller.dart';
 import '../widgets/market_price_table.dart';
-import '../widgets/market_view_pill.dart';
 import 'market_product_page.dart';
 
 /// Market tab: Market Watch. Reference prices per product, nationwide, so a
@@ -73,8 +72,11 @@ class _MarketPageState extends State<MarketPage> {
         elevation: 0,
         automaticallyImplyLeading: false,
         centerTitle: true,
+        // A plain page title. It used to be a green "Dashboard" pill beside the
+        // search, which looked tappable and was not; green is kept for things
+        // that do something.
         title: const Text(
-          'MARKET',
+          'MARKET DASHBOARD',
           style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),
       ),
@@ -88,19 +90,11 @@ class _MarketPageState extends State<MarketPage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: KuboSearchField(
-                          controller: _searchController,
-                          hintText: 'Search something/one product',
-                          onSubmitted: (_) {},
-                          onClear: _searchController.clear,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const MarketViewPill(label: 'Dashboard', selected: true),
-                    ],
+                  child: KuboSearchField(
+                    controller: _searchController,
+                    hintText: 'Search something/one product',
+                    onSubmitted: (_) {},
+                    onClear: _searchController.clear,
                   ),
                 ),
                 _ClassificationChips(
@@ -229,7 +223,7 @@ class _ClassificationSection extends StatelessWidget {
               Expanded(
                 child: Text(name, style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w700)),
               ),
-              Text('${products.length}', style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+              Text('${products.length}', style: const TextStyle(color: AppColors.gray, fontSize: 12)),
             ],
           ),
         ),

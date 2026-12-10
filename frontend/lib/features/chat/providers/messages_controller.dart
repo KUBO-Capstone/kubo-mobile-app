@@ -45,8 +45,12 @@ class MessagesController extends ChangeNotifier {
       errorMessage = null;
       notifyListeners();
     }
+    final generation = _generation;
     try {
-      conversations = await _service.fetchConversations();
+      final fetched = await _service.fetchConversations();
+      // A delete went through meanwhile; this list may still have the thread.
+      if (generation != _generation) return;
+      conversations = fetched;
       errorMessage = null;
     } catch (error) {
       if (!silent) errorMessage = error.toString().replaceFirst('Exception: ', '');
@@ -54,6 +58,38 @@ class MessagesController extends ChangeNotifier {
       isLoading = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Bumped when a delete starts and when it ends, so an inbox fetched
+  /// before the delete reached the server cannot put the thread back.
+  int _generation = 0;
+
+  /// Deletes [thread] for this user (a soft delete; see
+  /// [MessageService.deleteConversation]). It leaves the list at once and
+  /// goes back where it was if the server says no; the error is rethrown
+  /// for the screen to show.
+  Future<void> delete(ConversationRecord thread) async {
+    final index = conversations.indexWhere((c) => c.id == thread.id);
+    conversations = [for (final c in conversations) if (c.id != thread.id) c];
+    _generation++;
+    notifyListeners();
+    try {
+      await _service.deleteConversation(conversationId: thread.id);
+    } catch (_) {
+      if (_disposed) rethrow;
+      // Only this thread goes back, into the list as it is now: other
+      // deletes and newer previews stay. Unless a reload already has it.
+      if (!conversations.any((c) => c.id == thread.id)) {
+        final at = index < 0 ? 0 : index.clamp(0, conversations.length);
+        conversations = [...conversations]..insert(at, thread);
+        notifyListeners();
+      }
+      rethrow;
+    }
+    _generation++;
+    // The server's inbox now leaves it out (until a newer message, which
+    // brings it back), and may have changed meanwhile.
+    if (!_disposed) unawaited(load(silent: true));
   }
 
   @override

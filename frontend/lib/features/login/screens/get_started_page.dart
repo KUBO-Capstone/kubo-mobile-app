@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/name_format.dart';
+import '../../../core/utils/password_policy.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_password_checklist.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
 import '../../explore/screens/explore_page.dart';
 import '../../shell/screens/app_shell.dart';
@@ -31,10 +35,16 @@ class _GetStartedPageState extends State<GetStartedPage> {
   late final TextEditingController _lastNameController;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
+  late final TextEditingController _confirmPasswordController;
   late final TextEditingController _contactNumberController;
   late final TextEditingController _zipCodeController;
   final _authService = AuthService();
   bool _isSubmitting = false;
+
+  /// Set by Create Account: from then on the password rules not met yet
+  /// show in red, and a confirmation that differs says so.
+  bool _submitted = false;
+  final _passwordKey = GlobalKey();
 
   @override
   // Initializes controllers for the form fields and reactive state updates.
@@ -45,6 +55,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
     _lastNameController = TextEditingController();
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
+    _confirmPasswordController = TextEditingController();
     _contactNumberController = TextEditingController();
     _zipCodeController = TextEditingController();
   }
@@ -56,6 +67,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
     _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _contactNumberController.dispose();
     _zipCodeController.dispose();
     _authService.dispose();
@@ -104,10 +116,30 @@ class _GetStartedPageState extends State<GetStartedPage> {
     );
   }
 
+  String? get _passwordError => _submitted ? PasswordPolicy.error(_passwordController.text) : null;
+
+  String? get _confirmError {
+    if (!_submitted) return null;
+    if (_confirmPasswordController.text.isEmpty) return 'Type your password again.';
+    if (_confirmPasswordController.text != _passwordController.text) return 'The passwords do not match.';
+    return null;
+  }
+
+  // "juan dela cruz" and "JUAN DELA CRUZ" are saved as "Juan Dela Cruz";
+  // a name typed in mixed case (McArthur, de Leon) is kept as typed.
+  void _normalizeName(TextEditingController controller) {
+    final normalized = normalizeNameCase(controller.text);
+    if (normalized != controller.text) controller.text = normalized;
+  }
+
   Future<void> _createAccount() async {
+    _normalizeName(_usernameController);
+    _normalizeName(_lastNameController);
+    _controller.setUsername(_usernameController.text);
     final firstName = _usernameController.text.trim();
     final lastName = _lastNameController.text.trim();
-    final email = _emailController.text.trim();
+    // Emails are not case-sensitive; stored lowercase.
+    final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
     final contactNumber = _contactNumberController.text.trim();
     final region = _controller.selectedRegion;
@@ -125,6 +157,13 @@ class _GetStartedPageState extends State<GetStartedPage> {
         zipCode.isEmpty ||
         (!(_controller.isNcr) && province == null)) {
       _showMessage('Please complete all account and address fields');
+      return;
+    }
+
+    setState(() => _submitted = true);
+    if (_passwordError != null || _confirmError != null) {
+      final target = _passwordKey.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, alignment: 0.3, duration: const Duration(milliseconds: 250));
       return;
     }
 
@@ -174,12 +213,19 @@ class _GetStartedPageState extends State<GetStartedPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
+      // Back to the sign-up choices, top left like every other screen.
+      appBar: AppBar(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: const KuboBackButton(),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 60, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: constraints.maxHeight - 46,
@@ -214,6 +260,11 @@ class _GetStartedPageState extends State<GetStartedPage> {
                           child: TextFormField(
                             controller: _usernameController,
                             onChanged: _controller.setUsername,
+                            textCapitalization: TextCapitalization.words,
+                            onEditingComplete: () {
+                              _normalizeName(_usernameController);
+                              FocusScope.of(context).nextFocus();
+                            },
                             decoration: _underlineDecoration(
                               hintText: 'Write your first name here',
                             ),
@@ -224,6 +275,11 @@ class _GetStartedPageState extends State<GetStartedPage> {
                           label: 'Last Name',
                           child: TextFormField(
                             controller: _lastNameController,
+                            textCapitalization: TextCapitalization.words,
+                            onEditingComplete: () {
+                              _normalizeName(_lastNameController);
+                              FocusScope.of(context).nextFocus();
+                            },
                             decoration: _underlineDecoration(
                               hintText: 'Write your last name here',
                             ),
@@ -242,14 +298,32 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
+                          key: _passwordKey,
                           label: 'Password',
                           child: KuboPasswordField(
                             controller: _passwordController,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.newPassword],
+                            onChanged: (_) => setState(() {}),
                             decoration: _underlineDecoration(
                               hintText: 'Choose a password',
-                            ),
+                            ).copyWith(errorText: _passwordError),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // Ticks off each rule as it is typed.
+                        KuboPasswordChecklist(controller: _passwordController, showErrors: _submitted),
+                        const SizedBox(height: 22),
+                        LoginFieldSection(
+                          label: 'Confirm Password',
+                          child: KuboPasswordField(
+                            controller: _confirmPasswordController,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.newPassword],
+                            onChanged: (_) => setState(() {}),
+                            decoration: _underlineDecoration(
+                              hintText: 'Type the same password again',
+                            ).copyWith(errorText: _confirmError),
                           ),
                         ),
                         const SizedBox(height: 22),

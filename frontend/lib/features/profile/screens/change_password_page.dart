@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/password_policy.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_discard_changes.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
+import '../../../shared/widgets/kubo_password_checklist.dart';
 
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key, required this.userId});
@@ -15,8 +17,6 @@ class ChangePasswordPage extends StatefulWidget {
 }
 
 class _ChangePasswordPageState extends State<ChangePasswordPage> {
-  static const _minLength = 8;
-
   final _current = TextEditingController();
   final _next = TextEditingController();
   final _confirmation = TextEditingController();
@@ -48,7 +48,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   String? get _nextError {
     final text = _next.text;
     if (text.isEmpty) return _submitted ? 'Choose a new password.' : null;
-    if (text.length < _minLength) return 'At least $_minLength characters (${text.length} so far).';
+    // The checklist under the field shows what is missing as it is typed;
+    // this only speaks up once Update Password was pressed.
+    if (_submitted) return PasswordPolicy.error(text);
     return null;
   }
 
@@ -110,12 +112,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 controller: _next,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newPassword],
-                decoration: InputDecoration(
-                  labelText: 'New Password',
-                  helperText: 'At least $_minLength characters',
-                  errorText: _nextError,
-                ),
+                decoration: InputDecoration(labelText: 'New Password', errorText: _nextError),
               ),
+              const SizedBox(height: 10),
+              KuboPasswordChecklist(controller: _next, showErrors: _submitted),
               const SizedBox(height: 16),
               KuboPasswordField(
                 controller: _confirmation,

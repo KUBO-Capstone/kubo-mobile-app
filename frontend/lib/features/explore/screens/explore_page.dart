@@ -8,6 +8,7 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
 import '../../../shared/data/synthetic_records.dart';
+import '../../../shared/data/listing_feed_cache.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/bagsakan_service.dart';
 import '../models/bagsakan_center.dart';
@@ -84,11 +85,43 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
   /// Inbox summary for the unread badge on the chat icon. Loaded on entry and
   /// again whenever the inbox pops back to this screen.
   final MessagesController _messages = MessagesController();
+  /// Map View: every listing, filtered here for the pins. Fetched the first
+  /// time the map is opened, not on launch: List View pages instead.
   List<SyntheticListingRecord> _allListings = const <SyntheticListingRecord>[];
+  bool _mapListingsRequested = false;
+
+  /// Why the map's listings could not be fetched, or null.
+  String? _mapLoadError;
+
   List<BagsakanCenter> _allCenters = const <BagsakanCenter>[];
 
-  /// True until the first listing fetch settles; the grid shows placeholder
-  /// cards meanwhile rather than claiming there are no listings.
+  /// List View: the feed's pages loaded so far, newest first, already
+  /// narrowed by the region chip or radius on the server. Starts as the page
+  /// cached from last time, when there is one, while the fresh one loads.
+  List<SyntheticListingRecord> _feed = const <SyntheticListingRecord>[];
+
+  /// Asks for the next page; null once the last page is in.
+  String? _feedCursor;
+
+  /// A next page is on its way; a small spinner shows under the grid.
+  bool _loadingMore = false;
+
+  /// The last next-page fetch failed; "Tap to retry" shows under the grid,
+  /// and scrolling does not keep retrying on its own.
+  bool _loadMoreFailed = false;
+
+  /// Bumped for every first-page fetch (a refresh or a filter change), so a
+  /// page that arrives for an older feed is dropped.
+  int _feedGeneration = 0;
+
+  /// A first-page fetch is on its way. Cards cached from last time stay on
+  /// screen meanwhile, but no next page is asked for: their cursor may not
+  /// follow the fresh first page, which replaces them when it lands.
+  bool _revalidating = false;
+
+  /// True until the feed's first page (or the cached one) is in; the grid
+  /// shows placeholder cards meanwhile rather than claiming there are no
+  /// listings.
   bool _isLoading = true;
 
   /// Message shown when the listing fetch itself failed, so a network problem
@@ -147,8 +180,11 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
         widget.initialLocationLabel.trim().isEmpty
         ? ExplorePage.defaultLocationLabel
             : widget.initialLocationLabel;
-    _loadListings();
+    // Last time's first page at once, then the fresh one over it.
+    _restoreCachedFeed();
+    _loadFeed();
     _loadCenters();
+    _scroll.addListener(_loadMoreNearBottom);
     // Explore is the landing screen after login, so this is where the hearts
     // on every grid get their initial state (and re-key on a different user).
     SavedListingsController.instance.loadIds();
@@ -160,7 +196,10 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       () => scrollToTopOr(_scroll, () => _refreshKey.currentState?.show()),
     );
     // A listing posted, edited or removed anywhere shows up here at once.
-    _listingsChanged = AppShellController.instance.listingsChanged.listen((_) => _loadListings());
+    _listingsChanged = AppShellController.instance.listingsChanged.listen((_) {
+      _loadFeed();
+      if (_mapListingsRequested) _loadListings();
+    });
   }
 
   @override
@@ -242,6 +281,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       );
       if (!mounted) return;
       setState(() => _viewMode = mode);
+      if (mode == ExploreViewMode.map && !_mapListingsRequested) _loadListings();
       _shift.value = -direction * width * 0.35;
       await _shift.animateTo(0, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
     } on TickerCanceled {
@@ -268,45 +308,163 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
     }
   }
 
-  /// Returns false when the fetch failed. A failed refresh keeps the feed
-  /// the user was already looking at.
+  /// Map View's listings, all at once: every pin has to be there. Returns
+  /// false when the fetch failed; a failed refresh keeps the pins shown.
   Future<bool> _loadListings() async {
+    _mapListingsRequested = true;
     try {
-      // Sold-out listings stay in the feed (after the rest, marked Sold out)
-      // so buyers can still see what a seller has had.
+      // Sold-out listings come too; the map leaves them out itself.
       final listings = await _listingService.fetchListings(includeUnavailable: true);
       if (mounted) {
         setState(() {
           _allListings = listings;
-          _loadError = null;
-          _isLoading = false;
+          _mapLoadError = null;
         });
       }
       return true;
     } catch (error) {
-      debugPrint('Explore listing fetch failed: $error');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          if (_allListings.isEmpty) {
-            _loadError = 'Could not reach the Kubo server. Pull down to try again.';
-          }
-        });
+      debugPrint('Map listing fetch failed: $error');
+      if (mounted && _allListings.isEmpty) {
+        setState(() => _mapLoadError = 'Could not reach the Kubo server. Pull down to try again.');
       }
       return false;
     }
   }
 
+  /// "Within N km" for the feed request; only with no region chip picked,
+  /// the same rule [_withinRadius] applies on the map.
+  ({double latitude, double longitude, double radiusKm})? get _nearFilter {
+    final focus = _focusLocation;
+    if (_selectedRegionFilter != 'All' || focus == null) return null;
+    return (latitude: focus.latitude, longitude: focus.longitude, radiusKm: _radiusKm);
+  }
+
+  /// Shows last time's first page while the fresh one is on its way, if
+  /// nothing has arrived yet and no filter is on.
+  Future<void> _restoreCachedFeed() async {
+    final cached = await ListingFeedCache.instance.read();
+    if (cached == null || cached.listings.isEmpty || !mounted) return;
+    if (!_isLoading || _feed.isNotEmpty || _hasActiveFilter) return;
+    setState(() {
+      _feed = cached.listings;
+      _feedCursor = cached.nextCursor;
+      _isLoading = false;
+    });
+  }
+
+  /// The feed's first page for the filters now on, replacing what is shown.
+  /// Returns false when it failed; the feed shown, if any, stays.
+  Future<bool> _loadFeed() async {
+    final generation = ++_feedGeneration;
+    final unfiltered = !_hasActiveFilter;
+    _revalidating = true;
+    try {
+      final page = await _listingService.fetchFeedPage(region: _selectedRegionFilter, near: _nearFilter);
+      if (!mounted || generation != _feedGeneration) return true;
+      _revalidating = false;
+      setState(() {
+        _feed = page.listings;
+        _feedCursor = page.nextCursor;
+        _loadingMore = false;
+        _loadMoreFailed = false;
+        _loadError = null;
+        _isLoading = false;
+      });
+      // What Home opens on next time.
+      if (unfiltered) unawaited(ListingFeedCache.instance.write(page));
+      _loadMoreIfScreenNotFull();
+      return true;
+    } catch (error) {
+      debugPrint('Explore feed fetch failed: $error');
+      if (!mounted || generation != _feedGeneration) return false;
+      _revalidating = false;
+      setState(() {
+        _isLoading = false;
+        _loadingMore = false;
+        if (_feed.isEmpty) {
+          _loadError = 'Could not reach the Kubo server. Pull down to try again.';
+        }
+      });
+      return false;
+    }
+  }
+
+  /// A filter changed: the feed starts over from its first page, with
+  /// placeholder cards until it is in.
+  void _reloadFeedForFilters() {
+    setState(() {
+      _feed = const <SyntheticListingRecord>[];
+      _feedCursor = null;
+      _loadingMore = false;
+      _loadMoreFailed = false;
+      _loadError = null;
+      _isLoading = true;
+    });
+    _loadFeed();
+  }
+
+  /// Appends the next page. Cards already shown are not added twice.
+  Future<void> _loadMoreFeed() async {
+    final cursor = _feedCursor;
+    if (cursor == null || _loadingMore || _isLoading || _revalidating) return;
+    final generation = _feedGeneration;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreFailed = false;
+    });
+    try {
+      final page = await _listingService.fetchFeedPage(
+        cursor: cursor,
+        region: _selectedRegionFilter,
+        near: _nearFilter,
+      );
+      if (!mounted || generation != _feedGeneration) return;
+      final shown = <int?>{for (final listing in _feed) listing.productId};
+      setState(() {
+        _feed = [
+          ..._feed,
+          ...page.listings.where((listing) => listing.productId == null || shown.add(listing.productId)),
+        ];
+        _feedCursor = page.nextCursor;
+        _loadingMore = false;
+      });
+      _loadMoreIfScreenNotFull();
+    } catch (error) {
+      debugPrint('Explore next page failed: $error');
+      if (!mounted || generation != _feedGeneration) return;
+      setState(() {
+        _loadingMore = false;
+        _loadMoreFailed = true;
+      });
+    }
+  }
+
+  /// Scroll listener: the next page starts loading well before the last
+  /// card, so scrolling rarely meets the spinner.
+  void _loadMoreNearBottom() {
+    if (_viewMode != ExploreViewMode.list || _loadMoreFailed || !_scroll.hasClients) return;
+    if (_scroll.position.extentAfter < 800) _loadMoreFeed();
+  }
+
+  /// A page too short to scroll would never reach the bottom; load on.
+  void _loadMoreIfScreenNotFull() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadMoreNearBottom();
+    });
+  }
+
   Future<void> _refresh() async {
     final results = await Future.wait<Object?>([
-      _loadListings(),
+      _viewMode == ExploreViewMode.map ? _loadListings() : _loadFeed(),
+      if (_viewMode == ExploreViewMode.list && _mapListingsRequested) _loadListings(),
       _loadCenters(),
       _messages.load(silent: true),
       NotificationBadgeController.instance.refresh(),
       SavedListingsController.instance.loadIds(),
     ]);
     if (!mounted) return;
-    if (results.first == false && _allListings.isNotEmpty) {
+    final shown = _viewMode == ExploreViewMode.map ? _allListings : _feed;
+    if (results.first == false && shown.isNotEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -429,6 +587,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
         _recentLocations.removeRange(5, _recentLocations.length);
       }
     });
+    _reloadFeedForFilters();
   }
 
   // Clears the distance filter and restores the account-wide location label.
@@ -437,6 +596,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       _focusLocation = null;
       _accountLocationLabel = ExplorePage.defaultLocationLabel;
     });
+    _reloadFeedForFilters();
   }
 
   void _clearFilters() {
@@ -445,6 +605,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       _focusLocation = null;
       _accountLocationLabel = ExplorePage.defaultLocationLabel;
     });
+    _reloadFeedForFilters();
   }
 
   // Chooses the label shown in the location badge at the top of the screen.
@@ -496,6 +657,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           const SizedBox(width: 8),
           KuboIconActionButton(
             assetPath: AppIcons.heartSaved,
+            iconSize: 25,
             tooltip: 'Saved listings',
             onTap:
                 () => Navigator.of(context).pushNamed(SavedListingsPage.routeName),
@@ -659,9 +821,11 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                 ),
                 shape: const StadiumBorder(),
                 onSelected: (_) {
+                  if (region == _selectedRegionFilter) return;
                   setState(() {
                     _selectedRegionFilter = region;
                   });
+                  _reloadFeedForFilters();
                 },
               );
             },
@@ -703,8 +867,9 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
   // The grid is a lazy sliver: only the cards on screen are built, instead
   // of every listing in the feed at once.
   List<Widget> _buildListSlivers() {
-    final listings = _visibleListings;
-    if (_isLoading && _allListings.isEmpty) {
+    // Already narrowed by the filters on the server.
+    final listings = _feed;
+    if (_isLoading && listings.isEmpty) {
       return const [
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: 16),
@@ -726,6 +891,32 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           ),
         ),
       ),
+      // Under the last card: a spinner while the next page loads, or a way
+      // to try again when it failed. The cards above stay usable either way.
+      if (_loadingMore || _loadMoreFailed)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: _loadMoreFailed
+                ? Center(
+                    child: TextButton.icon(
+                      onPressed: _loadMoreFeed,
+                      icon: const Icon(Icons.refresh_rounded, color: AppColors.green),
+                      label: const Text(
+                        'Could not load more listings. Tap to retry',
+                        style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  )
+                : const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.green),
+                    ),
+                  ),
+          ),
+        ),
     ];
   }
 
@@ -775,7 +966,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           focusLocation:
               _selectedRegionFilter == 'All' ? _focusLocation : null,
           radiusKm: _radiusKm,
-          loadError: _loadError,
+          loadError: _mapLoadError,
           onPinModeChanged:
               (mode) => setState(() => _pinMode = mode),
           onToggleMinimized: _toggleMapMinimized,
@@ -786,7 +977,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
         if (_pinMode == MapPinMode.products)
           MapListingCards(
             listings: _mappableListings,
-            loadError: _loadError,
+            loadError: _mapLoadError,
           )
         else
           BagsakanCards(centers: _visibleCenters),

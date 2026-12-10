@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/amount_input.dart';
+import '../../../core/utils/focused_field_scroller.dart';
+import '../../../core/utils/offer_price_check.dart';
 import '../../../shared/data/fulfillment_service.dart';
+import '../../../shared/data/market_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../login/services/auth_service.dart';
@@ -15,10 +18,14 @@ import 'fulfillment_picker.dart';
 /// The buyer names a price, a quantity and how the produce changes hands.
 /// Only the bagsakan centers and couriers the seller can work with can be
 /// picked, so the seller never gets an offer they cannot fulfil.
+///
+/// [market] is the Market Watch reference the listing page already has; the
+/// form looks it up itself when it is not given, for the price warning.
 Future<NegotiationRecord?> showMakeOfferDialog(
   BuildContext context,
-  SyntheticListingRecord listing,
-) {
+  SyntheticListingRecord listing, {
+  MarketReference? market,
+}) {
   final messenger = ScaffoldMessenger.of(context);
   final buyerId = AuthService.currentUserId;
 
@@ -51,14 +58,15 @@ Future<NegotiationRecord?> showMakeOfferDialog(
     useSafeArea: true,
     backgroundColor: AppColors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _MakeOfferSheet(listing: listing),
+    builder: (_) => _MakeOfferSheet(listing: listing, market: market),
   );
 }
 
 class _MakeOfferSheet extends StatefulWidget {
-  const _MakeOfferSheet({required this.listing});
+  const _MakeOfferSheet({required this.listing, this.market});
 
   final SyntheticListingRecord listing;
+  final MarketReference? market;
 
   @override
   State<_MakeOfferSheet> createState() => _MakeOfferSheetState();
@@ -74,6 +82,13 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   OfferFulfillment? _fulfillment;
   bool _submitting = false;
   String? _error;
+  late MarketReference? _market = widget.market;
+
+  // Where each required part sits, so Make Offer can scroll to the first one
+  // still missing.
+  final _priceKey = GlobalKey();
+  final _quantityKey = GlobalKey();
+  final _fulfillmentKey = GlobalKey();
 
   SyntheticListingRecord get listing => widget.listing;
   String get unit => listing.unit ?? 'unit';
@@ -82,6 +97,20 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   void initState() {
     super.initState();
     _loadReach();
+    if (_market == null) _loadMarket();
+  }
+
+  // Only feeds the price warning, so a failure just leaves that check out.
+  Future<void> _loadMarket() async {
+    final service = MarketService();
+    try {
+      final market = await service.fetchReference(crop: listing.title, region: listing.regionLabel);
+      if (mounted) setState(() => _market = market);
+    } catch (_) {
+      // No market comparison then; the asking price is still checked.
+    } finally {
+      service.dispose();
+    }
   }
 
   Future<void> _loadReach() async {
@@ -127,21 +156,45 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
         unit: unit,
       );
 
+  /// Shown under the pickup/delivery choice once Make Offer was pressed
+  /// without one.
+  String? get _fulfillmentError => _submitted && _reachError == null ? fulfillmentError(_fulfillment) : null;
+
+  /// Not an error: an offer far from the asking or market price can still be
+  /// sent, but the buyer is told first.
+  String? get _priceWarning => _priceError != null
+      ? null
+      : offerPriceWarning(
+          price: double.tryParse(_priceController.text.trim()),
+          asking: listing.basePrice,
+          market: _market?.comparisonPrice,
+          marketUnit: _market?.unit,
+          unit: unit,
+        );
+
   Future<void> _submit() async {
-    setState(() => _submitted = true);
-    // The fields already say what is wrong, in red under themselves.
-    if (_priceError != null || _quantityError != null) return;
+    setState(() {
+      _submitted = true;
+      _error = null;
+    });
+    // Every missing or wrong part is marked at once, in red where it is;
+    // the form scrolls to the first so it is not missed below the fold.
+    final firstProblem = _priceError != null
+        ? _priceKey
+        : _quantityError != null
+            ? _quantityKey
+            : _fulfillmentError != null || _reachError != null
+                ? _fulfillmentKey
+                : null;
+    if (firstProblem != null) {
+      // Every field is built (a Column), so even one below the fold has a
+      // place to scroll to once the error text is laid out.
+      ensureFieldVisibleAfterLayout(firstProblem);
+      return;
+    }
     final price = double.parse(_priceController.text.trim());
     final quantity = double.parse(_quantityController.text.trim());
     final fulfillment = _fulfillment;
-    if (!isCompleteFulfillment(fulfillment)) {
-      setState(() => _error = fulfillment == null
-          ? 'Choose pickup or courier delivery.'
-          : fulfillment.isPickup
-              ? 'Pick a bagsakan center.'
-              : 'Pick a courier.');
-      return;
-    }
 
     setState(() {
       _submitting = true;
@@ -186,74 +239,83 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
               decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                children: [
-                  Text(
-                    '${listing.sellerLabel} listed ${listing.title} for $asking',
-                    style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4),
-                  ),
-                  const SizedBox(height: 8),
-                  const Divider(color: AppColors.border, thickness: 1),
-                  const SizedBox(height: 12),
-                  _Label('Your price per $unit'),
-                  const SizedBox(height: 8),
-                  _OfferField(
-                    controller: _priceController,
-                    hint: 'Enter your offer',
-                    suffix: 'PHP',
-                    autofocus: true,
-                    enabled: !_submitting,
-                    errorText: _priceError,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 14),
-                  _Label(
-                    listing.availableQuantity == null
-                        ? 'Quantity'
-                        : 'Quantity (${_trim(listing.availableQuantity!)} $unit available)',
-                  ),
-                  const SizedBox(height: 8),
-                  _OfferField(
-                    controller: _quantityController,
-                    hint: 'How much',
-                    suffix: unit,
-                    enabled: !_submitting,
-                    errorText: _quantityError,
-                    // Re-checks the format and what is available on every keystroke.
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 20),
-                  if (_reachError != null)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Could not load the seller's pickup and delivery options. $_reachError",
-                          style: const TextStyle(color: AppColors.gray, fontSize: 12),
-                        ),
-                        TextButton(onPressed: _loadReach, child: const Text('Try Again')),
-                      ],
-                    )
-                  else
-                    FulfillmentPicker(
-                      reach: _reach,
-                      allowsMeetup: listing.allowsMeetup,
-                      allowsDelivery: listing.allowsDelivery,
-                      value: _fulfillment,
-                      chooser: FulfillmentChooser.buyer,
-                      enabled: !_submitting,
-                      onChanged: (value) => setState(() {
-                        _fulfillment = value;
-                        _error = null;
-                      }),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${listing.sellerLabel} listed ${listing.title} for $asking',
+                      style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4),
                     ),
-                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    const Divider(color: AppColors.border, thickness: 1),
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13, height: 1.4)),
+                    _Label('Your price per $unit'),
+                    const SizedBox(height: 8),
+                    _OfferField(
+                      key: _priceKey,
+                      controller: _priceController,
+                      hint: 'Enter your offer',
+                      suffix: 'PHP',
+                      autofocus: true,
+                      enabled: !_submitting,
+                      errorText: _priceError,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if (_priceWarning != null) PriceWarningNote(_priceWarning!),
+                    const SizedBox(height: 14),
+                    _Label(
+                      listing.availableQuantity == null
+                          ? 'Quantity'
+                          : 'Quantity (${_trim(listing.availableQuantity!)} $unit available)',
+                    ),
+                    const SizedBox(height: 8),
+                    _OfferField(
+                      key: _quantityKey,
+                      controller: _quantityController,
+                      hint: 'How much',
+                      suffix: unit,
+                      enabled: !_submitting,
+                      errorText: _quantityError,
+                      // Re-checks the format and what is available on every keystroke.
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_reachError != null)
+                      Column(
+                        key: _fulfillmentKey,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Could not load the seller's pickup and delivery options. $_reachError",
+                            style: TextStyle(color: _submitted ? Colors.redAccent : AppColors.gray, fontSize: 12),
+                          ),
+                          TextButton(onPressed: _loadReach, child: const Text('Try Again')),
+                        ],
+                      )
+                    else
+                      FulfillmentPicker(
+                        key: _fulfillmentKey,
+                        reach: _reach,
+                        allowsMeetup: listing.allowsMeetup,
+                        allowsDelivery: listing.allowsDelivery,
+                        value: _fulfillment,
+                        chooser: FulfillmentChooser.buyer,
+                        enabled: !_submitting,
+                        errorText: _fulfillmentError,
+                        onChanged: (value) => setState(() {
+                          _fulfillment = value;
+                          _error = null;
+                        }),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13, height: 1.4)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             SafeArea(
@@ -302,8 +364,38 @@ class _Label extends StatelessWidget {
   }
 }
 
+/// The amber note under an offer's price when it is far from the asking or
+/// market price. Information only: the offer can still be sent.
+class PriceWarningNote extends StatelessWidget {
+  const PriceWarningNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.orange.shade800;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, size: 16, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600, height: 1.35)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _OfferField extends StatelessWidget {
   const _OfferField({
+    super.key,
     required this.controller,
     required this.hint,
     required this.suffix,

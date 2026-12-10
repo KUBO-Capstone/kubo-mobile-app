@@ -23,6 +23,10 @@ enum MessageType {
   accepted,
   declined,
   cancelled,
+
+  /// The sender took back their offer or counter; [MessageRecord.offerId]
+  /// names it, and the offer before it is back on the table.
+  withdrawn,
   order,
   photo,
   video;
@@ -54,6 +58,7 @@ class MessageRecord {
     required this.type,
     required this.sentAt,
     this.negotiationId,
+    this.offerId,
     this.orderId,
     this.offerPrice,
     this.offerQuantity,
@@ -72,6 +77,7 @@ class MessageRecord {
       type: MessageType.parse(json['message_type']?.toString()),
       sentAt: DateTime.tryParse(json['sent_at']?.toString() ?? ''),
       negotiationId: (json['negotiation_id'] as num?)?.toInt(),
+      offerId: (json['offer_id'] as num?)?.toInt(),
       orderId: (json['order_id'] as num?)?.toInt(),
       offerPrice: (json['offer_price'] as num?)?.toDouble(),
       offerQuantity: (json['offer_quantity'] as num?)?.toDouble(),
@@ -91,6 +97,11 @@ class MessageRecord {
   final MessageType type;
   final DateTime? sentAt;
   final int? negotiationId;
+
+  /// On offer, counter and withdrawn events: the offer in the negotiation's
+  /// history this is about ([ConversationRecord.offerHistory]). Null on
+  /// events from before the server kept the history.
+  final int? offerId;
 
   /// Set on [MessageType.order] lines; opens the order page.
   final int? orderId;
@@ -148,6 +159,10 @@ class ConversationRecord {
     this.sellerReviewCount = 0,
     this.buyerPhoto,
     this.sellerPhoto,
+    this.withdrawnBy,
+    this.myWithdrawalsUsed = 0,
+    this.withdrawalLimit,
+    this.offerHistory = const <OfferHistoryEntry>[],
   });
 
   factory ConversationRecord.fromJson(Map<String, dynamic> json) {
@@ -188,12 +203,83 @@ class ConversationRecord {
       buyerReviewCount: (json['buyer_review_count'] as num?)?.toInt() ?? 0,
       sellerRating: (json['seller_rating'] as num?)?.toDouble(),
       sellerReviewCount: (json['seller_review_count'] as num?)?.toInt() ?? 0,
+      withdrawnBy: (json['withdrawn_by'] as num?)?.toInt(),
+      myWithdrawalsUsed: (json['my_withdrawals_used'] as num?)?.toInt() ?? 0,
+      withdrawalLimit: (json['withdrawal_limit'] as num?)?.toInt(),
+      offerHistory: [
+        for (final entry
+            in (json['offer_history'] as List<dynamic>? ?? const <dynamic>[]).whereType<Map<String, dynamic>>())
+          OfferHistoryEntry.fromJson(entry),
+      ],
     );
   }
 
   /// Who accepted the latest offer: the seller on an offer, the buyer on a
   /// counter. Null until it is accepted.
   final int? acceptedBy;
+
+  /// Who withdrew the latest offer, when the withdrawal closed it (there was
+  /// no earlier offer to go back to). Null otherwise.
+  final int? withdrawnBy;
+
+  /// How many offers or counters the signed-in user has withdrawn in this
+  /// thread, and how many they may ([withdrawalLimit]; null from a server
+  /// that has no limit).
+  final int myWithdrawalsUsed;
+  final int? withdrawalLimit;
+
+  /// Every offer and counter in the thread with what became of it, oldest
+  /// first, so the chat can label each card. Empty on the inbox list and on
+  /// older servers.
+  final List<OfferHistoryEntry> offerHistory;
+
+  /// What became of the offer a chat card is about; null when the card
+  /// predates the history.
+  OfferStepStatus? statusOfOffer(int? offerId) {
+    if (offerId == null) return null;
+    for (final entry in offerHistory) {
+      if (entry.offerId == offerId) return entry.status;
+    }
+    return null;
+  }
+
+  /// The history entry of the offer on the table now, sent with an accept or
+  /// a withdrawal so the server only applies it to that offer; null before
+  /// the history existed.
+  int? get activeOfferId {
+    final id = negotiationId;
+    if (id == null || !hasOpenOffer) return null;
+    for (final entry in offerHistory.reversed) {
+      if (entry.negotiationId == id && entry.status == OfferStepStatus.active) return entry.offerId;
+    }
+    return null;
+  }
+
+  /// The offer that goes back on the table if the one on it now is
+  /// withdrawn: the latest earlier one in the same negotiation that a counter
+  /// replaced. Null when withdrawing would close the negotiation.
+  OfferHistoryEntry? get offerBeforeCurrent {
+    final id = negotiationId;
+    if (id == null || !hasOpenOffer) return null;
+    final steps = offerHistory.where((entry) => entry.negotiationId == id).toList();
+    final activeIndex = steps.lastIndexWhere((entry) => entry.status == OfferStepStatus.active);
+    if (activeIndex <= 0) return null;
+    for (var i = activeIndex - 1; i >= 0; i--) {
+      if (steps[i].status == OfferStepStatus.superseded) return steps[i];
+    }
+    return null;
+  }
+
+  /// Withdrawals the signed-in user has left here; null when unlimited.
+  int? get withdrawalsLeft {
+    final limit = withdrawalLimit;
+    if (limit == null) return null;
+    final left = limit - myWithdrawalsUsed;
+    return left < 0 ? 0 : left;
+  }
+
+  /// The latest offer was closed by its maker withdrawing it.
+  bool get isWithdrawn => negotiationStatus == NegotiationStatus.declined && withdrawnBy != null;
 
   /// The buyer has confirmed receipt of the order, and the signed-in user
   /// has not seen the "deal closed" screen for it yet.
@@ -400,12 +486,17 @@ class MessageService {
 
   /// Uploads [file] (a photo or a video of up to 10 MB) and sends it as a
   /// message: the file goes up first, then the message that points at it.
-  Future<MessageRecord> sendPhoto({required int conversationId, required File file}) async {
+  /// [onProgress] follows the upload, 0 to 1.
+  Future<MessageRecord> sendPhoto({
+    required int conversationId,
+    required File file,
+    void Function(double sent)? onProgress,
+  }) async {
     final request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/conversations/$conversationId/photos'));
     request.files.add(await http.MultipartFile.fromPath('photos', file.path, contentType: uploadContentType(file.path)));
     // Photos take longer than the usual JSON round trip on rural data.
     final uploaded = await sendRequest(
-      () async => http.Response.fromStream(await _client.send(request)),
+      () async => http.Response.fromStream(await _client.send(withUploadProgress(request, onProgress))),
       timeout: const Duration(seconds: 90),
     );
     final images = (readData(uploaded) as Map<String, dynamic>)['images'] as List<dynamic>;
@@ -417,6 +508,17 @@ class MessageService {
       ),
     );
     return MessageRecord.fromJson(readData(response) as Map<String, dynamic>);
+  }
+
+  /// "Delete chat", for the signed-in user only. A soft delete: the server
+  /// keeps every message and the other person still sees the thread; it
+  /// leaves this user's inbox until someone writes in it again, and then
+  /// shows them only what came after.
+  Future<void> deleteConversation({required int conversationId}) async {
+    final response = await sendRequest(
+      () => _client.delete(Uri.parse('$_baseUrl/conversations/$conversationId')),
+    );
+    checkResponse(response);
   }
 
   Future<void> markRead({required int conversationId}) async {

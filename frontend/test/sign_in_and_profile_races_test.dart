@@ -10,6 +10,7 @@ import 'package:frontend/features/login/services/google_auth.dart';
 import 'package:frontend/features/profile/providers/profile_page_controller.dart';
 import 'package:frontend/features/profile/screens/account_settings_page.dart';
 import 'package:frontend/shared/data/session_store.dart';
+import 'package:frontend/shared/widgets/kubo_page_route.dart';
 
 import 'support/fake_api.dart';
 
@@ -228,7 +229,9 @@ void main() {
         builder: (context) => TextButton(
           onPressed: () async {
             result = await Navigator.of(context).push<Map<String, dynamic>>(
-              MaterialPageRoute(builder: (_) => AccountSettingsPage(user: opened, onLogout: () async {})),
+              // As the profile page opens it: the route carries the result
+              // however the page is left, the iOS edge swipe included.
+              KuboPageRoute(builder: (_) => AccountSettingsPage(user: opened, onLogout: () async {})),
             );
           },
           child: const Text('Open settings'),

@@ -3,6 +3,8 @@ import '../../../shared/widgets/kubo_pressable.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/order_service.dart';
 import '../../../shared/data/review_service.dart';
@@ -180,11 +182,10 @@ class _OrderPageState extends State<OrderPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_controller.changed);
-      },
+    // Every kind of back goes through, the iOS edge swipe included, and
+    // hands back whether the order changed.
+    return KuboResultOnPop<bool>(
+      result: () => _controller.changed,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
@@ -195,10 +196,7 @@ class _OrderPageState extends State<OrderPage> {
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               centerTitle: true,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-                onPressed: () => Navigator.of(context).pop(_controller.changed),
-              ),
+              leading: const KuboBackButton(),
               title: Text(
                 'ORDER #${widget.orderId}',
                 style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
@@ -346,7 +344,7 @@ class _OrderPageState extends State<OrderPage> {
       buttons.add(const Text(
         'Tap once you have the produce. Then you can rate the seller.',
         textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.gray, fontSize: 11),
+        style: TextStyle(color: AppColors.gray, fontSize: 12),
       ));
     } else if (order.status == OrderStatus.pending) {
       buttons.add(_Hint(order.isBuyer(userId)
@@ -400,7 +398,7 @@ class _ReviewPanel extends StatelessWidget {
           KuboStarRatingInput(value: 0, size: 36, onChanged: onRate),
           const SizedBox(height: 2),
           const Center(
-            child: Text('Tap a star to rate', style: TextStyle(color: AppColors.gray, fontSize: 11)),
+            child: Text('Tap a star to rate', style: TextStyle(color: AppColors.gray, fontSize: 12)),
           ),
         ] else ...[
           const Text('Your Review', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),

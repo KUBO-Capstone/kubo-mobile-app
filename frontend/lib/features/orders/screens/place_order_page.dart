@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/bagsakan_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/order_service.dart';
@@ -103,10 +104,7 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const KuboBackButton(),
         title: const Text(
           'ARRANGE PICKUP',
           style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
@@ -177,7 +175,7 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
           const Text(
             'Payment is settled with the farmer at handover. Kubo does not take payments yet.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.gray, fontSize: 11),
+            style: TextStyle(color: AppColors.gray, fontSize: 12),
           ),
         ],
       ),
@@ -337,7 +335,7 @@ class _MethodTile extends StatelessWidget {
                 children: [
                   Text(title, style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(color: AppColors.gray, fontSize: 11)),
+                  Text(subtitle, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
                 ],
               ),
             ),
@@ -382,7 +380,7 @@ class _CenterTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     [if (center.addressLine.isNotEmpty) center.addressLine, center.locationLabel].join(', '),
-                    style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                    style: const TextStyle(color: AppColors.gray, fontSize: 12),
                   ),
                 ],
               ),

@@ -60,6 +60,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -104,3 +106,37 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon, made from the Kubo logo. After changing the logo, run
+#   dart run flutter_launcher_icons
+# and commit the regenerated files under android/ and ios/.
+flutter_launcher_icons:
+  image_path: "assets/images/kubo_logo_transparent_bg.png"
+  android: true
+  ios: true
+  # Android 8+ masks icons to a circle or rounded square: the logo sits on
+  # white with a margin on every side.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/kubo_logo_transparent_bg.png"
+  # Zoom: the margin around the logo, in percent of the icon on each side.
+  # Lower = bigger logo (zoom in), higher = smaller (zoom out). Around 20
+  # the whole logo fits even a round mask; below that the stilts' feet start
+  # to be cut off on round icons. Run dart run flutter_launcher_icons after.
+  adaptive_icon_foreground_inset: 16
+  # iOS refuses icons with transparency.
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
+
+# Native splash: the Kubo logo on white while the app starts. The images are
+# sized copies of assets/images/kubo_logo_transparent_bg.png (800 px drawn at
+# 200 dp; on Android 12+ the logo sits inside the 768 px circle the system
+# shows of a 1152 px image). After changing them, run
+#   dart run flutter_native_splash:create
+# and commit the regenerated files under android/ and ios/.
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/splash/kubo_splash.png
+  android_12:
+    color: "#FFFFFF"
+    image: assets/splash/kubo_splash_android12.png
+  web: false

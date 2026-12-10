@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../features/login/services/auth_service.dart';
 import '../../features/saved/providers/saved_listings_controller.dart';
 import '../data/synthetic_records.dart';
+import 'kubo_undo_snackbar.dart';
 
 /// The heart on a listing: filled green when saved, outlined grey when not.
 ///
@@ -38,16 +39,32 @@ class KuboSaveButton extends StatelessWidget {
     final result = await SavedListingsController.instance.toggle(listing);
     messenger.hideCurrentSnackBar();
     if (result == null) {
-      final error = SavedListingsController.instance.errorMessage;
-      messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
+      _showSaveError(messenger);
+      return;
+    }
+    if (!result) {
+      // Easy to tap by mistake on a card: offer to put it straight back.
+      showUndoSnackBarOn(
+        messenger,
+        message: '${listing.title} removed from saved',
+        onUndo: () async {
+          // Saved again, not toggled: it may have been re-saved meanwhile.
+          if (await SavedListingsController.instance.ensureSaved(listing) == null) _showSaveError(messenger);
+        },
+      );
       return;
     }
     messenger.showSnackBar(
       SnackBar(
-        content: Text(result ? '${listing.title} saved' : '${listing.title} removed from saved'),
+        content: Text('${listing.title} saved'),
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  static void _showSaveError(ScaffoldMessengerState messenger) {
+    final error = SavedListingsController.instance.errorMessage;
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
   }
 
   @override

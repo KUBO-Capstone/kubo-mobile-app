@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/amount_input.dart';
+import '../../../core/utils/focused_field_scroller.dart';
+import '../../../core/utils/offer_price_check.dart';
 import '../../../shared/data/fulfillment_service.dart';
+import '../../../shared/data/market_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../listing/widgets/fulfillment_picker.dart';
+import '../../listing/widgets/make_offer_dialog.dart' show PriceWarningNote;
 
 /// New terms entered in [showCounterOfferDialog]. [fulfillment] is null when
 /// the handover stays as it was.
@@ -57,6 +61,10 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   late OfferFulfillment? _fulfillment = widget.offer.fulfillment;
   SellerFulfillment? _reach;
   String? _error;
+  MarketReference? _market;
+  final _priceKey = GlobalKey();
+  final _quantityKey = GlobalKey();
+  final _fulfillmentKey = GlobalKey();
 
   NegotiationRecord get offer => widget.offer;
 
@@ -68,6 +76,20 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
     }).catchError((Object _) {
       // The picker keeps spinning; price and quantity can still be countered.
     });
+    _loadMarket();
+  }
+
+  // Only feeds the price warning; a failure leaves that comparison out.
+  Future<void> _loadMarket() async {
+    final service = MarketService();
+    try {
+      final market = await service.fetchReference(crop: offer.cropName);
+      if (mounted) setState(() => _market = market);
+    } catch (_) {
+      // Checked against the asking price only.
+    } finally {
+      service.dispose();
+    }
   }
 
   @override
@@ -95,16 +117,40 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   String? get _quantityError => amountInputError(_quantityController.text,
       what: 'a quantity', maxDecimals: 3, required: _submitted);
 
+  String? get _fulfillmentError {
+    final value = _fulfillment;
+    return _submitted && value != null ? fulfillmentError(value) : null;
+  }
+
+  // Far from the asking or market price: said, never blocked.
+  String? get _priceWarning => _priceError != null
+      ? null
+      : offerPriceWarning(
+          price: double.tryParse(_priceController.text.trim()),
+          asking: offer.basePrice,
+          market: _market?.comparisonPrice,
+          marketUnit: _market?.unit,
+          unit: offer.unit,
+          askingIsMine: widget.bySeller,
+        );
+
   void _submit() {
     setState(() => _submitted = true);
-    if (_priceError != null || _quantityError != null) return;
+    // Everything missing is marked at once; scroll to the first of it.
+    final firstProblem = _priceError != null
+        ? _priceKey
+        : _quantityError != null
+            ? _quantityKey
+            : _fulfillmentError != null
+                ? _fulfillmentKey
+                : null;
+    if (firstProblem != null) {
+      ensureFieldVisibleAfterLayout(firstProblem);
+      return;
+    }
     final price = double.parse(_priceController.text.trim());
     final quantity = double.parse(_quantityController.text.trim());
     final fulfillment = _fulfillment;
-    if (fulfillment != null && !isCompleteFulfillment(fulfillment)) {
-      setState(() => _error = fulfillment.isPickup ? 'Pick a bagsakan center.' : 'Pick a courier.');
-      return;
-    }
     final handoverChanged = fulfillment != null && fulfillment != offer.fulfillment;
     if (price == offer.offeredPrice && quantity == offer.offeredQuantity && !handoverChanged) {
       setState(() => _error = 'Change the price, quantity or handover, or accept the offer instead.');
@@ -140,83 +186,91 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
               decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                children: [
-                  Text(
-                    'Counter on ${offer.cropName}',
-                    style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('On the table: $current', style: const TextStyle(color: AppColors.gray, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Your counter replaces this offer.',
-                    style: TextStyle(color: AppColors.gray, fontSize: 12),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _priceController,
-                    autofocus: true,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() => _error = null),
-                    decoration: InputDecoration(
-                      labelText: 'Price per ${offer.unit}',
-                      prefixText: 'PHP ',
-                      errorText: _priceError,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Counter on ${offer.cropName}',
+                      style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _quantityController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() => _error = null),
-                    decoration: InputDecoration(
-                      labelText: 'Quantity',
-                      suffixText: offer.unit,
-                      errorText: _quantityError,
+                    const SizedBox(height: 4),
+                    Text('On the table: $current', style: const TextStyle(color: AppColors.gray, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Your counter replaces this offer.',
+                      style: TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  FulfillmentPicker(
-                    reach: _reach,
-                    allowsMeetup: offer.allowsMeetup,
-                    allowsDelivery: offer.allowsDelivery,
-                    value: _fulfillment,
-                    chooser: widget.bySeller ? FulfillmentChooser.seller : FulfillmentChooser.buyer,
-                    onChanged: (value) => setState(() {
-                      _fulfillment = value;
-                      _error = null;
-                    }),
-                  ),
-                  if (_farther)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.local_gas_station_outlined, size: 16, color: AppColors.black),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Farther than you usually go. You can raise the price per unit to cover the extra transport.',
-                              style: TextStyle(color: AppColors.black, fontSize: 12, height: 1.35),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: _priceKey,
+                      controller: _priceController,
+                      autofocus: true,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() => _error = null),
+                      decoration: InputDecoration(
+                        labelText: 'Price per ${offer.unit}',
+                        prefixText: 'PHP ',
+                        errorText: _priceError,
                       ),
                     ),
-                  if (_error != null) ...[
+                    if (_priceWarning != null) PriceWarningNote(_priceWarning!),
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                    TextField(
+                      key: _quantityKey,
+                      controller: _quantityController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() => _error = null),
+                      decoration: InputDecoration(
+                        labelText: 'Quantity',
+                        suffixText: offer.unit,
+                        errorText: _quantityError,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FulfillmentPicker(
+                      key: _fulfillmentKey,
+                      reach: _reach,
+                      allowsMeetup: offer.allowsMeetup,
+                      allowsDelivery: offer.allowsDelivery,
+                      value: _fulfillment,
+                      chooser: widget.bySeller ? FulfillmentChooser.seller : FulfillmentChooser.buyer,
+                      errorText: _fulfillmentError,
+                      onChanged: (value) => setState(() {
+                        _fulfillment = value;
+                        _error = null;
+                      }),
+                    ),
+                    if (_farther)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.local_gas_station_outlined, size: 16, color: AppColors.black),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Farther than you usually go. You can raise the price per unit to cover the extra transport.',
+                                style: TextStyle(color: AppColors.black, fontSize: 12, height: 1.35),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             SafeArea(

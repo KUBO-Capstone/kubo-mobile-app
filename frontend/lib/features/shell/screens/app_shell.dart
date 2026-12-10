@@ -5,6 +5,7 @@ import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../explore/screens/explore_page.dart';
 import '../../market/screens/market_page.dart';
+import '../../notification/services/notification_router.dart';
 import '../../profile/screens/profile_page.dart';
 import '../../search/screens/search_page.dart';
 import '../providers/app_shell_controller.dart';
@@ -62,6 +63,11 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _controller.addListener(_handleTabChanged);
+    // Every sign-in lands here: a notification tapped while signed out
+    // opens now, on top of the shell, so Back from it returns to the app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) NotificationRouter.openPending(Navigator.of(context));
+    });
   }
 
   @override

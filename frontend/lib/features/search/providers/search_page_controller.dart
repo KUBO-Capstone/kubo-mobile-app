@@ -15,9 +15,13 @@ class SearchPageController extends ChangeNotifier {
   /// How many of the user's own earlier searches lead the typed suggestions.
   static const int _recentMatchLimit = 3;
 
-  /// Pause after the last keystroke before asking the server, so a word
-  /// typed quickly is one request rather than one per letter.
-  static const Duration typingPause = Duration(milliseconds: 250);
+  /// Pause after the last keystroke before asking the server (a debounce),
+  /// so a word typed quickly is one request rather than one per letter.
+  static const Duration typingPause = Duration(milliseconds: 300);
+
+  /// Shortest text that is searched or looked up. Fewer letters match
+  /// nearly everything, so the page asks the user to keep typing instead.
+  static const int minQueryLength = 3;
 
   final ListingService _service;
 
@@ -65,6 +69,10 @@ class SearchPageController extends ChangeNotifier {
   /// Whether the page should show typed suggestions instead of the history
   /// and the popular grid.
   bool get isTyping => typedQuery.isNotEmpty;
+
+  /// Something is typed, but less than [minQueryLength]: the page shows
+  /// "Keep typing to search" and nothing is looked up yet.
+  bool get needsMoreCharacters => isTyping && typedQuery.length < minQueryLength;
 
   /// Recent searches currently visible based on the collapsed/expanded state.
   List<String> get visibleRecentSearches {
@@ -122,13 +130,14 @@ class SearchPageController extends ChangeNotifier {
   }
 
   /// Follows the search field. Suggestions for the new text are fetched once
-  /// typing pauses; clearing the field goes back to the history at once.
+  /// typing pauses, and only from [minQueryLength] letters on; clearing the
+  /// field goes back to the history at once.
   void updateTypedQuery(String text) {
     final query = text.trim();
     if (query == typedQuery) return;
     typedQuery = query;
     _typing?.cancel();
-    if (query.isEmpty) {
+    if (query.length < minQueryLength) {
       matches = const <ListingSuggestion>[];
       isLoadingMatches = false;
       notifyListeners();
@@ -168,15 +177,29 @@ class SearchPageController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes one history item from the list.
-  void removeRecentSearch(String query) {
-    final removed = _recentSearches.remove(query);
+  /// Removes one history item from the list; returns where it was, for
+  /// [restoreRecentSearch], or null when it was not there.
+  int? removeRecentSearch(String query) {
+    final index = _recentSearches.indexOf(query);
+    final removed = index >= 0;
     if (removed) {
+      _recentSearches.removeAt(index);
       if (_recentSearches.length <= _recentSearchPreviewLimit) {
         _showAllRecentSearches = false;
       }
       notifyListeners();
     }
+    return removed ? index : null;
+  }
+
+  /// Puts back a history item removed by mistake (the Undo). If the same
+  /// search was made again meanwhile (in any case, as [submitSearch]
+  /// matches), that newer entry stays and this one is not added.
+  void restoreRecentSearch(String query, int index) {
+    final lower = query.toLowerCase();
+    if (_recentSearches.any((search) => search.toLowerCase() == lower)) return;
+    _recentSearches.insert(index.clamp(0, _recentSearches.length), query);
+    notifyListeners();
   }
 
   /// Switches between the collapsed and expanded history states.

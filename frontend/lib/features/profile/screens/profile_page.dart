@@ -5,6 +5,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
@@ -198,7 +200,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _openOrder(int orderId) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => OrderPage(orderId: orderId)),
+      KuboPageRoute<bool>(builder: (_) => OrderPage(orderId: orderId)),
     );
     if (!mounted) return;
     // A cancelled order puts stock back on a listing, so reload both.
@@ -283,7 +285,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = AuthService.currentUser;
     if (user == null) return;
     final updated = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute<Map<String, dynamic>>(
+      KuboPageRoute<Map<String, dynamic>>(
         builder: (_) => AccountSettingsPage(user: user, onLogout: _logout),
       ),
     );
@@ -442,12 +444,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             color: AppColors.white,
                             shape: const CircleBorder(),
                             elevation: 2,
-                            child: IconButton(
-                              icon: const Icon(Icons.arrow_back),
-                              tooltip: 'Back',
-                              color: AppColors.black,
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
+                            child: const KuboBackButton(),
                           ),
                         ),
                       if (_menuActions.isNotEmpty)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/message_service.dart';
+import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_photo_viewer.dart';
@@ -20,6 +21,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.isMine,
     this.onOpenOrder,
     this.superseded = false,
+    this.outcome,
     this.senderPhoto,
   });
 
@@ -31,8 +33,13 @@ class ChatMessageBubble extends StatelessWidget {
 
   /// An offer or counter whose terms a later counter replaced, or that was
   /// closed since. Drawn faded and labelled, so the only live offer is the
-  /// one on the card at the top.
+  /// one on the card at the top. [outcome], when known, says which.
   final bool superseded;
+
+  /// What became of an offer or counter card: anything but
+  /// [OfferStepStatus.active] draws it faded with a label saying so
+  /// (Withdrawn, Replaced, Accepted, Declined), so the history stays readable.
+  final OfferStepStatus? outcome;
 
   /// Called with the order id when an order event is tapped.
   final void Function(int orderId)? onOpenOrder;
@@ -50,7 +57,17 @@ class ChatMessageBubble extends StatelessWidget {
             : message.type == MessageType.photo && message.imageUrl != null
                 ? _PhotoBubble(message: message)
                 : message.type.isOfferEvent
-                    ? _OfferBubble(message: message, superseded: superseded)
+                    ? _OfferBubble(
+                        message: message,
+                        closedLabel: switch (outcome) {
+                          OfferStepStatus.withdrawn => 'Withdrawn',
+                          OfferStepStatus.superseded => 'Replaced',
+                          OfferStepStatus.accepted => 'Accepted',
+                          OfferStepStatus.declined => 'Declined',
+                          OfferStepStatus.active => null,
+                          null => superseded ? 'Replaced' : null,
+                        },
+                      )
                     : _TextBubble(message: message);
     final avatar = Padding(
       padding: const EdgeInsets.only(bottom: 2),
@@ -146,24 +163,30 @@ class _PhotoBubble extends StatelessWidget {
 }
 
 class _OfferBubble extends StatelessWidget {
-  const _OfferBubble({required this.message, required this.superseded});
+  const _OfferBubble({required this.message, this.closedLabel});
 
   final MessageRecord message;
-  final bool superseded;
+
+  /// Set on an offer or counter that is no longer on the table: what became
+  /// of it. The card is then faded and its terms struck through.
+  final String? closedLabel;
 
   @override
   Widget build(BuildContext context) {
+    final superseded = closedLabel != null;
     final price = message.offerPrice;
     final quantity = message.offerQuantity;
     final details = message.offerDetails;
     final reason = message.declineReason;
-    final accent = superseded ? AppColors.gray : AppColors.green;
+    // A withdrawal is news, not a live offer: grey, like the card it closed.
+    final accent = superseded || message.type == MessageType.withdrawn ? AppColors.gray : AppColors.green;
     final headline = switch (message.type) {
       MessageType.offer => 'Offer',
       MessageType.counter => 'Counter Offer',
       MessageType.accepted => 'Offer Accepted',
       MessageType.declined => 'Offer Declined',
       MessageType.cancelled => 'Deal Cancelled',
+      MessageType.withdrawn => 'Offer Withdrawn',
       MessageType.text || MessageType.order || MessageType.photo || MessageType.video => '',
     };
     final terms = price == null
@@ -194,9 +217,9 @@ class _OfferBubble extends StatelessWidget {
                 ),
                 if (superseded) ...[
                   const SizedBox(width: 6),
-                  const Text(
-                    'Replaced',
-                    style: TextStyle(color: AppColors.gray, fontSize: 10, fontWeight: FontWeight.w700),
+                  Text(
+                    closedLabel!,
+                    style: const TextStyle(color: AppColors.gray, fontSize: 10, fontWeight: FontWeight.w700),
                   ),
                 ],
               ],
@@ -214,7 +237,7 @@ class _OfferBubble extends StatelessWidget {
             if (total != null)
               Text(
                 'Total PHP ${formatAmount(total)}',
-                style: const TextStyle(color: AppColors.gray, fontSize: 11),
+                style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             if ((details ?? '').isNotEmpty)
               Padding(
@@ -291,7 +314,7 @@ class _OrderBubble extends StatelessWidget {
             if (onTap != null)
               const Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text('View Order', style: TextStyle(color: AppColors.gray, fontSize: 11)),
+                child: Text('View Order', style: TextStyle(color: AppColors.gray, fontSize: 12)),
               ),
           ],
         ),

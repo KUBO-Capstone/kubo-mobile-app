@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/media_files.dart';
 import '../../../shared/data/chat_socket.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -50,6 +51,10 @@ class ChatController extends ChangeNotifier {
     if (id == null || thread == null) return '';
     return thread.counterpartyName(id);
   }
+
+  /// Deletes this thread for the signed-in user (a soft delete; see
+  /// [MessageService.deleteConversation]). Throws when the server refuses.
+  Future<void> deleteForMe() => _messages.deleteConversation(conversationId: conversationId);
 
   Future<void> start() async {
     // Subscribe before the first fetch so a push that lands mid-load is kept.
@@ -177,32 +182,53 @@ class ChatController extends ChangeNotifier {
   /// True while a photo is uploading.
   bool isSendingPhoto = false;
 
+  /// How much of the photo or video being sent has gone up, 0 to 1; null
+  /// when nothing is uploading.
+  double? uploadProgress;
+
+  /// The upload in progress is a video (so the bar can say so).
+  bool uploadingVideo = false;
+
   /// Uploads and sends a photo. Returns an error string to show, or null.
   Future<String?> sendPhoto(File file) async {
     if (userId == null) return 'Log in to send messages.';
     isSendingPhoto = true;
+    uploadProgress = 0;
+    uploadingVideo = isVideoSource(file.path);
     notifyListeners();
     try {
-      final sent = await _messages.sendPhoto(conversationId: conversationId, file: file);
+      final sent = await _messages.sendPhoto(
+        conversationId: conversationId,
+        file: file,
+        onProgress: (fraction) {
+          // A redraw per whole percent, not per chunk.
+          if (_disposed || ((fraction * 100).floor() == ((uploadProgress ?? 0) * 100).floor())) return;
+          uploadProgress = fraction;
+          notifyListeners();
+        },
+      );
       _merge([sent]);
       return null;
     } catch (error) {
       return error.toString().replaceFirst('Exception: ', '');
     } finally {
       isSendingPhoto = false;
+      uploadProgress = null;
       if (!_disposed) notifyListeners();
     }
   }
 
   /// Accept, decline, counter or cancel the current offer. A counter can
   /// change the handover ([fulfillment]); a seller's decline says why
-  /// ([reason]). New offers go through the offer form instead.
+  /// ([reason]). An accept or withdrawal names the offer the user confirmed
+  /// ([offerId]). New offers go through the offer form instead.
   Future<String?> respond(
     NegotiationAction action, {
     double? price,
     double? quantity,
     OfferFulfillment? fulfillment,
     DeclineReason? reason,
+    int? offerId,
   }) {
     return _offerAction(() async {
       final negotiationId = conversation!.negotiationId!;
@@ -213,6 +239,7 @@ class ChatController extends ChangeNotifier {
         quantity: quantity,
         fulfillment: fulfillment,
         reason: reason,
+        offerId: offerId,
       );
     });
   }
@@ -242,6 +269,9 @@ class ChatController extends ChangeNotifier {
       await refresh(silent: true);
       return null;
     } catch (error) {
+      // Usually refused because the other side moved first (the offer was
+      // withdrawn or countered meanwhile): show what is on the table now.
+      await refresh(silent: true);
       return error.toString().replaceFirst('Exception: ', '');
     } finally {
       isOfferBusy = false;

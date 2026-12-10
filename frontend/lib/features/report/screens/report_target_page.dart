@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/data/synthetic_records.dart';
@@ -105,11 +106,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const KuboBackButton(),
         title: Text(
           'REPORT ${what.toUpperCase()}',
           style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),

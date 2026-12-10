@@ -10,13 +10,15 @@ import 'counter_offer_dialog.dart';
 
 /// Sends a response to the offer on the table. [fulfillment] only goes with
 /// a counter that changes the handover; [reason] only with a seller's
-/// decline.
+/// decline; [offerId] with an accept or withdrawal, naming the offer the
+/// confirm dialog showed.
 typedef OfferResponder = void Function(
   NegotiationAction action, {
   double? price,
   double? quantity,
   OfferFulfillment? fulfillment,
   DeclineReason? reason,
+  int? offerId,
 });
 
 /// Listing card pinned above the thread, with the active offer card under
@@ -63,82 +65,105 @@ class ChatProductHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final thread = conversation;
     final image = thread.productImage;
+    final orderId = thread.orderId;
+    // The whole card is one target: the order once there is one, the listing
+    // before that. The buttons on it, and the photo (always the listing),
+    // take their own taps first.
+    final VoidCallback? onTapCard = orderId != null ? () => onOpenOrder(orderId) : onOpenListing;
+    final radius = BorderRadius.circular(12);
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: const BorderSide(color: AppColors.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTapCard,
+          // Pressed feedback across the whole card.
+          splashColor: AppColors.green.withValues(alpha: 0.12),
+          highlightColor: AppColors.green.withValues(alpha: 0.06),
+          child: Semantics(
+            button: onTapCard != null,
+            hint: orderId != null ? 'Opens order #$orderId' : 'Opens the listing',
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: _content(thread, image),
+            ),
+          ),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: onOpenListing,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        thread.cropName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.black,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'PHP ${formatAmount(thread.basePrice)} / ${thread.unit}',
-                        style: const TextStyle(
-                          color: AppColors.black,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+    );
+  }
+
+  Widget _content(ConversationRecord thread, String? image) {
+    final hasOrder = thread.orderId != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    thread.cropName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.black,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'PHP ${formatAmount(thread.basePrice)} / ${thread.unit}',
+                    style: const TextStyle(
+                      color: AppColors.black,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Says the card leads somewhere: the order details.
+            if (hasOrder) const Icon(Icons.chevron_right, color: AppColors.gray, size: 20),
+            const SizedBox(width: 8),
+            // The photo always opens the listing, even when the card itself
+            // opens the order.
+            KuboPressable(
+              onTap: onOpenListing,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: image == null
+                      ? const ColoredBox(
+                          color: AppColors.softBackground,
+                          child: Icon(Icons.shopping_cart_outlined, color: AppColors.gray),
+                        )
+                      : KuboImage(image, width: 44, height: 44, errorIcon: Icons.shopping_cart_outlined),
                 ),
               ),
-              const SizedBox(width: 12),
-              // The thumbnail opens the listing too, not just the title.
-              KuboPressable(
-                onTap: onOpenListing,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: image == null
-                        ? const ColoredBox(
-                            color: AppColors.softBackground,
-                            child: Icon(Icons.shopping_cart_outlined, color: AppColors.gray),
-                          )
-                        : KuboImage(image, width: 44, height: 44, errorIcon: Icons.shopping_cart_outlined),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _OfferControl(
-            conversation: thread,
-            userId: userId,
-            busy: busy,
-            onMakeOffer: onMakeOffer,
-            onRespond: onRespond,
-            onPlaceOrder: onPlaceOrder,
-            onOpenOrder: onOpenOrder,
-            onRateOrder: onRateOrder,
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _OfferControl(
+          conversation: thread,
+          userId: userId,
+          busy: busy,
+          onMakeOffer: onMakeOffer,
+          onRespond: onRespond,
+          onPlaceOrder: onPlaceOrder,
+          onOpenOrder: onOpenOrder,
+          onRateOrder: onRateOrder,
+        ),
+      ],
     );
   }
 }
@@ -177,6 +202,9 @@ class _OfferControl extends StatelessWidget {
   Future<void> _accept(BuildContext context) async {
     final offer = conversation.negotiation;
     if (offer == null) return;
+    // The offer these terms belong to. If the other side swaps it while the
+    // dialog is open, the server refuses rather than accept the new one.
+    final offerId = conversation.activeOfferId;
     final handover = offer.fulfillment;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -208,7 +236,7 @@ class _OfferControl extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) onRespond(NegotiationAction.accept);
+    if (confirmed == true) onRespond(NegotiationAction.accept, offerId: offerId);
   }
 
   // A seller says why before the decline goes through; a buyer turning a
@@ -221,6 +249,64 @@ class _OfferControl extends StatelessWidget {
     final reason = await showDeclineReasonDialog(context);
     if (reason == null) return;
     onRespond(NegotiationAction.decline, reason: reason);
+  }
+
+  // Withdrawals are limited per listing, so say how many are left and what
+  // happens to the negotiation before taking the offer back.
+  Future<void> _withdraw(BuildContext context) async {
+    // Only the offer this dialog describes is withdrawn; if it is no longer
+    // the one on the table by the time it is confirmed, the server refuses.
+    final offerId = conversation.activeOfferId;
+    final left = conversation.withdrawalsLeft;
+    final previous = conversation.offerBeforeCurrent;
+    final isCounter = conversation.isSeller(userId) || previous != null;
+    final what = isCounter ? 'counter-offer' : 'offer';
+    final outcome =
+        previous == null
+            ? 'This closes the negotiation. You can make a new offer afterwards.'
+            : 'The previous offer of PHP ${formatAmount(previous.price)} × '
+                '${formatAmount(previous.quantity)} ${conversation.unit} goes back on the table, '
+                'and the history stays in the chat.';
+    final allowance =
+        left == null
+            ? null
+            : left <= 1
+            ? 'This is your last withdrawal on this listing.'
+            : 'You can withdraw ${left - 1} more ${left - 1 == 1 ? 'time' : 'times'} on this listing after this.';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text('Withdraw your $what?'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(outcome),
+                if (allowance != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    allowance,
+                    style: TextStyle(
+                      color: left! <= 1 ? Colors.redAccent : AppColors.gray,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Keep It')),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                child: Text('Withdraw ${isCounter ? 'Counter' : 'Offer'}'),
+              ),
+            ],
+          ),
+    );
+    if (confirmed == true) onRespond(NegotiationAction.withdraw, offerId: offerId);
   }
 
   // Calling off an agreed deal lets the other person down, so ask first.
@@ -294,17 +380,33 @@ class _OfferControl extends StatelessWidget {
       );
     }
 
-    // Their move: say so, and let the sender withdraw.
+    // Their move: say so, and let the sender withdraw while they have
+    // withdrawals left on this listing.
     if (thread.hasOpenOffer) {
       final waitingOn = thread.isSeller(userId) ? thread.buyerName : thread.sellerName;
+      final left = thread.withdrawalsLeft;
+      final canWithdraw = left == null || left > 0;
       return Row(
         children: [
           Expanded(
-            child: _OfferTerms(heading: 'Waiting for $waitingOn', terms: termsLabel, handover: handover),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _OfferTerms(heading: 'Waiting for $waitingOn', terms: termsLabel, handover: handover),
+                if (!canWithdraw)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text(
+                      'No withdrawals left on this listing',
+                      style: TextStyle(color: AppColors.gray, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
           ),
           _SmallButton(
             label: 'Withdraw',
-            onTap: busy ? null : () => onRespond(NegotiationAction.decline),
+            onTap: busy || !canWithdraw ? null : () => _withdraw(context),
           ),
         ],
       );
@@ -375,9 +477,11 @@ class _OfferControl extends StatelessWidget {
       NegotiationStatus.accepted => 'Offer accepted · $termsLabel',
       NegotiationStatus.declined => thread.isDealCancelled
           ? 'Last Deal Cancelled'
-          : reason == null
-              ? 'Last Offer Declined'
-              : 'Last offer declined: ${reason.label}',
+          : thread.isWithdrawn
+              ? 'Offer Withdrawn'
+              : reason == null
+                  ? 'Last Offer Declined'
+                  : 'Last offer declined: ${reason.label}',
       _ => null,
     };
     if (thread.canMakeOffer(userId)) {

@@ -36,13 +36,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'mango');
     await tester.tap(navItem('Market'));
     await tester.pumpAndSettle();
-    expect(find.text('MARKET'), findsOneWidget);
+    expect(find.text('MARKET DASHBOARD'), findsOneWidget);
     expect(find.text('mango'), findsNothing);
 
     await tester.tap(navItem('Search'));
     await tester.pumpAndSettle();
     expect(find.text('mango'), findsOneWidget);
-    expect(find.text('MARKET'), findsNothing);
+    expect(find.text('MARKET DASHBOARD'), findsNothing);
   });
 
   testWidgets("Profile in the bar on someone else's profile opens your own", (tester) async {
@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(AppShellController.instance.current, AppTab.market);
-    expect(find.text('MARKET'), findsOneWidget);
+    expect(find.text('MARKET DASHBOARD'), findsOneWidget);
     // Only the shell is left: Back has nothing to return to.
     expect(navigator.canPop(), isFalse);
   });
@@ -167,7 +167,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(AppShellController.instance.current, AppTab.home);
-    expect(find.text('MARKET'), findsNothing);
+    expect(find.text('MARKET DASHBOARD'), findsNothing);
     expect(find.text('List View'), findsOneWidget);
   });
 

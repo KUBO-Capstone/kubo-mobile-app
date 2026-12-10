@@ -49,3 +49,21 @@ describe("belongsToThread", () => {
         assert.equal(belongsToThread({ sender_id: 4, sent_at: "not a date" }, thread), false);
     });
 });
+
+describe("a chat the reader deleted", () => {
+    const deletedAt = at(60 * 60_000);
+    const deleted = { ...thread, hidden_before: deletedAt };
+
+    test("hides everything up to the delete, the last message included", () => {
+        assert.equal(belongsToThread({ sender_id: 5, sent_at: at(60_000) }, deleted), false);
+        assert.equal(belongsToThread({ sender_id: 3, sent_at: deletedAt }, deleted), false);
+    });
+
+    test("shows what is sent after it", () => {
+        assert.equal(belongsToThread({ sender_id: 3, sent_at: at(60 * 60_000 + 1) }, deleted), true);
+    });
+
+    test("not deleted, nothing extra is hidden", () => {
+        assert.equal(belongsToThread({ sender_id: 5, sent_at: at(60_000) }, { ...thread, hidden_before: null }), true);
+    });
+});

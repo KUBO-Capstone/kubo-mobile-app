@@ -45,13 +45,13 @@ Future<List<File>?> pickPhotos(
             ListTile(
               leading: const Icon(Icons.videocam_outlined),
               title: const Text('Record a Video'),
-              subtitle: const Text('Up to 10 MB'),
+              subtitle: const Text('Up to 10 MB, about a minute of video'),
               onTap: () => Navigator.of(sheetContext).pop((ImageSource.camera, _PickKind.video)),
             ),
             ListTile(
               leading: const Icon(Icons.video_library_outlined),
               title: const Text('Choose a Video'),
-              subtitle: const Text('Up to 10 MB'),
+              subtitle: const Text('Up to 10 MB, about a minute of video'),
               onTap: () => Navigator.of(sheetContext).pop((ImageSource.gallery, _PickKind.video)),
             ),
           ],
@@ -213,7 +213,7 @@ class PhotoPickerStrip extends StatelessWidget {
                         children: [
                           Icon(Icons.add_a_photo_outlined, size: 24, color: AppColors.gray),
                           SizedBox(height: 4),
-                          Text('+ Add Photo', style: TextStyle(color: AppColors.gray, fontSize: 11, fontWeight: FontWeight.w600)),
+                          Text('+ Add Photo', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),

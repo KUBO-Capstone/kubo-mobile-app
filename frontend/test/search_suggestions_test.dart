@@ -95,20 +95,20 @@ void main() {
 
     test('an answer for text the user has moved on from is dropped', () async {
       final listings = _FakeListings({
-        'ma': [_listing('Mais')],
+        'mai': [_listing('Mais')],
         'mang': [_listing('Mango')],
       });
-      listings.gates['ma'] = Completer<void>();
+      listings.gates['mai'] = Completer<void>();
       final controller = SearchPageController(service: listings);
 
-      controller.updateTypedQuery('ma');
+      controller.updateTypedQuery('mai');
       await Future<void>.delayed(_afterTypingPause);
       controller.updateTypedQuery('mang');
       await Future<void>.delayed(_afterTypingPause);
       expect(controller.matches.single.text, 'Mango');
 
-      // The slow answer for "ma" arrives last and must not replace "mang"'s.
-      listings.gates['ma']!.complete();
+      // The slow answer for "mai" arrives last and must not replace "mang"'s.
+      listings.gates['mai']!.complete();
       await Future<void>.delayed(Duration.zero);
 
       expect(controller.matches.single.text, 'Mango');
@@ -116,9 +116,9 @@ void main() {
     });
 
     test('clearing the field goes back to browsing at once, without asking', () async {
-      final listings = _FakeListings({'ma': [_listing('Mais')]});
+      final listings = _FakeListings({'mai': [_listing('Mais')]});
       final controller = SearchPageController(service: listings);
-      controller.updateTypedQuery('ma');
+      controller.updateTypedQuery('mai');
       await Future<void>.delayed(_afterTypingPause);
       expect(controller.matches, isNotEmpty);
 
@@ -127,7 +127,7 @@ void main() {
       expect(controller.isTyping, isFalse);
       expect(controller.matches, isEmpty);
       await Future<void>.delayed(_afterTypingPause);
-      expect(listings.asked, ['ma']);
+      expect(listings.asked, ['mai']);
       controller.dispose();
     });
 
@@ -135,7 +135,7 @@ void main() {
       final listings = _FakeListings({})..failing = true;
       final controller = SearchPageController(service: listings);
 
-      controller.updateTypedQuery('ma');
+      controller.updateTypedQuery('mai');
       await Future<void>.delayed(_afterTypingPause);
 
       expect(controller.isLoadingMatches, isFalse);
@@ -159,14 +159,32 @@ void main() {
     });
 
     test('disposing mid-pause cancels the lookup', () async {
-      final listings = _FakeListings({'ma': [_listing('Mais')]});
+      final listings = _FakeListings({'mai': [_listing('Mais')]});
       final controller = SearchPageController(service: listings);
-      controller.updateTypedQuery('ma');
+      controller.updateTypedQuery('mai');
       controller.dispose();
 
       await Future<void>.delayed(_afterTypingPause);
 
       expect(listings.asked, isEmpty);
+    });
+
+    test('under three letters nothing is asked; the page says keep typing', () async {
+      final listings = _FakeListings({'ok': [_listing('Okra')], 'okr': [_listing('Okra')]});
+      final controller = SearchPageController(service: listings);
+
+      controller.updateTypedQuery('ok');
+      expect(controller.isTyping, isTrue);
+      expect(controller.needsMoreCharacters, isTrue);
+      expect(controller.isLoadingMatches, isFalse);
+      await Future<void>.delayed(_afterTypingPause);
+      expect(listings.asked, isEmpty);
+
+      controller.updateTypedQuery('okr');
+      expect(controller.needsMoreCharacters, isFalse);
+      await Future<void>.delayed(_afterTypingPause);
+      expect(listings.asked, ['okr']);
+      controller.dispose();
     });
   });
 
@@ -206,7 +224,7 @@ void main() {
           'GET /products/suggestions': (request) {
             final q = request.url.queryParameters['q'];
             if (q == null) return [_row('Sitaw fresh bundle', count: 2), _row('Kamote'), _row('Okra')];
-            if (q == 'ka') return [_row('Kamote'), _row('Kawit', type: 'place'), _row('Karla Tester', type: 'seller')];
+            if (q == 'kaw') return [_row('Kamote'), _row('Kawit', type: 'place'), _row('Karla Tester', type: 'seller')];
             return <dynamic>[];
           },
           'GET /products': (_) => <dynamic>[],
@@ -261,10 +279,10 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: SearchPage()));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField), 'ka');
+        await tester.enterText(find.byType(TextField), 'kaw');
         await tester.pump();
         // At once: the row for exactly what was typed, and no browse sections.
-        expect(find.text('Search for "ka"'), findsOneWidget);
+        expect(find.text('Search for "kaw"'), findsOneWidget);
         expect(find.text('Recent Searches'), findsNothing);
         expect(find.byType(SearchSuggestionCard), findsNothing);
 
@@ -278,7 +296,26 @@ void main() {
       expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
       expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
       final asked = fake.requests.where((r) => r.url.path.endsWith('/suggestions')).map((r) => r.url.queryParameters['q']);
-      expect(asked, [null, 'ka'], reason: 'one request for the popular list, one for the typed text');
+      expect(asked, [null, 'kaw'], reason: 'one request for the popular list, one for the typed text');
+    });
+
+    testWidgets('two letters show "Keep typing to search" and search nothing', (tester) async {
+      final fake = api();
+      await fake.run(() async {
+        await tester.pumpWidget(const MaterialApp(home: SearchPage()));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'ka');
+        await tester.pump(_afterTypingPause);
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('Keep typing to search'), findsOneWidget);
+      expect(find.text('Enter at least 3 characters to begin search.'), findsOneWidget);
+      expect(find.byType(SearchSuggestionTile), findsNothing);
+      expect(find.byType(SearchResultsPage), findsNothing);
+      expect(fake.requests.where((r) => r.url.queryParameters['q'] == 'ka'), isEmpty);
     });
 
     testWidgets('clearing the field brings the browse sections back', (tester) async {
@@ -286,7 +323,7 @@ void main() {
       await fake.run(() async {
         await tester.pumpWidget(const MaterialApp(home: SearchPage()));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), 'ka');
+        await tester.enterText(find.byType(TextField), 'kaw');
         await tester.pump(_afterTypingPause);
         await tester.pumpAndSettle();
 
@@ -305,7 +342,7 @@ void main() {
       await fake.run(() async {
         await tester.pumpWidget(const MaterialApp(home: SearchPage()));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), 'ka');
+        await tester.enterText(find.byType(TextField), 'kaw');
         await tester.pump(_afterTypingPause);
         await tester.pumpAndSettle();
 

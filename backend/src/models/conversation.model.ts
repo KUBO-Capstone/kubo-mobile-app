@@ -1,5 +1,6 @@
-import { isRowId, pool, Queryable } from "#database/pg";
+import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
+import { maxOfferWithdrawals } from "#config/offers";
 
 // Conversation metadata only. The messages themselves are in DynamoDB (see
 // models/message.model.ts). The inbox reads the denormalized last-message
@@ -45,6 +46,16 @@ export interface ConversationSummary {
     courier_name: string | null;
     // Why the seller turned it down, when they said.
     decline_reason: string | null;
+    // Who withdrew it, when a withdrawal closed it (no earlier offer to go
+    // back to); the app says "Offer withdrawn" rather than "declined".
+    withdrawn_by: number | null;
+    // The caller's withdrawals in this thread so far, and how many they get
+    // (config/offers.ts), so Withdraw can say how many are left first.
+    my_withdrawals_used: number;
+    withdrawal_limit: number;
+    // Every offer and counter in the thread with what became of it, oldest
+    // first. Only on a single thread (findById), not the inbox list.
+    offer_history?: OfferHistoryEntry[];
     // Who accepted that negotiation, and whether the caller has yet to see
     // the "deal closed" screen, which comes once the buyer confirms receipt.
     accepted_by: number | null;
@@ -54,20 +65,41 @@ export interface ConversationSummary {
     order_status: string | null;
     // The caller's rating of that order, null until they review it.
     my_review_rating: number | null;
-    // Both parties' rating summaries, for the block under the listing card.
+    // Both parties' rating summaries, for the block under the listing card:
+    // the buyer's from every review they received, the seller's from buyers.
     buyer_rating: number | null;
     buyer_review_count: number;
     seller_rating: number | null;
     seller_review_count: number;
+    // When the caller deleted this chat (ISO), or null. Deleting is soft and
+    // only for them: the messages stay stored and the other person still
+    // sees everything, but the caller is shown none sent up to this moment
+    // (chat-thread-filter.ts). See ConversationModel.hideFor.
+    hidden_before: string | null;
+}
+
+// One negotiation_offers row as the chat needs it (see negotiation.model.ts).
+export interface OfferHistoryEntry {
+    offer_id: number;
+    negotiation_id: number;
+    actor_role: 'buyer' | 'seller';
+    offered_price: number;
+    offered_quantity: number;
+    status: string;
 }
 
 // Same length as conversations.last_message_preview in the RDS schema.
 const PREVIEW_LENGTH = 200;
 
-// $1 is the caller: it drives is_unread, celebration_pending and
-// my_review_rating; every other column is the same for both parties.
+// The caller's own "deleted this chat" time; $1 is the caller.
+const callerHiddenAt = 'CASE WHEN c.buyer_id = $1 THEN c.buyer_hidden_at ELSE c.seller_hidden_at END';
+
+// $1 is the caller: it drives is_unread, celebration_pending,
+// my_review_rating and my_hidden_at; every other column is the same for
+// both parties.
 const conversationQuery = `
     SELECT c.*,
+           ${callerHiddenAt} AS my_hidden_at,
            b.first_name || ' ' || b.last_name AS buyer_name,
            s.first_name || ' ' || s.last_name AS seller_name,
            b.profile_photo_key AS buyer_photo, s.profile_photo_key AS seller_photo,
@@ -83,7 +115,10 @@ const conversationQuery = `
                 THEN 1 ELSE 0 END AS is_unread,
            n.negotiation_id, n.status AS negotiation_status, n.offered_price, n.offered_quantity,
            n.delivery_method, n.drop_off_center_id, bc.location_name AS center_name, n.courier_name, n.decline_reason,
-           n.accepted_by,
+           n.accepted_by, n.withdrawn_by,
+           (SELECT COUNT(*) FROM negotiation_offers wo
+            JOIN negotiations wn ON wn.negotiation_id = wo.negotiation_id
+            WHERE wn.conversation_id = c.conversation_id AND wo.actor_id = $1 AND wo.status = 'withdrawn') AS my_withdrawals_used,
            CASE WHEN o.order_status = 'delivered'
                  AND (CASE WHEN c.buyer_id = $1 THEN n.buyer_celebrated_at ELSE n.seller_celebrated_at END) IS NULL
                 THEN 1 ELSE 0 END AS celebration_pending,
@@ -91,8 +126,12 @@ const conversationQuery = `
            (SELECT r.rating FROM reviews r WHERE r.order_id = o.order_id AND r.reviewer_id = $1) AS my_review_rating,
            (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = c.buyer_id) AS buyer_rating,
            (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = c.buyer_id) AS buyer_review_count,
-           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.reviewee_id = c.seller_id) AS seller_rating,
-           (SELECT COUNT(*) FROM reviews r WHERE r.reviewee_id = c.seller_id) AS seller_review_count
+           -- From buyers of their produce only, the same as on the listing
+           -- (listingQuery in product.model.ts).
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN orders ro ON ro.order_id = r.order_id
+            WHERE r.reviewee_id = c.seller_id AND ro.seller_id = c.seller_id AND ro.buyer_id = r.reviewer_id) AS seller_rating,
+           (SELECT COUNT(*) FROM reviews r JOIN orders ro ON ro.order_id = r.order_id
+            WHERE r.reviewee_id = c.seller_id AND ro.seller_id = c.seller_id AND ro.buyer_id = r.reviewer_id) AS seller_review_count
     FROM conversations c
     JOIN users b ON b.user_id = c.buyer_id
     JOIN users s ON s.user_id = c.seller_id
@@ -141,6 +180,9 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
         center_name: str(row.center_name),
         courier_name: str(row.courier_name),
         decline_reason: str(row.decline_reason),
+        withdrawn_by: num(row.withdrawn_by),
+        my_withdrawals_used: Number(row.my_withdrawals_used ?? 0),
+        withdrawal_limit: maxOfferWithdrawals(),
         accepted_by: num(row.accepted_by),
         celebration_pending: Number(row.celebration_pending) === 1,
         order_id: num(row.order_id),
@@ -150,26 +192,80 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
         buyer_review_count: Number(row.buyer_review_count ?? 0),
         seller_rating: num(row.seller_rating),
         seller_review_count: Number(row.seller_review_count ?? 0),
+        // ISO keeps the milliseconds the message cut-off compares on.
+        hidden_before: row.my_hidden_at instanceof Date
+            ? row.my_hidden_at.toISOString()
+            : str(row.my_hidden_at),
     };
 }
 
 export const ConversationModel = {
     async findById(conversationId: number, userId: number): Promise<ConversationSummary | undefined> {
         if (!isRowId(conversationId)) return undefined;
-        const { rows } = await pool.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
-        return rows[0] ? mapConversation(rows[0]) : undefined;
+        // One snapshot for both reads, so the history always matches the
+        // status and terms (a withdrawal between them would not).
+        const read = await withTransaction(async (client) => {
+            const { rows } = await client.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
+            if (!rows[0]) return undefined;
+            const { rows: history } = await client.query(`
+                SELECT o.offer_id, o.negotiation_id, o.actor_role, o.offered_price, o.offered_quantity, o.status
+                FROM negotiation_offers o
+                JOIN negotiations n ON n.negotiation_id = o.negotiation_id
+                WHERE n.conversation_id = $1
+                ORDER BY o.offer_id
+            `, [conversationId]);
+            return { rows, history };
+        }, { snapshot: true });
+        if (!read) return undefined;
+        const { rows, history } = read;
+        return {
+            ...mapConversation(rows[0]),
+            offer_history: history.map((entry) => ({
+                offer_id: Number(entry.offer_id),
+                negotiation_id: Number(entry.negotiation_id),
+                actor_role: entry.actor_role === 'seller' ? 'seller' : 'buyer',
+                offered_price: Number(entry.offered_price),
+                offered_quantity: Number(entry.offered_quantity),
+                status: String(entry.status),
+            })),
+        };
     },
 
     // Inbox: every thread the user is on, most recently active first. Threads
     // with no messages yet (created by the Message button, never written to)
-    // sort by creation so they still show up.
+    // sort by creation so they still show up. A thread the user deleted is
+    // left out until someone writes in it again, the way messaging apps do;
+    // one with no messages stays out (created_at is the database's clock, so
+    // it is not compared with the app-clock cut-off).
     async findForUser(userId: number): Promise<ConversationSummary[]> {
         const { rows } = await pool.query(`
             ${conversationQuery}
-            WHERE c.buyer_id = $1 OR c.seller_id = $1
+            WHERE (c.buyer_id = $1 OR c.seller_id = $1)
+              AND (${callerHiddenAt} IS NULL OR c.last_message_at > ${callerHiddenAt})
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.conversation_id DESC
         `, [userId]);
         return rows.map(mapConversation);
+    },
+
+    // "Delete chat" for one of the two people: a soft delete. Nothing is
+    // removed (the messages stay in DynamoDB, the row and its offers and
+    // orders stay here) and the other person still sees the whole thread.
+    // The caller's buyer_hidden_at / seller_hidden_at (001_init.sql) is set
+    // to now, or to the last message if that is stamped later, so every
+    // message so far is behind it. "Now" is the app server's clock, the one
+    // that stamps sent_at and last_message_at, not the database's: a
+    // database clock running ahead would hide a message sent just after the
+    // delete. The inbox then skips the thread until a newer message, and the
+    // chat only shows the caller messages after it. Deleting again moves the
+    // cut-off up.
+    async hideFor(conversationId: number, userId: number): Promise<boolean> {
+        const { rowCount } = await pool.query(`
+            UPDATE conversations
+            SET buyer_hidden_at  = CASE WHEN buyer_id  = $2 THEN GREATEST($3::timestamptz, last_message_at) ELSE buyer_hidden_at END,
+                seller_hidden_at = CASE WHEN seller_id = $2 THEN GREATEST($3::timestamptz, last_message_at) ELSE seller_hidden_at END
+            WHERE conversation_id = $1 AND (buyer_id = $2 OR seller_id = $2)
+        `, [conversationId, userId, new Date().toISOString()]);
+        return (rowCount ?? 0) > 0;
     },
 
     async parties(conversationId: number): Promise<{ buyer_id: number; seller_id: number; product_id: number | null } | undefined> {

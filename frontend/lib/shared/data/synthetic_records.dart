@@ -1,5 +1,6 @@
 import 'api_request.dart';
 import 'listing_options.dart';
+import 'seller_stats.dart';
 import 'trip_estimate.dart';
 
 /// Synthetic notification shown while the notification API is unavailable.
@@ -79,8 +80,11 @@ class SyntheticListingRecord {
     this.allowsDelivery = true,
     this.sellerRating,
     this.sellerReviewCount = 0,
+    this.produceRating,
+    this.produceReviewCount = 0,
     this.sellerPhotoUrl,
     this.tripEstimate,
+    this.sellerStats,
   });
 
   factory SyntheticListingRecord.fromJson(Map<String, dynamic> json) {
@@ -115,8 +119,11 @@ class SyntheticListingRecord {
       allowsDelivery: json['allows_delivery'] != false,
       sellerRating: (json['seller_rating'] as num?)?.toDouble(),
       sellerReviewCount: (json['seller_review_count'] as num?)?.toInt() ?? 0,
+      produceRating: (json['produce_rating'] as num?)?.toDouble(),
+      produceReviewCount: (json['produce_review_count'] as num?)?.toInt() ?? 0,
       sellerPhotoUrl: resolveMediaUrl(json['seller_photo']?.toString()),
       tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
+      sellerStats: SellerStats.fromJson(json['seller_stats']),
       date: createdAt == null ? 'Recently posted' : 'Posted ${createdAt.month}/${createdAt.day}/${createdAt.year}',
       groups: <String>[json['category']?.toString() ?? 'produce'],
       latitude: (json['latitude'] as num?)?.toDouble(),
@@ -163,9 +170,19 @@ class SyntheticListingRecord {
   final double? sellerRating;
   final int sellerReviewCount;
 
+  /// The seller's rating from buyers of this crop (all their listings of
+  /// it), shown under their name on the listing page. Only on a listing
+  /// fetched on its own.
+  final double? produceRating;
+  final int produceReviewCount;
+
   /// About how far the seller is from the signed-in buyer. Only on a listing
   /// fetched by itself, and null without an address on either side.
   final TripEstimate? tripEstimate;
+
+  /// Member since, completed deals and reply time for "Sold By". Only on a
+  /// listing fetched by itself.
+  final SellerStats? sellerStats;
 
   /// The seller's profile photo; null when they have none.
   final String? sellerPhotoUrl;

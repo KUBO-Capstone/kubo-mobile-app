@@ -257,5 +257,35 @@ void main() {
       expect(find.byTooltip('Zoom in'), findsOneWidget);
       expect(find.byTooltip('Zoom out'), findsOneWidget);
     });
+
+    testWidgets('a long region name ends in an ellipsis instead of overflowing', (tester) async {
+      const barmm = 'Bangsamoro Autonomous Region in Muslim Mindanao';
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await FakeApi().run(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MarketPriceMap(
+                areas: const [],
+                regionNames: const ['NCR', barmm],
+                selectedRegionName: barmm,
+                selectedArea: null,
+                onRegionChanged: (_) {},
+                onAreaSelected: (_) {},
+                infoCard: null,
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      });
+
+      expect(tester.takeException(), isNull);
+      final label = tester.widget<Text>(find.text(barmm).hitTestable());
+      expect(label.overflow, TextOverflow.ellipsis);
+      expect(label.maxLines, 1);
+    });
   });
 }

@@ -261,7 +261,11 @@ class _RegionDropdown extends StatelessWidget {
                 children: [
                   const Icon(Icons.location_on_outlined, size: 16, color: AppColors.black),
                   const SizedBox(width: 6),
-                  Text(label),
+                  // Long names ("Bangsamoro Autonomous Region in Muslim
+                  // Mindanao") end in an ellipsis before the arrow.
+                  Expanded(
+                    child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+                  ),
                 ],
               ),
           ],

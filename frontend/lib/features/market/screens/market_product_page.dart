@@ -7,6 +7,7 @@ import '../providers/market_product_controller.dart';
 import '../widgets/market_price_map.dart';
 import '../widgets/market_price_table.dart';
 import '../widgets/market_summary_card.dart';
+import '../widgets/region_markets_sheet.dart';
 import '../widgets/market_view_pill.dart';
 
 /// One product's price per area (PPA 3–6): a summary card and a region /
@@ -143,11 +144,12 @@ class _MarketProductPageState extends State<MarketProductPage> {
             child: Text('No area prices recorded yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
           ),
         // One row per region: the average across its monitored markets, and
-        // how many markets that is. The per-market prices are on the map.
+        // how many markets that is. Tapping the count lists those markets.
         for (final area in product.areas)
           MarketTableRow(
             leading: area.region,
             secondary: '${area.sampleSize} ${area.sampleSize == 1 ? 'market' : 'markets'}',
+            onSecondaryTap: () => showRegionMarketsSheet(context, product: product, region: area),
             price: area.avgPrice,
             unit: area.unit,
             changePct: area.changePct,

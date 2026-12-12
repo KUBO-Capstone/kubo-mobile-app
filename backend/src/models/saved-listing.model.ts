@@ -25,6 +25,11 @@ export const SavedListingModel = {
         return rows.map((row) => Number(row.product_id));
     },
 
+    async isSaved(userId: number, productId: number): Promise<boolean> {
+        const { rowCount } = await pool.query(`SELECT 1 FROM saved_listings WHERE user_id = $1 AND product_id = $2`, [userId, productId]);
+        return (rowCount ?? 0) > 0;
+    },
+
     // Idempotent: saving twice is a no-op thanks to UNIQUE (user_id, product_id).
     async save(userId: number, productId: number): Promise<void> {
         await pool.query(`INSERT INTO saved_listings (user_id, product_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [userId, productId]);

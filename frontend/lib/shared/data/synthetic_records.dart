@@ -60,6 +60,7 @@ class SyntheticListingRecord {
     this.description = 'No description available.',
     this.date = 'No date available',
     this.numLikes = 0,
+    this.savedByViewer,
     this.groups = const <String>[],
     this.latitude,
     this.longitude,
@@ -125,6 +126,8 @@ class SyntheticListingRecord {
       tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
       sellerStats: SellerStats.fromJson(json['seller_stats']),
       date: createdAt == null ? 'Recently posted' : 'Posted ${createdAt.month}/${createdAt.day}/${createdAt.year}',
+      numLikes: (json['like_count'] as num?)?.toInt() ?? 0,
+      savedByViewer: json['saved_by_viewer'] is bool ? json['saved_by_viewer'] as bool : null,
       groups: <String>[json['category']?.toString() ?? 'produce'],
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
@@ -214,8 +217,21 @@ class SyntheticListingRecord {
   /// Date or freshness label relative to the listing post.
   final String date;
 
-  /// Number of users who liked the listing.
+  /// Number of users who liked (saved) the listing.
   final int numLikes;
+
+  /// Whether [numLikes] counts the viewer's own save. Only the single
+  /// listing (`GET /products/:id`) says; null everywhere else.
+  final bool? savedByViewer;
+
+  /// [numLikes] with the viewer's heart as it is now ([savedNow]), so the
+  /// count moves as they tap it. Unchanged when [savedByViewer] is unknown.
+  int likesWith({required bool savedNow}) {
+    final savedThen = savedByViewer;
+    if (savedThen == null || savedThen == savedNow) return numLikes;
+    if (savedNow) return numLikes + 1;
+    return numLikes > 0 ? numLikes - 1 : 0;
+  }
 
   /// List of product categories such as grains, fruits, or vegetables.
   final List<String> groups;

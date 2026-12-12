@@ -1,7 +1,38 @@
 import { Request, Response } from "express";
+import { isRowId } from "#database/pg";
+import { marketCity } from "#market/market-areas";
 import { CLASSIFICATIONS, MarketClassification, MarketModel } from "#models/market.model";
+import { MarketAnswer, marketService, usesMarketService } from "#services/market-service";
 
 // Read-only reference data; no identity involved, so nothing to trust here.
+//
+// Prices come from the kubo-market-price service when MARKET_SERVICE_URL is
+// set, otherwise from Kubo's own market tables. Never from both: the two
+// number their products differently, so when the service fails the answer is
+// its 503, not MarketModel's.
+
+const send = (res: Response, { status, body }: MarketAnswer): void => {
+    res.status(status).json(body);
+};
+
+type Row = Record<string, unknown>;
+const isRow = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The service sends each market's name but not its city. Add the city Kubo
+// knows (NCR's markets, market-areas.ts), as MarketModel does, so the app can
+// group a region's markets by city. The rest of the body is left as sent.
+const withMarketCities = (answer: MarketAnswer): MarketAnswer => {
+    const body = answer.body;
+    if (answer.status !== 200 || !isRow(body) || !isRow(body.data) || !Array.isArray(body.data.markets)) return answer;
+    const markets = body.data.markets.map((market: unknown) => {
+        if (!isRow(market) || market.city !== undefined) return market;
+        const { region, province_city: name } = market;
+        return { ...market, city: typeof region === 'string' && typeof name === 'string' ? marketCity(region, name) : null };
+    });
+    return { status: 200, body: { ...body, data: { ...body.data, markets } } };
+};
+
+const productNotFound: MarketAnswer = { status: 404, body: { success: false, message: 'Market product not found' } };
 
 export const getMarketProducts = async (req: Request, res: Response): Promise<void> => {
     const query = typeof req.query.q === 'string' ? req.query.q : '';
@@ -10,13 +41,22 @@ export const getMarketProducts = async (req: Request, res: Response): Promise<vo
         res.status(400).json({ success: false, message: `classification must be one of: ${CLASSIFICATIONS.join(', ')}` });
         return;
     }
+    if (usesMarketService()) {
+        send(res, await marketService.listProducts(query, raw));
+        return;
+    }
     res.json({ success: true, data: await MarketModel.listProducts(query, raw ? (raw as MarketClassification) : undefined) });
 };
 
 export const getMarketProduct = async (req: Request, res: Response): Promise<void> => {
-    const product = await MarketModel.findProduct(Number(req.params.id));
+    const productId = Number(req.params.id);
+    if (usesMarketService()) {
+        send(res, isRowId(productId) ? withMarketCities(await marketService.findProduct(productId)) : productNotFound);
+        return;
+    }
+    const product = await MarketModel.findProduct(productId);
     if (!product) {
-        res.status(404).json({ success: false, message: 'Market product not found' });
+        send(res, productNotFound);
         return;
     }
     res.json({ success: true, data: product });
@@ -32,10 +72,42 @@ export const getMarketReference = async (req: Request, res: Response): Promise<v
         res.status(400).json({ success: false, message: 'crop is required' });
         return;
     }
+    if (usesMarketService()) {
+        send(res, await marketService.findReference(crop, region));
+        return;
+    }
     const reference = await MarketModel.findReference(crop, region);
     if (!reference) {
         res.status(404).json({ success: false, message: 'No market reference price for this crop' });
         return;
     }
     res.json({ success: true, data: reference });
+};
+
+// DA markets and what each prices today. Only the service knows markets by
+// code: Kubo's own tables (the rollback) list none, so without it the list
+// is empty and every market is not found.
+
+// Codes look like 'mkt:130000000:quinta-market'. Anything far longer is not
+// one, and is not worth a request or a cache entry.
+const MAX_MARKET_CODE = 200;
+const marketNotFound: MarketAnswer = { status: 404, body: { success: false, message: 'Market not found' } };
+
+export const getMarkets = async (req: Request, res: Response): Promise<void> => {
+    const region = typeof req.query.region === 'string' ? req.query.region : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    if (!usesMarketService()) {
+        res.json({ success: true, data: [] });
+        return;
+    }
+    send(res, await marketService.listMarkets(region, q));
+};
+
+export const getMarket = async (req: Request, res: Response): Promise<void> => {
+    const code = typeof req.params.code === 'string' ? req.params.code.trim() : '';
+    if (!usesMarketService() || !code || code.length > MAX_MARKET_CODE) {
+        send(res, marketNotFound);
+        return;
+    }
+    send(res, await marketService.findMarket(code));
 };

@@ -1,7 +1,7 @@
 import { PoolClient } from "pg";
 import { withTransaction } from "#database/pg";
 import { DA_CATEGORIES, DA_REGIONS, DaCategory, DaPriceTable, DaRegion, fetchPriceTable } from "#market/bantay-presyo";
-import { MARKET_AREAS, REGION_CENTROIDS, displayMarketName } from "#market/market-areas";
+import { REGION_CENTROIDS, displayMarketName, marketArea } from "#market/market-areas";
 
 // Turns DA Bantay Presyo tables into market_prices rows.
 //
@@ -186,7 +186,7 @@ export async function storePriceTable(table: DaPriceTable, created: { count: num
             });
             regionRows += 1;
             for (const { market, price } of priced) {
-                const area = MARKET_AREAS[market];
+                const area = marketArea(table.region.region, market);
                 const provinceCity = displayMarketName(market);
                 prices.set(`${productId}|${provinceCity}`, {
                     productId,

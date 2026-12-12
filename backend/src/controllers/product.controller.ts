@@ -20,6 +20,7 @@ import { tripBetween } from "#services/trip-estimate";
 import { PlaceModel } from "#models/place.model";
 import { ReviewModel } from "#models/review.model";
 import { SellerStatsModel } from "#models/seller-stats.model";
+import { SavedListingModel } from "#models/saved-listing.model";
 import { parseFeedCursor } from "#services/feed-cursor";
 import { rankSimilar } from "#services/similar-listings";
 
@@ -237,10 +238,13 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
         : null;
     // The grower's rating for this produce, shown under their name on the
     // listing; seller_rating is from buyers of anything they sell.
-    const [produce, sellerStats] = await Promise.all([
+    const [produce, sellerStats, savedByViewer] = await Promise.all([
         ReviewModel.produceSummaryFor(product.seller_id, product.crop_name),
         // Trust signals under "Sold By"; only on the single listing.
         SellerStatsModel.forSeller(product.seller_id),
+        // Whether like_count includes the viewer's own save, so the page can
+        // move the count as they tap the heart. A guest has saved nothing.
+        viewerId ? SavedListingModel.isSaved(viewerId, product.product_id) : false,
     ]);
     res.json({
         success: true,
@@ -250,6 +254,7 @@ export const getProduct = async (req: Request, res: Response): Promise<void> => 
             produce_rating: produce.average,
             produce_review_count: produce.count,
             seller_stats: sellerStats ?? null,
+            saved_by_viewer: savedByViewer,
         },
     });
 };

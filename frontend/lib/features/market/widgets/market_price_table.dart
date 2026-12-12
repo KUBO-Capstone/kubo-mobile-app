@@ -88,6 +88,7 @@ class MarketTableHeader extends StatelessWidget {
 
 /// One table row. [leading] is the first column (a name, or a region), then
 /// [secondary] (group, or province/city), then price, unit and trend.
+/// [onSecondaryTap] makes the second column a link of its own.
 class MarketTableRow extends StatelessWidget {
   const MarketTableRow({
     super.key,
@@ -97,6 +98,7 @@ class MarketTableRow extends StatelessWidget {
     required this.unit,
     required this.changePct,
     this.onTap,
+    this.onSecondaryTap,
   });
 
   final String leading;
@@ -105,6 +107,7 @@ class MarketTableRow extends StatelessWidget {
   final String unit;
   final double? changePct;
   final VoidCallback? onTap;
+  final VoidCallback? onSecondaryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -133,13 +136,35 @@ class MarketTableRow extends StatelessWidget {
             ),
             Expanded(
               flex: _flexes[1],
-              child: Text(
-                secondary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.gray, fontSize: 10),
-              ),
+              child: onSecondaryTap == null
+                  ? Text(
+                      secondary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.gray, fontSize: 10),
+                    )
+                  : InkWell(
+                      onTap: onSecondaryTap,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        // A taller target than the 10 pt text alone.
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          secondary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.green,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppColors.green,
+                          ),
+                        ),
+                      ),
+                    ),
             ),
             Expanded(
               flex: _flexes[2],

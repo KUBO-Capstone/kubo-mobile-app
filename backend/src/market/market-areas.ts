@@ -78,6 +78,23 @@ export const MARKET_AREAS: Record<string, MarketArea> = {
     'SUKI MARKET': { city: 'Quezon City', latitude: 14.6605, longitude: 121.0455 },
 };
 
+// The region MARKET_AREAS covers. Names like "POBLACION PUBLIC MARKET" or
+// "FARMERS MARKET" recur across the country, so a market elsewhere with the
+// same name must not get an NCR city or pin.
+const MARKET_AREAS_REGION = 'NCR';
+
+// Where a market is, from its region (short label, 'NCR') and its name as DA
+// prints it or as either backend stores it (displayMarketName's title case).
+// Undefined when the market is not listed above.
+export function marketArea(region: string, name: string): MarketArea | undefined {
+    return region === MARKET_AREAS_REGION ? MARKET_AREAS[name.toUpperCase()] : undefined;
+}
+
+// The city a market is in, or null when not known. DA itself never says.
+export function marketCity(region: string, name: string): string | null {
+    return marketArea(region, name)?.city ?? null;
+}
+
 // Title-cases DA's shouting header ("MUTYA NG PASIG MEGA MARKET" ->
 // "Mutya ng Pasig Mega Market") for display; the lookup above stays upper.
 export function displayMarketName(raw: string): string {

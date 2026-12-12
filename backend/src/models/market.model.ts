@@ -212,7 +212,7 @@ function toArea(row: PriceRow, unit: string, changePct: number | null): MarketAr
         region_name: row.region_name,
         area_type: row.area_type,
         province_city: row.province_city,
-        city: row.area_type === 'market' ? marketCity(row.province_city) : null,
+        city: row.area_type === 'market' ? marketCity(row.region, row.province_city) : null,
         latitude: row.latitude,
         longitude: row.longitude,
         avg_price: row.avg_price,

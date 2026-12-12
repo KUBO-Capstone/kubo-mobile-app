@@ -264,13 +264,17 @@ describe("/api/market routes", () => {
             success: true,
             data: {
                 market_product_id: 5, areas: [{ region: "NCR", area_type: "region", province_city: "" }],
-                markets: [market("Quinta Market"), market("Taguig People's Market"), market("Angeles City Market"), market("Suki Market", { city: "From the service" })],
+                markets: [
+                    market("Quinta Market"), market("Taguig People's Market"), market("Angeles City Market"), market("Suki Market", { city: "From the service" }),
+                    // Same name as a Makati market, but not in NCR.
+                    market("Poblacion Public Market", { region: "Region III" }),
+                ],
                 series_areas: [],
             },
         });
         const { status, body } = await get("/products/5");
         assert.equal(status, 200);
-        assert.deepEqual(body.data.markets.map((m: { city: unknown }) => m.city), ["Manila", "Taguig", null, "From the service"]);
+        assert.deepEqual(body.data.markets.map((m: { city: unknown }) => m.city), ["Manila", "Taguig", null, "From the service", null]);
         assert.deepEqual(body.data.areas, [{ region: "NCR", area_type: "region", province_city: "" }]);
         assert.deepEqual(body.data.series_areas, []);
     });

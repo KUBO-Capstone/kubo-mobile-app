@@ -26,7 +26,8 @@ const withMarketCities = (answer: MarketAnswer): MarketAnswer => {
     if (answer.status !== 200 || !isRow(body) || !isRow(body.data) || !Array.isArray(body.data.markets)) return answer;
     const markets = body.data.markets.map((market: unknown) => {
         if (!isRow(market) || market.city !== undefined) return market;
-        return { ...market, city: typeof market.province_city === 'string' ? marketCity(market.province_city) : null };
+        const { region, province_city: name } = market;
+        return { ...market, city: typeof region === 'string' && typeof name === 'string' ? marketCity(region, name) : null };
     });
     return { status: 200, body: { ...body, data: { ...body.data, markets } } };
 };

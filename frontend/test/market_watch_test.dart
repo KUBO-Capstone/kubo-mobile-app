@@ -122,5 +122,48 @@ void main() {
       expect(find.text('Market not found'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
+
+    testWidgets('a failed refresh says so and keeps the prices; the next good one clears it', (tester) async {
+      const code = 'mkt:130000000:paco-market';
+      Object? answer = {
+        'area_code': code,
+        'name': 'Paco Market',
+        'region_name': 'National Capital Region',
+        'as_of': '2026-12-03',
+        'commodities': [
+          {'market_product_id': 4, 'name': 'Ampalaya', 'category': 'Lowland Vegetables', 'unit_measurement': 'kg', 'price': 80},
+        ],
+      };
+      final good = answer;
+      final api = FakeApi({'GET /market/markets/${Uri.encodeComponent(code)}': (_) => answer});
+      Future<void> pullToRefresh() async {
+        // What a pull down does: the indicator runs the page's onRefresh.
+        await api.run(() async {
+          final refreshed = tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+          await tester.pumpAndSettle();
+          await refreshed;
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await api.run(() async {
+        await tester.pumpWidget(const MaterialApp(home: MarketDetailPage(code: code, marketName: 'Paco Market')));
+        await tester.pump(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Ampalaya'), findsOneWidget);
+
+      answer = FakeApi.refused(503, 'Market prices are loading. Please try again in a minute.');
+      await pullToRefresh();
+      expect(api.requests, hasLength(2));
+      expect(find.text("Couldn't refresh: Market prices are loading. Please try again in a minute."), findsOneWidget);
+      expect(find.text('Ampalaya'), findsOneWidget);
+
+      answer = good;
+      await pullToRefresh();
+      expect(api.requests, hasLength(3));
+      expect(find.textContaining("Couldn't refresh"), findsNothing);
+      expect(find.text('Ampalaya'), findsOneWidget);
+    });
   });
 }

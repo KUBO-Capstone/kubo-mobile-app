@@ -65,5 +65,15 @@
 	</array>
 	<key>UIStatusBarHidden</key>
 	<false/>
+	<!-- Shown when iOS asks for permission; without them it refuses the request.
+	     Keep them in step with the Privacy Policy (backend/legal/privacy-policy.md). -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Kubo uses your location only when you tap "Use my location", to show listings near you. It is not saved to your account.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kubo uses the camera when you take a photo or video for a listing, a chat, a review or a handover.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kubo opens your photos so you can choose pictures or videos for a listing, a chat, a review or your profile. It only uses the ones you pick.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Kubo uses the microphone only while you record a video for a chat or a review.</string>
 </dict>
 </plist>

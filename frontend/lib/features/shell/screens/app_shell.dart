@@ -4,6 +4,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../explore/screens/explore_page.dart';
+import '../../legal/screens/legal_update_page.dart';
+import '../../login/services/auth_service.dart';
 import '../../market/screens/market_page.dart';
 import '../../notification/services/notification_router.dart';
 import '../../profile/screens/profile_page.dart';
@@ -119,8 +121,19 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  // Until the account has accepted the current Terms and Privacy Policy
+  // (the server's needs_legal_acceptance, on every sign-in and session
+  // check), the app shows only the page that asks for it.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: AuthService.currentUserListenable,
+      builder: (context, user, _) =>
+          user?['needs_legal_acceptance'] == true ? const LegalUpdatePage() : _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     final current = _controller.current;
     _pages.putIfAbsent(current, () => _buildTab(current));
     return PopScope(

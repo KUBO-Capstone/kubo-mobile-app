@@ -145,6 +145,17 @@ user_follows
   CHECK follower_id <> followee_id
   Follower / following counts are counted from here, never stored.
 
+legal_acceptances   (migration 014)
+-----------------
+  acceptance_id  integer      PK identity
+  user_id        integer      NN FK -> users.user_id (CASCADE)
+  version        varchar(32)  NN   backend/legal/legal.json "version" that was accepted
+  context        varchar(20)  NN   'sign_up' | 'google_sign_up' | 'update'
+  accepted_at    timestamptz  NN =now()
+  Proof of agreement to the Terms of Service and Privacy Policy: one row per
+  acceptance, never updated. A user with no row for the current version is
+  asked again (needs_legal_acceptance). anonymize_user() keeps the rows.
+
 
 LISTINGS
 ========

@@ -7,6 +7,7 @@ import { pool } from "./database/pg";
 import { scheduleMarketImport } from "./market/market-import";
 import { queuePlaceLookups } from "./services/geocoding.service";
 import { checkAuthSecret } from "./utils/token";
+import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -18,6 +19,12 @@ async function start(): Promise<void> {
     // Outside development, a missing or weak AUTH_SECRET stops here: tokens
     // signed with it could be forged. See utils/token.ts.
     checkAuthSecret();
+    // The Privacy Policy must say who runs Kubo and how to reach them; until
+    // backend/legal/legal.json does, it shows "[to be filled in: ...]".
+    const missing = missingOperatorDetails();
+    if (missing.length > 0) {
+        console.warn(`The Terms and Privacy Policy are missing ${missing.join(', ')}. Fill them in backend/legal/legal.json before going live.`);
+    }
     const pending = await pendingMigrations();
     if (pending.length > 0) {
         throw new Error(`Postgres ${process.env.PGDATABASE} is missing migrations ${pending.join(', ')}. Run: npm run db:migrate`);

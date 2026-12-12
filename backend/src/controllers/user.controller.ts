@@ -10,7 +10,7 @@ import { passwordPolicyError } from "#utils/password-policy";
 import { normalizeNameCase } from "#utils/text-format";
 import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
-import { issueSessionToken } from "#services/session.service";
+import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
@@ -41,6 +41,12 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     const lastName = normalizeNameCase(last_name);
     if (!firstName || !lastName) {
         res.status(400).json({ success: false, message: "All account and address fields are required" });
+        return;
+    }
+    // The form's "I agree to the Terms of Service and Privacy Policy" box,
+    // which starts unticked. Recorded with the account (legal_acceptances).
+    if (req.body.accepted_terms !== true) {
+        res.status(400).json({ success: false, message: "Please agree to the Terms of Service and Privacy Policy to create an account" });
         return;
     }
     // The same rules the sign-up form ticks off as the password is typed.
@@ -94,9 +100,8 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         }
         throw error;
     }
-    const { password_hash: _passwordHash, ...safeUser } = user;
     // Registering signs the user in, same as login.
-    res.status(201).json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
+    res.status(201).json({ success: true, data: await signedInAnswer(user) });
 };
 
 const fullPrivacy: ProfilePrivacy = { public_profile: true, show_bio: true, show_contact_number: true, show_location: true, show_follow_lists: true };
@@ -296,6 +301,43 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
     }
     disconnectUser(userId);
     res.json({ success: true, data: { message: 'Password updated successfully', token: signToken(userId, user.role, tokenVersion) } });
+};
+
+// Deleting the signed-in account, as Account Settings > Delete Account does
+// and the Privacy Policy promises. Asks for the password again (or, for a
+// Google-only account, the word DELETE), so a session left open on someone
+// else's phone cannot do it. Refused while orders are still in progress.
+export const deleteAccount = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    const userId = Number(req.params.id);
+    const user = await UserModel.findById(userId);
+    if (!user) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    if (user.password_hash !== '') {
+        const password = typeof req.body?.password === 'string' ? req.body.password : '';
+        if (!(await verifyPassword(password, user.password_hash))) {
+            res.status(401).json({ success: false, message: 'Password is incorrect' });
+            return;
+        }
+    } else if (req.body?.confirm !== 'DELETE') {
+        res.status(400).json({ success: false, message: 'Type DELETE to confirm' });
+        return;
+    }
+    if (await UserModel.openOrderCount(userId) > 0) {
+        res.status(409).json({ success: false, message: 'You have orders still in progress. Finish or cancel them before deleting your account.' });
+        return;
+    }
+    const deleted = await UserModel.deleteAccount(userId);
+    if (!deleted) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    // Tokens of a deleted account are refused from now on; live chat
+    // connections are closed here.
+    disconnectUser(userId);
+    if (deleted.profilePhotoUrl) void deleteStoredImage(deleted.profilePhotoUrl, 'profiles');
+    res.json({ success: true, data: { message: 'Your account has been deleted.' } });
 };
 
 // The photo is already checked and in S3 (receiveImages in user.routes.ts).

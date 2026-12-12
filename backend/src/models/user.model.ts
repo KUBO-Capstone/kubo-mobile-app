@@ -1,6 +1,7 @@
 import { isRowId, isUniqueViolation, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
 import { hashPassword } from "#utils/password";
+import { LegalModel } from "#models/legal.model";
 import type { GoogleIdentity, GoogleUserStore } from "#services/google-auth.service";
 
 export type UserRole = 'farmer' | 'consumer' | 'admin';
@@ -197,7 +198,35 @@ export const UserModel = {
                 [createdUser.user_id, address_id]);
             const { rows } = await client.query('UPDATE users SET preferred_address_id = $1 WHERE user_id = $2 RETURNING *',
                 [address_id, createdUser.user_id]);
+            // The sign-up form's required "I agree" box; createUser refuses without it.
+            await LegalModel.recordAcceptance(createdUser.user_id, 'sign_up', client);
             return mapUser(rows[0]);
+        });
+    },
+
+    // Orders still to be handed over or received. An account is not deleted
+    // while it has any: the other side of the deal would be left waiting.
+    openOrderCount: async (userId: number): Promise<number> => {
+        const { rows } = await pool.query<{ total: number }>(`
+            SELECT COUNT(*) AS total FROM orders
+            WHERE (buyer_id = $1 OR seller_id = $1) AND order_status IN ('pending', 'in transit')
+        `, [userId]);
+        return rows[0].total;
+    },
+
+    // Deleting an account: anonymize_user() (database/migrations) removes
+    // everything personal and keeps the records other people rely on, as
+    // the Privacy Policy describes (backend/legal/privacy-policy.md, section
+    // 8). Returns the profile photo it unlinked, for the caller to remove
+    // from S3, or undefined if there was no such account.
+    deleteAccount: async (userId: number): Promise<{ profilePhotoUrl: string | null } | undefined> => {
+        return withTransaction(async (client) => {
+            const { rows } = await client.query<{ profile_photo_key: string | null }>(
+                'SELECT profile_photo_key FROM users WHERE user_id = $1 AND deleted_at IS NULL FOR UPDATE', [userId]);
+            if (!rows[0]) return undefined;
+            await client.query('SELECT anonymize_user($1)', [userId]);
+            const key = rows[0].profile_photo_key;
+            return { profilePhotoUrl: typeof key === 'string' ? fromMediaColumn(key) : null };
         });
     },
 
@@ -226,14 +255,19 @@ export const UserModel = {
         // No password (an empty hash, which verifyPassword always rejects)
         // and no contact number or address yet: the user adds those from
         // Edit Profile, which asks for a contact number on save.
+        // resolveGoogleUser only creates one once the person has agreed to the
+        // Terms and Privacy Policy, which is recorded with the account.
         createGoogleUser: async (identity: GoogleIdentity): Promise<User | undefined> => {
             try {
-                const { rows } = await pool.query(`
-                    INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type, google_sub)
-                    VALUES ($1, $2, $3, '', '', 'consumer', '', '', '', $4)
-                    RETURNING *
-                `, [identity.firstName, identity.lastName, identity.email, identity.sub]);
-                return mapUser(rows[0]);
+                return await withTransaction(async (client) => {
+                    const { rows } = await client.query(`
+                        INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type, google_sub)
+                        VALUES ($1, $2, $3, '', '', 'consumer', '', '', '', $4)
+                        RETURNING *
+                    `, [identity.firstName, identity.lastName, identity.email, identity.sub]);
+                    await LegalModel.recordAcceptance(rows[0].user_id as number, 'google_sign_up', client);
+                    return mapUser(rows[0]);
+                });
             } catch (error) {
                 // Same email or Google account created by a request alongside this one.
                 if (isUniqueViolation(error)) return undefined;

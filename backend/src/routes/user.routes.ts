@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getUsers, createUser, addUserAddress, addFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser, getFollowers, getFollowing } from "#controllers/user.controller";
+import { getUsers, createUser, deleteAccount, addUserAddress, addFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser, getFollowers, getFollowing } from "#controllers/user.controller";
 import { getUserReviews } from "#controllers/review.controller";
 import { getEarnings } from "#controllers/earnings.controller";
 import { getFulfillment, updateFulfillment } from "#controllers/fulfillment.controller";
@@ -49,5 +49,7 @@ router.patch('/:id/preferred-address', requireAuth, requireOwner, choosePreferre
 router.post('/:id/farm-address', requireAuth, requireOwner, addFarmAddress);
 router.put('/:id/farm-address', requireAuth, requireOwner, addFarmAddress);
 router.patch('/:id/password', requireAuth, requireOwner, passwordChangeLimiter, changePassword);
+// Wrong passwords here count with those for a password change.
+router.delete('/:id', requireAuth, requireOwner, passwordChangeLimiter, deleteAccount);
 
 export default router;

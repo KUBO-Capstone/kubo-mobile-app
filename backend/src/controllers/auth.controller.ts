@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { UserModel } from "#models/user.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
-import { issueSessionToken } from "#services/session.service";
+import { signedInAnswer } from "#services/session.service";
 import { GoogleAccountError, GoogleIdentity, googleClientIds, resolveGoogleUser, verifyGoogleIdToken } from "#services/google-auth.service";
 
 // The signed-in user behind a saved token, in the same shape login answers
@@ -17,8 +17,7 @@ export const me = async (_req: Request, res: Response): Promise<void> => {
 		res.status(404).json({ success: false, message: "User not found" });
 		return;
 	}
-	const { password_hash: _passwordHash, ...safeUser } = user;
-	res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
+	res.json({ success: true, data: await signedInAnswer(user) });
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
@@ -35,9 +34,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 		return;
 	}
 
-	const { password_hash: _passwordHash, ...safeUser } = user;
 	// The token rides along on the user row; the app strips it into its session.
-	res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
+	res.json({ success: true, data: await signedInAnswer(user) });
 };
 
 // Sign in with Google. The app sends the ID token Google's sign-in on the
@@ -68,12 +66,14 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
 	}
 
 	try {
-		const user = await resolveGoogleUser(identity, UserModel.google);
-		const { password_hash: _passwordHash, ...safeUser } = user;
-		res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
+		// A first Google sign-in creates an account, which needs the Terms and
+		// Privacy Policy agreed to; see resolveGoogleUser.
+		const acceptedTerms = req.body?.accepted_terms === true || req.body?.accepted_terms === "true";
+		const user = await resolveGoogleUser(identity, UserModel.google, { acceptedTerms });
+		res.json({ success: true, data: await signedInAnswer(user) });
 	} catch (error) {
 		if (error instanceof GoogleAccountError) {
-			res.status(error.status).json({ success: false, message: error.message });
+			res.status(error.status).json({ success: false, message: error.message, ...(error.code ? { code: error.code } : {}) });
 			return;
 		}
 		throw error;

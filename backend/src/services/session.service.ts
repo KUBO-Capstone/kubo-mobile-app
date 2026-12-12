@@ -1,4 +1,5 @@
-import { UserModel } from "#models/user.model";
+import { LegalModel } from "#models/legal.model";
+import { User, UserModel } from "#models/user.model";
 import { signToken, TokenPayload, verifyToken } from "#utils/token";
 
 // Sessions are signed tokens (utils/token.ts) that the server keeps no list
@@ -17,6 +18,19 @@ export async function isSessionCurrent(payload: TokenPayload): Promise<boolean> 
 export async function authenticate(token: unknown): Promise<number | undefined> {
     const payload = typeof token === 'string' && token ? verifyToken(token) : undefined;
     return payload && (await isSessionCurrent(payload)) ? payload.sub : undefined;
+}
+
+/**
+ * What login, sign-up, Google sign-in and GET /auth/me answer with: the
+ * user's own row (no password hash), a fresh token, whether they still have
+ * to accept the current Terms and Privacy Policy (the app then asks before
+ * anything else), and whether the account has a password at all (a
+ * Google-only one does not).
+ */
+export async function signedInAnswer(user: User): Promise<Record<string, unknown>> {
+    const { password_hash: passwordHash, ...ownRow } = user;
+    const [token, needsLegalAcceptance] = await Promise.all([issueSessionToken(user), LegalModel.needsAcceptance(user.user_id)]);
+    return { ...ownRow, token, needs_legal_acceptance: needsLegalAcceptance, has_password: passwordHash !== '' };
 }
 
 /** A token for a user who just proved who they are (login, sign-up) or holds a good one (GET /auth/me). */

@@ -234,5 +234,23 @@ class ProfileService {
     }
   }
 
+  /// Deletes the signed-in account for good (the server anonymizes it; see
+  /// the Privacy Policy). Confirmed with [password], or for an account with
+  /// no password, [typedConfirmation] = 'DELETE'. Throws with the server's
+  /// message: a wrong password, or orders still in progress.
+  Future<void> deleteAccount(int userId, {String? password, String? typedConfirmation}) async {
+    final response = await sendRequest(
+      () => _client.delete(
+        Uri.parse('${ApiConfig.baseUrl}/users/$userId'),
+        headers: {'Content-Type': 'application/json', ..._authHeaders},
+        body: jsonEncode({
+          if (password != null) 'password': password,
+          if (typedConfirmation != null) 'confirm': typedConfirmation,
+        }),
+      ),
+    );
+    readData(response);
+  }
+
   void dispose() => _client.close();
 }

@@ -4,6 +4,7 @@ import routes from "./routes";
 import { errorHandler } from "./middleware/error.middleware";
 import { exposeMediaUrls } from "./middleware/media.middleware";
 import { ipLimiter, userLimiter } from "./middleware/rateLimiter";
+import { getLegalPage } from "./controllers/legal.controller";
 
 const app: Application = express();
 
@@ -34,6 +35,10 @@ app.use(express.json());
 // can load straight from the bucket (or MEDIA_BASE_URL).
 app.use(exposeMediaUrls);
 app.use("/api", routes);
+// The Terms of Service, Privacy Policy and account-deletion instructions as
+// public web pages: the URLs to give the app stores. See legal/legal-documents.ts.
+app.get("/legal", (_req, res) => { res.redirect(302, "/legal/privacy"); });
+app.get("/legal/:slug", getLegalPage);
 app.use(errorHandler);
 
 export default app;

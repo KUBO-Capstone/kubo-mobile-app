@@ -4,7 +4,10 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
+import '../../legal/screens/legal_document_page.dart';
+import '../../legal/services/legal_service.dart';
 import '../../login/services/auth_service.dart';
+import '../widgets/delete_account_flow.dart';
 import 'edit_profile_page.dart';
 import 'change_password_page.dart';
 import 'fulfillment_settings_page.dart';
@@ -226,6 +229,21 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             ),
           ),
           const SizedBox(height: 24),
+          const Text('Legal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          const SizedBox(height: 8),
+          _SettingsTile(
+            icon: Icons.description_outlined,
+            title: 'Terms of Service',
+            subtitle: 'The rules for buying and selling on Kubo',
+            onTap: () => LegalDocumentPage.open(context, LegalDoc.terms),
+          ),
+          _SettingsTile(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy Policy',
+            subtitle: 'What we collect, who sees it, and your rights',
+            onTap: () => LegalDocumentPage.open(context, LegalDoc.privacy),
+          ),
+          const SizedBox(height: 24),
           const Text('Session', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
@@ -233,6 +251,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             title: 'Log Out',
             subtitle: 'End this session on this device',
             onTap: widget.onLogout,
+            destructive: true,
+          ),
+          _SettingsTile(
+            icon: Icons.delete_forever_outlined,
+            title: 'Delete Account',
+            subtitle: 'Permanently delete your account and personal information',
+            onTap: () => confirmAndDeleteAccount(context),
             destructive: true,
           ),
           const SizedBox(height: 24),

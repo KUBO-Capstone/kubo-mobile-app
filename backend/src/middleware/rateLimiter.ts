@@ -1,4 +1,4 @@
-import { Request } from "express";
+import { Request, RequestHandler } from "express";
 import { ipKeyGenerator, Options, rateLimit, RateLimitRequestHandler } from "express-rate-limit";
 import { verifyToken } from "#utils/token";
 
@@ -126,24 +126,74 @@ export const uploadLimiter = limiter('Too many uploads. Please wait a while and 
 });
 
 /**
+ * Hits per key in fixed windows, for the limits express-rate-limit cannot
+ * express: ones checked outside express (socket handshakes) and ones that
+ * count only a kind of answer, after it is known (takenEmailLimiter).
+ */
+class WindowCounter {
+    private readonly counts = new Map<string, { count: number; resetAt: number }>();
+
+    constructor(private readonly windowMs: number) {
+        // Forget keys whose window has passed, so the map does not grow forever.
+        setInterval(() => {
+            const now = Date.now();
+            for (const [key, { resetAt }] of this.counts) if (now >= resetAt) this.counts.delete(key);
+        }, windowMs).unref();
+    }
+
+    /** Hits so far in the key's current window. */
+    count(key: string, now = Date.now()): number {
+        const entry = this.counts.get(key);
+        return entry && now < entry.resetAt ? entry.count : 0;
+    }
+
+    /** Records a hit; returns the count including it. */
+    hit(key: string, now = Date.now()): number {
+        const entry = this.counts.get(key);
+        if (!entry || now >= entry.resetAt) {
+            this.counts.set(key, { count: 1, resetAt: now + this.windowMs });
+            return 1;
+        }
+        return ++entry.count;
+    }
+
+    /** Seconds until the key's window ends. */
+    secondsLeft(key: string, now = Date.now()): number {
+        const entry = this.counts.get(key);
+        return entry ? Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) : 0;
+    }
+}
+
+const socketHandshakes = new WindowCounter(MINUTE);
+
+/**
  * Socket.IO handshakes per account, which express middleware never sees.
  * A connection with a bad token is refused on its signature alone; a
  * good one costs a database lookup, which a reconnect loop would repeat.
  */
 export function socketHandshakeAllowed(userId: number, now = Date.now()): boolean {
-    const limit = configured('SOCKET_CONNECTS_PER_MINUTE', 30);
-    const entry = socketHandshakes.get(userId);
-    if (!entry || now >= entry.resetAt) {
-        socketHandshakes.set(userId, { count: 1, resetAt: now + MINUTE });
-        return true;
-    }
-    entry.count++;
-    return entry.count <= limit;
+    return socketHandshakes.hit(String(userId), now) <= configured('SOCKET_CONNECTS_PER_MINUTE', 30);
 }
 
-const socketHandshakes = new Map<number, { count: number; resetAt: number }>();
-// Forget accounts whose window has passed, so the map does not grow forever.
-setInterval(() => {
-    const now = Date.now();
-    for (const [userId, { resetAt }] of socketHandshakes) if (now >= resetAt) socketHandshakes.delete(userId);
-}, MINUTE).unref();
+const takenEmailAnswers = new WindowCounter(60 * MINUTE);
+
+/**
+ * "An account with this email already exists" answers per IP. Sign-up has
+ * to say so - there is no email confirmation step to hide it behind - so
+ * this caps how many registered emails one network can find out about.
+ * Only those answers count, and only once they are given, so a crowd
+ * signing up at once is not held back while their sign-ups are in flight.
+ * Mounted after registerLimiter, which already caps sign-ups of any kind.
+ */
+export const takenEmailLimiter: RequestHandler = (req, res, next) => {
+    const key = clientIp(req);
+    if (takenEmailAnswers.count(key) >= configured('TAKEN_EMAIL_PER_IP', 10)) {
+        res.set('Retry-After', String(takenEmailAnswers.secondsLeft(key)));
+        res.status(429).json({ success: false, message: 'Too many sign-up attempts with emails that already have an account. Please try again later.' });
+        return;
+    }
+    res.on('finish', () => {
+        if (res.statusCode === 409) takenEmailAnswers.hit(key);
+    });
+    next();
+};

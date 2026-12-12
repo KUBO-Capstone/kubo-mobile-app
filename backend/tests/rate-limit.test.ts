@@ -11,16 +11,24 @@ let base: string;
 
 before(async () => {
     // Small limits so the tests reach them quickly; read when the module loads.
-    process.env.AUTH_SECRET ??= 'rate-limit-test-secret';
+    process.env.AUTH_SECRET = 'rate-limit-test-secret-at-least-32-characters';
     process.env.RATE_LIMIT_IP_PER_MINUTE = '40';
     process.env.RATE_LIMIT_USER_PER_MINUTE = '3';
     process.env.RATE_LIMIT_LOGIN_PER_ACCOUNT = '4';
     process.env.RATE_LIMIT_LOGIN_PER_IP = '1000';
+    process.env.RATE_LIMIT_TAKEN_EMAIL_PER_IP = '3';
     limits = await import("#middleware/rateLimiter");
     ({ signToken } = await import("#utils/token"));
     const express = (await import("express")).default;
 
     const app = express();
+    // Stands in for sign-up: "taken@..." already has an account. Slow, so
+    // many can be in flight at once. Ahead of the global limits, which the
+    // other tests here use up.
+    app.post('/register', express.json(), limits.takenEmailLimiter, async (req, res) => {
+        await new Promise((ok) => setTimeout(ok, 50));
+        res.status(String(req.body.email).startsWith('taken') ? 409 : 201).json({});
+    });
     app.use(limits.ipLimiter, limits.userLimiter);
     app.use(express.json());
     app.get('/ping', (_req, res) => { res.json({ ok: true }); });
@@ -40,8 +48,8 @@ const login = (email: string, password: string) => fetch(`${base}/login`, {
 });
 
 test('each signed-in account has its own per-minute budget', async () => {
-    const alice = signToken(1, 'consumer');
-    const bob = signToken(2, 'consumer');
+    const alice = signToken(1, 'consumer', 0);
+    const bob = signToken(2, 'consumer', 0);
     for (let i = 0; i < 3; i++) assert.equal((await get(alice)).status, 200);
     const limited = await get(alice);
     assert.equal(limited.status, 429);
@@ -73,6 +81,24 @@ test('the per-IP ceiling covers every request, signed in or not', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 45; i++) statuses.push((await get()).status);
     assert.ok(statuses.includes(429), 'the IP limit is reached');
+});
+
+const register = (email: string) => fetch(`${base}/register`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }),
+});
+
+test('sign-ups running at once are not held back by the taken-email limit', async () => {
+    const statuses = await Promise.all(Array.from({ length: 20 }, (_, i) => register(`new${i}@example.com`)));
+    assert.deepEqual([...new Set(statuses.map((r) => r.status))], [201]);
+});
+
+test('"email already has an account" answers are capped per IP', async () => {
+    for (let i = 0; i < 3; i++) assert.equal((await register(`taken${i}@example.com`)).status, 409);
+    const limited = await register('taken9@example.com');
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get('retry-after')) > 0);
+    // Which also stops new sign-ups from that IP finding out anything more.
+    assert.equal((await register('new-later@example.com')).status, 429);
 });
 
 test('socket handshakes are limited per account per minute', () => {

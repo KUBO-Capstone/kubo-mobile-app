@@ -204,22 +204,34 @@ class ProfileService {
     return Map<String, dynamic>.from(readData(response) as Map);
   }
 
+  /// Changing the password signs the account out on every device; this one
+  /// carries on with the new token the server sends back.
   Future<void> changePassword({
     required int userId,
     required String currentPassword,
     required String newPassword,
   }) async {
-    final response = await sendRequest(
-      () => _client.patch(
-        Uri.parse('${ApiConfig.baseUrl}/users/$userId/password'),
-        headers: {'Content-Type': 'application/json', ..._authHeaders},
-        body: jsonEncode({
-          'current_password': currentPassword,
-          'new_password': newPassword,
-        }),
-      ),
-    );
-    readData(response);
+    final oldToken = ApiSession.token;
+    ApiSession.retiring = oldToken;
+    try {
+      final response = await sendRequest(
+        () => _client.patch(
+          Uri.parse('${ApiConfig.baseUrl}/users/$userId/password'),
+          headers: {'Content-Type': 'application/json', ..._authHeaders},
+          body: jsonEncode({
+            'current_password': currentPassword,
+            'new_password': newPassword,
+          }),
+        ),
+      );
+      final data = readData(response);
+      final token = data is Map ? data['token'] : null;
+      if (token is String && token.isNotEmpty && ApiSession.token == oldToken) {
+        AuthService.replaceToken(token);
+      }
+    } finally {
+      if (ApiSession.retiring == oldToken) ApiSession.retiring = null;
+    }
   }
 
   void dispose() => _client.close();

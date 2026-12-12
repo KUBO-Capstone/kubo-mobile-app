@@ -60,12 +60,21 @@ export async function hashPassword(password: string): Promise<string> {
     return `${SCHEME}$${salt}$${derivedKey}`;
 }
 
-/** Compares a plaintext password against a stored hash in constant time. */
+// Hashed against when there is no real hash to check, so that takes as long as checking one.
+const DECOY_SALT = randomBytes(16).toString('hex');
+
+/**
+ * Compares a plaintext password against a stored hash in constant time.
+ * Always does one scrypt, even when `storedHash` is not a hash at all: ''
+ * for a Google-only account or a login for an email nobody registered.
+ * Answering those faster would tell which emails have an account.
+ */
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
     const [scheme, salt, key] = storedHash.split('$');
     if (scheme !== SCHEME || !salt || !key) {
         // Rows written before hashing existed are rejected rather than
         // silently compared as plaintext.
+        await deriveKey(password, DECOY_SALT);
         return false;
     }
 

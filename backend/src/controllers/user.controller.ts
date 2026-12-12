@@ -10,6 +10,8 @@ import { passwordPolicyError } from "#utils/password-policy";
 import { normalizeNameCase } from "#utils/text-format";
 import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
+import { issueSessionToken } from "#services/session.service";
+import { disconnectUser } from "#services/socket.service";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
     const users = await UserModel.findAll();
@@ -94,7 +96,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     }
     const { password_hash: _passwordHash, ...safeUser } = user;
     // Registering signs the user in, same as login.
-    res.status(201).json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
+    res.status(201).json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
 };
 
 const fullPrivacy: ProfilePrivacy = { public_profile: true, show_bio: true, show_contact_number: true, show_location: true, show_follow_lists: true };
@@ -284,8 +286,16 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
         res.status(400).json({ success: false, message: `New ${passwordError.charAt(0).toLowerCase()}${passwordError.slice(1)}` });
         return;
     }
-    await UserModel.updatePassword(userId, newPassword);
-    res.json({ success: true, data: { message: 'Password updated successfully' } });
+    // Signs the account out everywhere: whoever else holds a token (a lost
+    // phone, a stolen session) is out from their next request, and live
+    // chat connections close now. This device carries on with the new token.
+    const tokenVersion = await UserModel.updatePassword(userId, newPassword);
+    if (tokenVersion === undefined) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    disconnectUser(userId);
+    res.json({ success: true, data: { message: 'Password updated successfully', token: signToken(userId, user.role, tokenVersion) } });
 };
 
 // The photo is already checked and in S3 (receiveImages in user.routes.ts).

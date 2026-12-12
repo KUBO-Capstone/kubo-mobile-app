@@ -3,9 +3,9 @@ import { getUsers, createUser, addUserAddress, addFarmAddress, getProfile, updat
 import { getUserReviews } from "#controllers/review.controller";
 import { getEarnings } from "#controllers/earnings.controller";
 import { getFulfillment, updateFulfillment } from "#controllers/fulfillment.controller";
-import { attachAuth, requireAuth, requireOwner } from "#middleware/auth.middleware";
+import { attachAuth, requireAdmin, requireAuth, requireOwner } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
-import { passwordChangeLimiter, registerLimiter, uploadLimiter } from "#middleware/rateLimiter";
+import { passwordChangeLimiter, registerLimiter, takenEmailLimiter, uploadLimiter } from "#middleware/rateLimiter";
 
 const router = Router();
 const receiveProfilePhoto = receiveImages({
@@ -20,9 +20,11 @@ const receiveProfilePhoto = receiveImages({
     },
 });
 
-router.get('/', requireAuth, getUsers);
+// Every account with its email and phone number: admins only. The app never
+// lists users; this is here for an admin panel.
+router.get('/', requireAuth, requireAdmin, getUsers);
 // Same sign-up as POST /auth/register, and the same count of sign-ups.
-router.post('/', registerLimiter, createUser);
+router.post('/', registerLimiter, takenEmailLimiter, createUser);
 router.get('/:id/profile', attachAuth, getProfile);
 router.patch('/:id/profile', requireAuth, requireOwner, updateProfile);
 // The signed-in user follows or unfollows :id.

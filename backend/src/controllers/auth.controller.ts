@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { UserModel } from "#models/user.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
-import { signToken } from "#utils/token";
+import { issueSessionToken } from "#services/session.service";
 import { GoogleAccountError, GoogleIdentity, googleClientIds, resolveGoogleUser, verifyGoogleIdToken } from "#services/google-auth.service";
 
 // The signed-in user behind a saved token, in the same shape login answers
@@ -18,22 +18,26 @@ export const me = async (_req: Request, res: Response): Promise<void> => {
 		return;
 	}
 	const { password_hash: _passwordHash, ...safeUser } = user;
-	res.json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
+	res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
 	const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
 	const password = typeof req.body.password === "string" ? req.body.password : "";
 	const user = await UserModel.findByEmail(email);
+	// A password is checked even when there is no such account (against no
+	// hash, which always fails), so how long the answer takes does not tell
+	// whether the email is registered.
+	const passwordMatches = await verifyPassword(password, user?.password_hash ?? '');
 
-	if (!user || !(await verifyPassword(password, user.password_hash))) {
+	if (!user || !passwordMatches) {
 		res.status(401).json({ success: false, message: "Invalid email or password" });
 		return;
 	}
 
 	const { password_hash: _passwordHash, ...safeUser } = user;
 	// The token rides along on the user row; the app strips it into its session.
-	res.json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
+	res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
 };
 
 // Sign in with Google. The app sends the ID token Google's sign-in on the
@@ -66,7 +70,7 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
 	try {
 		const user = await resolveGoogleUser(identity, UserModel.google);
 		const { password_hash: _passwordHash, ...safeUser } = user;
-		res.json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
+		res.json({ success: true, data: { ...safeUser, token: await issueSessionToken(user) } });
 	} catch (error) {
 		if (error instanceof GoogleAccountError) {
 			res.status(error.status).json({ success: false, message: error.message });

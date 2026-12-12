@@ -14,6 +14,20 @@ test('rows from before hashing are never compared as plaintext', async () => {
     assert.equal(await verifyPassword('', ''), false);
 });
 
+// Login checks a password against '' when the email has no account. If that
+// answered at once, timing it would tell which emails are registered.
+test('checking against no hash takes as long as checking a real one', async () => {
+    const stored = await hashPassword('Str0ng!pass');
+    const time = async (storedHash: string) => {
+        const t0 = performance.now();
+        for (let i = 0; i < 5; i++) await verifyPassword('wrong-password', storedHash);
+        return performance.now() - t0;
+    };
+    const real = await time(stored);
+    const none = await time('');
+    assert.ok(none > real * 0.6, `no hash took ${none.toFixed(0)} ms, a real one ${real.toFixed(0)} ms`);
+});
+
 // The reason hashing is async: a burst of sign-ups must not freeze every
 // other request. A timer that should tick every 10 ms keeps ticking while
 // 24 hashes (over a second of CPU) run.

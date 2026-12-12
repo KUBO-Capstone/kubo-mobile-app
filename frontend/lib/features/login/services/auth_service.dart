@@ -89,6 +89,19 @@ class AuthService {
     _save();
   }
 
+  /// Takes a token the server issued in place of this device's one. A
+  /// password change does this: it signs the account out everywhere and
+  /// gives the device that made the change a new token. Ignored if the user
+  /// signed out meanwhile.
+  static void replaceToken(String token) {
+    if (ApiSession.token == null) return;
+    ApiSession.token = token;
+    _refreshedAt = DateTime.now();
+    // The server closed this device's chat socket along with every other.
+    ChatSocket.connect(token);
+    _save();
+  }
+
   /// Ends the session on this device: in memory at once, then in [store], so
   /// the next launch opens on the login screen. Callers also clear any
   /// per-user caches (saved listings) and rebuild the navigator so nothing

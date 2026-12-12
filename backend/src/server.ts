@@ -6,6 +6,7 @@ import { pendingMigrations } from "./database/migrate";
 import { pool } from "./database/pg";
 import { scheduleMarketImport } from "./market/market-import";
 import { queuePlaceLookups } from "./services/geocoding.service";
+import { checkAuthSecret } from "./utils/token";
 import { initSocket } from "./services/socket.service";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -14,6 +15,9 @@ const HOST = process.env.HOST || "0.0.0.0";
 // Refuse to start rather than answer every request with a 500: the database
 // must be reachable and have every migration applied (`npm run db:migrate`).
 async function start(): Promise<void> {
+    // Outside development, a missing or weak AUTH_SECRET stops here: tokens
+    // signed with it could be forged. See utils/token.ts.
+    checkAuthSecret();
     const pending = await pendingMigrations();
     if (pending.length > 0) {
         throw new Error(`Postgres ${process.env.PGDATABASE} is missing migrations ${pending.join(', ')}. Run: npm run db:migrate`);

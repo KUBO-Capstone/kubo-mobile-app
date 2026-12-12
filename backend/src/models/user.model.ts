@@ -57,9 +57,10 @@ type NewUser = Omit<User, "user_id" | "created_at" | "is_verified" | "password_h
 };
 
 // users.profile_photo_key holds the S3 object key; the API and the rest of
-// the app work with the photo's stored URL. google_sub never leaves the
-// database: only the Google sign-in queries below read it.
-const mapUser = ({ profile_photo_key, google_sub: _googleSub, ...row }: Record<string, unknown>): User => ({
+// the app work with the photo's stored URL. google_sub and token_version
+// never leave the database: only the Google sign-in queries and tokenVersion
+// below read them.
+const mapUser = ({ profile_photo_key, google_sub: _googleSub, token_version: _tokenVersion, ...row }: Record<string, unknown>): User => ({
     ...row,
     profile_photo_url: typeof profile_photo_key === 'string' ? fromMediaColumn(profile_photo_key) : null,
 } as User);
@@ -101,12 +102,20 @@ export const UserModel = {
         return rows[0] ? mapUser(rows[0]) : undefined;
     },
 
-    // Tokens live 7 days with no revocation, so auth must also reject accounts
-    // deleted (anonymized) after the token was issued.
+    // Whether the account exists and has not been deleted (anonymized).
     isActive: async (id: number): Promise<boolean> => {
         if (!isRowId(id)) return false;
         const { rowCount } = await pool.query('SELECT 1 FROM users WHERE user_id = $1 AND deleted_at IS NULL', [id]);
         return (rowCount ?? 0) > 0;
+    },
+
+    // The version a token must carry to be accepted (services/session.service.ts);
+    // undefined for a deleted or unknown account, whose tokens are all dead.
+    tokenVersion: async (id: number): Promise<number | undefined> => {
+        if (!isRowId(id)) return undefined;
+        const { rows } = await pool.query<{ token_version: number }>(
+            'SELECT token_version FROM users WHERE user_id = $1 AND deleted_at IS NULL', [id]);
+        return rows[0]?.token_version;
     },
 
     // Matches uq_users_email_lower: emails are unique ignoring case.
@@ -275,10 +284,18 @@ export const UserModel = {
         return (rowCount ?? 0) > 0;
     },
 
-    updatePassword: async (userId: number, password: string): Promise<boolean> => {
-        const { rowCount } = await pool.query('UPDATE users SET password_hash = $1 WHERE user_id = $2',
-            [await hashPassword(password), userId]);
-        return (rowCount ?? 0) > 0;
+    // Also raises token_version, which signs the account out on every
+    // device (services/session.service.ts). Returns the new version, for the
+    // token of the device that made the change; undefined if there is no
+    // such account.
+    updatePassword: async (userId: number, password: string): Promise<number | undefined> => {
+        const passwordHash = await hashPassword(password);
+        const { rows } = await pool.query<{ token_version: number }>(`
+            UPDATE users SET password_hash = $1, token_version = token_version + 1
+            WHERE user_id = $2 AND deleted_at IS NULL
+            RETURNING token_version
+        `, [passwordHash, userId]);
+        return rows[0]?.token_version;
     },
 
     // Creates or moves a farmer's farm location and promotes them to the

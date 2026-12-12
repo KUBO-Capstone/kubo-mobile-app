@@ -46,10 +46,10 @@ RULES THAT MATTER FOR AN ADMIN TOOL
    records. Their foreign keys are RESTRICT: change their status, do not
    delete them.
 
-4. The role 'admin' is allowed in users.role, but NO endpoint checks it yet.
-   There are no admin API routes. An admin panel needs its own
-   authorization (for example a requireAdmin middleware that checks
-   users.role = 'admin').
+4. The role 'admin' is allowed in users.role. Only GET /api/users (the
+   whole user list) checks it, through requireAdmin
+   (middleware/auth.middleware.ts), which reads users.role on each request.
+   An admin panel needs the same for any admin API routes it adds.
 
 5. Nothing in the app reads moderation_reports or reports yet. An admin
    panel is the intended reader (see those tables).
@@ -82,6 +82,7 @@ users
   email                 varchar(100)  NN   unique, ignoring case (uq_users_email_lower)
   password_hash         text          NN   '' for a Google-only account (cannot log in with a password)
   google_sub            text          null unique when set; the Google account id. Never sent by the API.
+  token_version         integer       NN   =0  raised to sign out every device (password change); tokens carry it. Never sent by the API. (013)
   contact_number        varchar(15)   NN   '' for a Google account that has not filled it in yet
   location              varchar(80)   null typed location shown on the profile
   business_name         varchar(80)   null

@@ -70,6 +70,11 @@ class MarketProductSummary {
   bool get isRealData => source == marketSourceDa;
 }
 
+String? _nonEmpty(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
 /// One dashboard row (a region's aggregate) or one map pin (a market).
 class MarketAreaPrice {
   const MarketAreaPrice({
@@ -82,6 +87,7 @@ class MarketAreaPrice {
     required this.unit,
     this.isRegion = false,
     this.sampleSize = 1,
+    this.city,
     this.latitude,
     this.longitude,
     this.asOf,
@@ -95,6 +101,7 @@ class MarketAreaPrice {
       regionName: json['region_name']?.toString() ?? '',
       isRegion: json['area_type'] == 'region',
       provinceCity: json['province_city']?.toString() ?? '',
+      city: _nonEmpty(json['city']),
       avgPrice: (json['avg_price'] as num?)?.toDouble() ?? 0,
       lowestPrice: (json['lowest_price'] as num?)?.toDouble() ?? 0,
       highestPrice: (json['highest_price'] as num?)?.toDouble() ?? 0,
@@ -122,6 +129,10 @@ class MarketAreaPrice {
 
   /// Markets behind a region row; 1 for a market row.
   final int sampleSize;
+
+  /// City a market is in, when the server knows it (NCR's markets for now).
+  /// DA lists markets by name only, so this is null for most regions.
+  final String? city;
   final String unit;
   final double? latitude;
   final double? longitude;
@@ -188,6 +199,10 @@ class MarketProductDetail extends MarketProductSummary {
 
   /// Every market with a price at its region's latest date (the map pins).
   final List<MarketAreaPrice> markets;
+
+  /// Markets of [regionName], at that region's latest date.
+  List<MarketAreaPrice> marketsIn(String regionName) =>
+      markets.where((m) => m.regionName == regionName).toList(growable: false);
 
   /// Distinct regions with prices, in table order, for the map dropdown.
   List<String> get regionNames =>

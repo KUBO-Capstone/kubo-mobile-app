@@ -78,6 +78,13 @@ export const MARKET_AREAS: Record<string, MarketArea> = {
     'SUKI MARKET': { city: 'Quezon City', latitude: 14.6605, longitude: 121.0455 },
 };
 
+// The city a market is in, from its name as either backend stores it
+// (displayMarketName's title case), or null when the market is not listed
+// above. DA itself never says which city a market is in.
+export function marketCity(name: string): string | null {
+    return MARKET_AREAS[name.toUpperCase()]?.city ?? null;
+}
+
 // Title-cases DA's shouting header ("MUTYA NG PASIG MEGA MARKET" ->
 // "Mutya ng Pasig Mega Market") for display; the lookup above stays upper.
 export function displayMarketName(raw: string): string {

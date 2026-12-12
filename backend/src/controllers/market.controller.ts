@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { isRowId } from "#database/pg";
+import { marketCity } from "#market/market-areas";
 import { CLASSIFICATIONS, MarketClassification, MarketModel } from "#models/market.model";
 import { MarketAnswer, marketService, usesMarketService } from "#services/market-service";
 
@@ -12,6 +13,22 @@ import { MarketAnswer, marketService, usesMarketService } from "#services/market
 
 const send = (res: Response, { status, body }: MarketAnswer): void => {
     res.status(status).json(body);
+};
+
+type Row = Record<string, unknown>;
+const isRow = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The service sends each market's name but not its city. Add the city Kubo
+// knows (NCR's markets, market-areas.ts), as MarketModel does, so the app can
+// group a region's markets by city. The rest of the body is left as sent.
+const withMarketCities = (answer: MarketAnswer): MarketAnswer => {
+    const body = answer.body;
+    if (answer.status !== 200 || !isRow(body) || !isRow(body.data) || !Array.isArray(body.data.markets)) return answer;
+    const markets = body.data.markets.map((market: unknown) => {
+        if (!isRow(market) || market.city !== undefined) return market;
+        return { ...market, city: typeof market.province_city === 'string' ? marketCity(market.province_city) : null };
+    });
+    return { status: 200, body: { ...body, data: { ...body.data, markets } } };
 };
 
 const productNotFound: MarketAnswer = { status: 404, body: { success: false, message: 'Market product not found' } };
@@ -33,7 +50,7 @@ export const getMarketProducts = async (req: Request, res: Response): Promise<vo
 export const getMarketProduct = async (req: Request, res: Response): Promise<void> => {
     const productId = Number(req.params.id);
     if (usesMarketService()) {
-        send(res, isRowId(productId) ? await marketService.findProduct(productId) : productNotFound);
+        send(res, isRowId(productId) ? withMarketCities(await marketService.findProduct(productId)) : productNotFound);
         return;
     }
     const product = await MarketModel.findProduct(productId);

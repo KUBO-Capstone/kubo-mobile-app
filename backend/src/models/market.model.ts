@@ -1,5 +1,6 @@
 import { isRowId, pool } from "#database/pg";
 import { DA_REGIONS } from "#market/bantay-presyo";
+import { marketCity } from "#market/market-areas";
 
 // Market Watch: reference prices per product per area. Nothing here reads
 // Kubo listings - it is the "what does this cost at the market" table buyers
@@ -78,6 +79,8 @@ export interface MarketAreaPrice {
     area_type: 'region' | 'market';
     // Market name for market rows; '' for region rows.
     province_city: string;
+    // City of a market row where market-areas.ts knows it (NCR); else null.
+    city: string | null;
     latitude: number | null;
     longitude: number | null;
     avg_price: number;
@@ -209,6 +212,7 @@ function toArea(row: PriceRow, unit: string, changePct: number | null): MarketAr
         region_name: row.region_name,
         area_type: row.area_type,
         province_city: row.province_city,
+        city: row.area_type === 'market' ? marketCity(row.province_city) : null,
         latitude: row.latitude,
         longitude: row.longitude,
         avg_price: row.avg_price,

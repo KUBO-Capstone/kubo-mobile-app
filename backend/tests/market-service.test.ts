@@ -258,6 +258,23 @@ describe("/api/market routes", () => {
         assert.deepEqual(modelCalls, []);
     });
 
+    test("add each market's city where Kubo knows it", async () => {
+        const market = (name: string, extra = {}) => ({ region: "NCR", area_type: "market", province_city: name, avg_price: 90, ...extra });
+        reply = (_req, res) => json(res, 200, {
+            success: true,
+            data: {
+                market_product_id: 5, areas: [{ region: "NCR", area_type: "region", province_city: "" }],
+                markets: [market("Quinta Market"), market("Taguig People's Market"), market("Angeles City Market"), market("Suki Market", { city: "From the service" })],
+                series_areas: [],
+            },
+        });
+        const { status, body } = await get("/products/5");
+        assert.equal(status, 200);
+        assert.deepEqual(body.data.markets.map((m: { city: unknown }) => m.city), ["Manila", "Taguig", null, "From the service"]);
+        assert.deepEqual(body.data.areas, [{ region: "NCR", area_type: "region", province_city: "" }]);
+        assert.deepEqual(body.data.series_areas, []);
+    });
+
     test("pass a 404 through", async () => {
         reply = (_req, res) => json(res, 404, NO_PRICE);
         assert.deepEqual(await get("/reference?crop=abaca"), { status: 404, body: NO_PRICE });

@@ -3,13 +3,32 @@ import cors from "cors";
 import routes from "./routes";
 import { errorHandler } from "./middleware/error.middleware";
 import { exposeMediaUrls } from "./middleware/media.middleware";
+import { ipLimiter, userLimiter } from "./middleware/rateLimiter";
 
 const app: Application = express();
 
+app.disable('x-powered-by');
+
+// Which address a request is from, for the rate limits. Unset: the TCP peer,
+// right when phones connect straight to this server. Behind a load balancer
+// or reverse proxy that is the proxy, so set TRUST_PROXY to how many proxies
+// sit in front (usually 1) and the client's address is read from
+// X-Forwarded-For. Never set it with no proxy in front: anyone could then
+// claim any address and dodge the limits.
+const trustProxy = process.env.TRUST_PROXY?.trim();
+if (trustProxy && trustProxy !== 'false') {
+    app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+}
+
+// Before anything else, so a flood is turned away before any body is read.
+// See middleware/rateLimiter.ts for the limits.
+app.use(ipLimiter, userLimiter);
+
 // Any origin, as before. WWW-Authenticate is how requireAuth says a token is
 // no longer good (see middleware/auth.middleware.ts); a browser only lets
-// cross-origin code read response headers that are named here.
-app.use(cors({ exposedHeaders: ['WWW-Authenticate'] }));
+// cross-origin code read response headers that are named here. RateLimit and
+// Retry-After say how long to wait after a 429.
+app.use(cors({ exposedHeaders: ['WWW-Authenticate', 'RateLimit', 'RateLimit-Policy', 'Retry-After'] }));
 app.use(express.json());
 // Photos are served by S3, not by this server; responses carry URLs the app
 // can load straight from the bucket (or MEDIA_BASE_URL).

@@ -275,7 +275,7 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
         res.status(404).json({ success: false, message: 'User not found' });
         return;
     }
-    if (!verifyPassword(currentPassword, user.password_hash)) {
+    if (!(await verifyPassword(currentPassword, user.password_hash))) {
         res.status(401).json({ success: false, message: 'Current password is incorrect' });
         return;
     }

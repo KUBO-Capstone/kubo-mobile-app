@@ -26,7 +26,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 	const password = typeof req.body.password === "string" ? req.body.password : "";
 	const user = await UserModel.findByEmail(email);
 
-	if (!user || !verifyPassword(password, user.password_hash)) {
+	if (!user || !(await verifyPassword(password, user.password_hash))) {
 		res.status(401).json({ success: false, message: "Invalid email or password" });
 		return;
 	}

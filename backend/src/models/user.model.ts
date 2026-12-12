@@ -64,6 +64,18 @@ const mapUser = ({ profile_photo_key, google_sub: _googleSub, ...row }: Record<s
     profile_photo_url: typeof profile_photo_key === 'string' ? fromMediaColumn(profile_photo_key) : null,
 } as User);
 
+// profile_privacy takes the column default (everything visible).
+async function insertUser(user: NewUser, passwordHash: string, q: Queryable): Promise<User> {
+    const { first_name, last_name, email, contact_number } = user;
+    const role: UserRole = user.role ?? 'consumer';
+    const { rows } = await q.query(`
+        INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type)
+        VALUES ($1, $2, $3, $4, $5, $6, '', '', '')
+        RETURNING *
+    `, [first_name, last_name, email, passwordHash, contact_number, role]);
+    return mapUser(rows[0]);
+}
+
 const insertAddress = `
     INSERT INTO addresses (region, province, city_municipality, barangay, zip_code, street_details, landmark, latitude, longitude)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -152,24 +164,20 @@ export const UserModel = {
     },
 
     // to insert a new user; the plaintext password is hashed before storage.
-    // profile_privacy takes the column default (everything visible).
     async create(user: NewUser, q: Queryable = pool): Promise<User> {
-        const { first_name, last_name, email, password, contact_number } = user;
-        const role: UserRole = user.role ?? 'consumer';
-        const { rows } = await q.query(`
-            INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type)
-            VALUES ($1, $2, $3, $4, $5, $6, '', '', '')
-            RETURNING *
-        `, [first_name, last_name, email, hashPassword(password), contact_number, role]);
-        return mapUser(rows[0]);
+        return insertUser(user, await hashPassword(user.password), q);
     },
 
-    createWithAddress(
+    async createWithAddress(
         user: NewUser,
         address: Pick<AddressInput, 'region' | 'province' | 'city_municipality' | 'zip_code'>,
     ): Promise<User> {
+        // Hashed before the transaction opens: in a burst of sign-ups the
+        // hash waits its turn (utils/password.ts), and a transaction would
+        // hold one of the pool's few connections all that time.
+        const passwordHash = await hashPassword(user.password);
         return withTransaction(async (client) => {
-            const createdUser = await UserModel.create(user, client);
+            const createdUser = await insertUser(user, passwordHash, client);
             const { rows: [{ address_id }] } = await client.query(`
                 INSERT INTO addresses (region, province, city_municipality, barangay, zip_code)
                 VALUES ($1, $2, $3, '', $4)
@@ -269,7 +277,7 @@ export const UserModel = {
 
     updatePassword: async (userId: number, password: string): Promise<boolean> => {
         const { rowCount } = await pool.query('UPDATE users SET password_hash = $1 WHERE user_id = $2',
-            [hashPassword(password), userId]);
+            [await hashPassword(password), userId]);
         return (rowCount ?? 0) > 0;
     },
 

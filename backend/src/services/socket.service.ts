@@ -2,6 +2,7 @@ import { Server as HttpServer } from "http";
 import { Server } from "socket.io";
 import { verifyToken } from "#utils/token";
 import { UserModel } from "#models/user.model";
+import { socketHandshakeAllowed } from "#middleware/rateLimiter";
 
 // Push channel only: clients never send chat over the socket (that goes
 // through REST so there is one write path with normal HTTP errors). Each
@@ -20,6 +21,10 @@ export function initSocket(httpServer: HttpServer): Server {
     io.use(async (socket, next) => {
         const token = socket.handshake.auth?.token;
         const payload = typeof token === 'string' ? verifyToken(token) : undefined;
+        if (payload && !socketHandshakeAllowed(payload.sub)) {
+            next(new Error('rate_limited'));
+            return;
+        }
         try {
             if (!payload || !(await UserModel.isActive(payload.sub))) {
                 next(new Error('unauthorized'));

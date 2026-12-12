@@ -5,6 +5,7 @@ import { getEarnings } from "#controllers/earnings.controller";
 import { getFulfillment, updateFulfillment } from "#controllers/fulfillment.controller";
 import { attachAuth, requireAuth, requireOwner } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
+import { passwordChangeLimiter, registerLimiter, uploadLimiter } from "#middleware/rateLimiter";
 
 const router = Router();
 const receiveProfilePhoto = receiveImages({
@@ -20,7 +21,8 @@ const receiveProfilePhoto = receiveImages({
 });
 
 router.get('/', requireAuth, getUsers);
-router.post('/', createUser);
+// Same sign-up as POST /auth/register, and the same count of sign-ups.
+router.post('/', registerLimiter, createUser);
 router.get('/:id/profile', attachAuth, getProfile);
 router.patch('/:id/profile', requireAuth, requireOwner, updateProfile);
 // The signed-in user follows or unfollows :id.
@@ -36,7 +38,7 @@ router.get('/:id/earnings', requireAuth, requireOwner, getEarnings);
 // Centers and couriers the seller works with; buyers read it, the seller sets it.
 router.get('/:id/fulfillment', getFulfillment);
 router.put('/:id/fulfillment', requireAuth, requireOwner, updateFulfillment);
-router.post('/:id/profile/photo', requireAuth, requireOwner, receiveProfilePhoto, uploadProfilePhoto);
+router.post('/:id/profile/photo', requireAuth, requireOwner, uploadLimiter, receiveProfilePhoto, uploadProfilePhoto);
 router.delete('/:id/profile/photo', requireAuth, requireOwner, deleteProfilePhoto);
 router.post('/:id/address', requireAuth, requireOwner, addUserAddress);
 router.put('/:id/address', requireAuth, requireOwner, addUserAddress);
@@ -44,6 +46,6 @@ router.patch('/:id/address', requireAuth, requireOwner, updateUserAddress);
 router.patch('/:id/preferred-address', requireAuth, requireOwner, choosePreferredAddress);
 router.post('/:id/farm-address', requireAuth, requireOwner, addFarmAddress);
 router.put('/:id/farm-address', requireAuth, requireOwner, addFarmAddress);
-router.patch('/:id/password', requireAuth, requireOwner, changePassword);
+router.patch('/:id/password', requireAuth, requireOwner, passwordChangeLimiter, changePassword);
 
 export default router;

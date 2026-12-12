@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/market/providers/market_watch_controller.dart';
+import 'package:frontend/features/market/screens/market_detail_page.dart';
+import 'package:frontend/shared/data/market_service.dart';
+
+import 'support/fake_api.dart';
+
+Map<String, Object?> _product(int id, String name, {String? category, String classification = 'Food Products', List<String> groups = const []}) => {
+      'market_product_id': id,
+      'name': name,
+      'classification': classification,
+      'groups': groups,
+      'category': category,
+      'unit_measurement': 'kg',
+      'source': 'da-bantay-presyo',
+      'nationwide_avg': 50,
+    };
+
+void main() {
+  group('Market Watch sections', () {
+    Future<MarketWatchController> load(List<Map<String, Object?>> products) async {
+      // Inside the fake API, so the controller's client is answered by it.
+      return FakeApi({'GET /market/products': (_) => products}).run(() async {
+        final controller = MarketWatchController();
+        await controller.load();
+        return controller;
+      });
+    }
+
+    test("one section per DA category, in DA's order, each product listed once", () async {
+      final controller = await load([
+        _product(1, 'Ampalaya', category: 'Lowland Vegetables', groups: ['Vegetable']),
+        _product(2, 'Tomato', category: 'Lowland Vegetables', groups: ['Vegetable', 'Fruit']),
+        _product(3, 'Rice, Well Milled', category: 'Rice', groups: ['Rice']),
+        _product(4, 'Cabbage', category: 'Highland Vegetables'),
+        _product(5, 'Ginger', category: 'Spices'),
+      ]);
+      final sections = controller.grouped;
+      expect(sections.map((s) => s.key), ['Rice', 'Highland Vegetables', 'Lowland Vegetables', 'Spices']);
+      expect(sections[2].value.map((p) => p.name), ['Ampalaya', 'Tomato']);
+      expect(sections.expand((s) => s.value).length, 5);
+    });
+
+    test("products without a category (Kubo's own tables) fall back to their classification", () async {
+      final controller = await load([
+        _product(1, 'Abaca', classification: 'Fiber Products', groups: ['Fiber']),
+        _product(2, 'Rice, Well Milled', category: 'Rice'),
+        _product(3, 'Ampalaya', groups: ['Lowland Vegetables']),
+      ]);
+      expect(controller.grouped.map((s) => s.key), ['Rice', 'Food Products', 'Fiber Products']);
+    });
+
+    test('the search box matches a category too', () async {
+      final controller = await load([
+        _product(1, 'Ampalaya', category: 'Lowland Vegetables'),
+        _product(2, 'Ginger', category: 'Spices'),
+      ]);
+      controller.setQuery('spice');
+      expect(controller.grouped.single.value.single.name, 'Ginger');
+    });
+  });
+
+  group('the new fields', () {
+    test('a response from before the service added them still parses, as nulls', () {
+      final summary = MarketProductSummary.fromJson(_product(1, 'Ampalaya', groups: ['Vegetable', 'Fruit'])..remove('category'));
+      expect(summary.category, isNull);
+      expect(summary.groupLabel, 'Vegetable, Fruit');
+
+      final market = MarketAreaPrice.fromJson({'region': 'NCR', 'area_type': 'market', 'province_city': 'Quinta Market', 'avg_price': 80});
+      expect(market.areaCode, '');
+      expect([market.city, market.province, market.locationBasis], [null, null, null]);
+    });
+
+    test('a market detail reads every field the service sends', () {
+      final detail = MarketDetail.fromJson({
+        'area_code': 'mkt:030000000:abucay-public-market',
+        'name': 'Abucay Public Market',
+        'region': 'Region III',
+        'region_name': 'Central Luzon',
+        'region_code': '030000000',
+        'city': 'Abucay',
+        'province': 'Bataan',
+        'location_basis': 'name',
+        'latitude': null,
+        'longitude': null,
+        'source': 'da-bantay-presyo',
+        'as_of': '2026-12-03',
+        'commodity_count': 2,
+        'commodities': [
+          {'market_product_id': 82, 'name': 'Rice, Imported Premium', 'category': 'Rice', 'unit_measurement': 'kg', 'price': 55, 'region_avg': 55.41, 'vs_region_pct': -0.74, 'change_pct': null},
+          {'market_product_id': 9, 'name': 'Mystery Root', 'unit_measurement': 'kg', 'price': 30},
+        ],
+      });
+      expect(detail.location, 'Abucay, Bataan');
+      expect(detail.isLocationApproximate, isFalse);
+      expect(detail.attributionText, daAttributionText);
+      expect(detail.commodities.first.vsRegionPct, -0.74);
+      expect(groupCommoditiesByCategory(detail.commodities).map((s) => s.key), ['Rice', 'Other']);
+    });
+  });
+
+  group('the market page', () {
+    Future<void> open(WidgetTester tester, Object? answer) async {
+      const code = 'mkt:130000000:gone-market';
+      await FakeApi({'GET /market/markets/${Uri.encodeComponent(code)}': (_) => answer}).run(() async {
+        await tester.pumpWidget(const MaterialApp(home: MarketDetailPage(code: code, marketName: 'Gone Market')));
+        await tester.pump(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a market DA stopped listing says so', (tester) async {
+      await open(tester, {'area_code': 'mkt:130000000:gone-market', 'name': 'Gone Market', 'region_name': 'National Capital Region', 'as_of': null, 'commodities': []});
+      expect(find.text('DA no longer lists prices for this market.'), findsOneWidget);
+      expect(find.text('Location unknown · National Capital Region'), findsOneWidget);
+      expect(find.text('No current prices'), findsOneWidget);
+    });
+
+    testWidgets('an unknown market shows the error with a retry', (tester) async {
+      await open(tester, FakeApi.refused(404, 'Market not found'));
+      expect(find.text('Market not found'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+}

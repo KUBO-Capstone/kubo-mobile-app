@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
+import '../screens/market_detail_page.dart';
 import 'market_price_table.dart';
 
 /// Lists the markets behind one region row of a product's dashboard, with
-/// each market's price, grouped by city.
+/// each market's price, grouped by city. Tapping a market opens its page.
 ///
-/// DA names its markets but not their cities. The server knows the city of
-/// NCR's markets only, so other regions come as one A–Z list, and a market
-/// whose city is unknown goes under "Other markets".
+/// DA names its markets but not their cities; those come from a hand-kept
+/// list on the server. A market it has not placed goes under "Location
+/// unknown", and a region with no placed market is one A–Z list.
 Future<void> showRegionMarketsSheet(
   BuildContext context, {
   required MarketProductDetail product,
@@ -34,27 +35,33 @@ Future<void> showRegionMarketsSheet(
 
 /// A city heading and the markets under it.
 class MarketCityGroup {
-  const MarketCityGroup(this.city, this.markets);
+  const MarketCityGroup(this.city, this.province, this.markets);
 
   /// Null for the markets whose city is unknown.
   final String? city;
+  final String? province;
   final List<MarketAreaPrice> markets;
 }
 
-/// [markets] by city, cities A–Z, then the markets without a city. When no
-/// market has a city, one group without a heading.
+/// [markets] by city, cities A–Z, then the markets without a city. A city is
+/// told apart by its province too: one region can have two San Joses.
 List<MarketCityGroup> groupMarketsByCity(List<MarketAreaPrice> markets) {
-  int byName(MarketAreaPrice a, MarketAreaPrice b) =>
-      a.provinceCity.toLowerCase().compareTo(b.provinceCity.toLowerCase());
-  final byCity = <String?, List<MarketAreaPrice>>{};
+  int byText(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+  final byPlace = <(String, String)?, List<MarketAreaPrice>>{};
   for (final market in markets) {
-    byCity.putIfAbsent(market.city, () => []).add(market);
+    final city = market.city;
+    byPlace.putIfAbsent(city == null ? null : (city, market.province ?? ''), () => []).add(market);
   }
-  final cities = byCity.keys.whereType<String>().toList()
-    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  final places = byPlace.keys.whereType<(String, String)>().toList()
+    ..sort((a, b) {
+      final byCity = byText(a.$1, b.$1);
+      return byCity != 0 ? byCity : byText(a.$2, b.$2);
+    });
+  List<MarketAreaPrice> sorted(List<MarketAreaPrice> list) =>
+      list..sort((a, b) => byText(a.provinceCity, b.provinceCity));
   return [
-    for (final city in cities) MarketCityGroup(city, byCity[city]!..sort(byName)),
-    if (byCity.containsKey(null)) MarketCityGroup(null, byCity[null]!..sort(byName)),
+    for (final place in places) MarketCityGroup(place.$1, place.$2.isEmpty ? null : place.$2, sorted(byPlace[place]!)),
+    if (byPlace.containsKey(null)) MarketCityGroup(null, null, sorted(byPlace[null]!)),
   ];
 }
 
@@ -106,7 +113,12 @@ class RegionMarketsList extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               children: [
                 for (final group in groups) ...[
-                  if (hasCities) _CityHeading(city: group.city ?? 'Other markets', count: group.markets.length),
+                  if (hasCities)
+                    _CityHeading(
+                      city: group.city ?? 'Location unknown',
+                      province: group.province,
+                      count: group.markets.length,
+                    ),
                   for (final market in group.markets) _MarketTile(market: market),
                 ],
               ],
@@ -118,9 +130,10 @@ class RegionMarketsList extends StatelessWidget {
 }
 
 class _CityHeading extends StatelessWidget {
-  const _CityHeading({required this.city, required this.count});
+  const _CityHeading({required this.city, required this.province, required this.count});
 
   final String city;
+  final String? province;
   final int count;
 
   @override
@@ -131,11 +144,28 @@ class _CityHeading extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              city,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w700),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    city,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (province != null && province != city) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      province!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.gray, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Text('$count', style: const TextStyle(color: AppColors.gray, fontSize: 12)),
@@ -152,22 +182,37 @@ class _MarketTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              market.provinceCity,
-              style: const TextStyle(color: AppColors.black, fontSize: 13),
+    // Kubo's own tables give markets no code, so there is no page to open.
+    final canOpen = market.areaCode.isNotEmpty;
+    return InkWell(
+      onTap: canOpen
+          ? () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MarketDetailPage(code: market.areaCode, marketName: market.provinceCity),
+                ),
+              )
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                market.provinceCity,
+                style: const TextStyle(color: AppColors.black, fontSize: 13),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '₱${formatPeso(market.avgPrice)} / ${market.unit}',
-            style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Text(
+              '₱${formatPeso(market.avgPrice)} / ${market.unit}',
+              style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(
+              width: 20,
+              child: canOpen ? const Icon(Icons.chevron_right, size: 16, color: AppColors.gray) : null,
+            ),
+          ],
+        ),
       ),
     );
   }

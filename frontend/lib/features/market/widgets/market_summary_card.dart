@@ -74,7 +74,7 @@ class MarketSummaryCard extends StatelessWidget {
           _Line(label: 'DTI SRP', value: product.dtiSrp == null ? 'Not covered' : _peso(product.dtiSrp)),
           const SizedBox(height: 6),
           _Line(label: 'Classification', value: product.classification),
-          _Line(label: 'Group(s)', value: product.groups.join(', ')),
+          _Line(label: product.category == null ? 'Group(s)' : 'Group', value: product.groupLabel),
           const SizedBox(height: 6),
           Row(
             children: [

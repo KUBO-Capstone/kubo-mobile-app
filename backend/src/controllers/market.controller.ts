@@ -82,3 +82,31 @@ export const getMarketReference = async (req: Request, res: Response): Promise<v
     }
     res.json({ success: true, data: reference });
 };
+
+// DA markets and what each prices today. Only the service knows markets by
+// code: Kubo's own tables (the rollback) list none, so without it the list
+// is empty and every market is not found.
+
+// Codes look like 'mkt:130000000:quinta-market'. Anything far longer is not
+// one, and is not worth a request or a cache entry.
+const MAX_MARKET_CODE = 200;
+const marketNotFound: MarketAnswer = { status: 404, body: { success: false, message: 'Market not found' } };
+
+export const getMarkets = async (req: Request, res: Response): Promise<void> => {
+    const region = typeof req.query.region === 'string' ? req.query.region : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    if (!usesMarketService()) {
+        res.json({ success: true, data: [] });
+        return;
+    }
+    send(res, await marketService.listMarkets(region, q));
+};
+
+export const getMarket = async (req: Request, res: Response): Promise<void> => {
+    const code = typeof req.params.code === 'string' ? req.params.code.trim() : '';
+    if (!usesMarketService() || !code || code.length > MAX_MARKET_CODE) {
+        send(res, marketNotFound);
+        return;
+    }
+    send(res, await marketService.findMarket(code));
+};

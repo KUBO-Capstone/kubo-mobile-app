@@ -3,12 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/data/market_service.dart';
 
 /// State for the Market tab: the full product table, narrowed by the search
-/// box and the classification chips. Everything is fetched once and filtered
-/// locally so typing feels instant; the table is two dozen rows.
+/// box and the classification chips, in one section per DA category.
+/// Everything is fetched once and filtered locally so typing feels instant.
 class MarketWatchController extends ChangeNotifier {
   MarketWatchController({MarketService? service}) : _service = service ?? MarketService();
 
-  /// Rows shown per classification before "See more" expands it.
+  /// Rows shown per section before "See more" expands it.
   static const collapsedRowLimit = 3;
 
   final MarketService _service;
@@ -22,7 +22,7 @@ class MarketWatchController extends ChangeNotifier {
   /// Null means the "All" chip.
   String? classification;
 
-  /// Classifications the user expanded past [collapsedRowLimit].
+  /// Sections the user expanded past [collapsedRowLimit].
   final Set<String> expanded = <String>{};
 
   /// Products whose current figures come from the DA import (vs. the seed).
@@ -65,9 +65,9 @@ class MarketWatchController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleExpanded(String classificationName) {
-    if (!expanded.remove(classificationName)) {
-      expanded.add(classificationName);
+  void toggleExpanded(String section) {
+    if (!expanded.remove(section)) {
+      expanded.add(section);
     }
     notifyListeners();
   }
@@ -77,18 +77,37 @@ class MarketWatchController extends ChangeNotifier {
     if (query.isEmpty) return true;
     final needle = query.toLowerCase();
     return product.name.toLowerCase().contains(needle) ||
+        (product.category?.toLowerCase().contains(needle) ?? false) ||
         product.groups.any((g) => g.toLowerCase().contains(needle));
   }
 
-  /// Products grouped by classification, in the tab's fixed order, only for
-  /// classifications that have at least one match.
+  /// The section a product is listed under: its DA category, one per
+  /// product. Products without one (Kubo's own tables, the seed) fall back
+  /// to their classification. Not `groups`: a product can have several.
+  static String sectionOf(MarketProductSummary product) => product.category ?? product.classification;
+
+  // DA categories in DA's order, then categories DA may add, then the
+  // classifications, then anything else.
+  static int _sectionRank(String name) {
+    final category = marketCategories.indexOf(name);
+    if (category >= 0) return category;
+    final classification = marketClassifications.indexOf(name);
+    return classification >= 0 ? 200 + classification : 100;
+  }
+
+  /// Matching products by section, sections in [_sectionRank] order, only
+  /// sections with at least one match. Products keep the server's order.
   List<MapEntry<String, List<MarketProductSummary>>> get grouped {
-    final visible = _all.where(_matches).toList(growable: false);
-    return [
-      for (final name in marketClassifications)
-        if (visible.any((p) => p.classification == name))
-          MapEntry(name, visible.where((p) => p.classification == name).toList(growable: false)),
-    ];
+    final bySection = <String, List<MarketProductSummary>>{};
+    for (final product in _all.where(_matches)) {
+      bySection.putIfAbsent(sectionOf(product), () => []).add(product);
+    }
+    final names = bySection.keys.toList()
+      ..sort((a, b) {
+        final byRank = _sectionRank(a).compareTo(_sectionRank(b));
+        return byRank != 0 ? byRank : a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    return [for (final name in names) MapEntry(name, bySection[name]!)];
   }
 
   bool get hasData => _all.isNotEmpty;

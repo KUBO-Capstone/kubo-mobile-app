@@ -127,6 +127,9 @@ export function createMarketService({
         listProducts: (q?: string, classification?: string) => get('/v1/products', { q, classification }),
         findProduct: (productId: number) => get(`/v1/products/${productId}`),
         findReference: (crop: string, region?: string) => get('/v1/reference', { crop, region }),
+        listMarkets: (region?: string, q?: string) => get('/v1/markets', { region, q }),
+        // Market codes contain colons ('mkt:130000000:quinta-market').
+        findMarket: (code: string) => get(`/v1/markets/${encodeURIComponent(code)}`),
     };
 }
 

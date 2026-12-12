@@ -275,6 +275,46 @@ describe("/api/market routes", () => {
         assert.deepEqual(body.data.series_areas, []);
     });
 
+    test("list markets, forwarding only region and q", async () => {
+        const markets = { success: true, data: [{ area_code: "mkt:130000000:quinta-market", name: "Quinta Market", city: "Manila" }] };
+        reply = (_req, res) => json(res, 200, markets);
+        assert.deepEqual(await get("/markets?region=NCR&q=quinta&scope=all"), { status: 200, body: markets });
+        assert.deepEqual(await get("/markets"), { status: 200, body: markets });
+        assert.deepEqual(calls, [
+            { url: "/v1/markets?region=NCR&q=quinta", key: KEY },
+            { url: "/v1/markets", key: KEY },
+        ]);
+    });
+
+    test("ask for one market by its code, still URL-encoded", async () => {
+        const market = { success: true, data: { area_code: "mkt:130000000:paco-market", name: "Paco Market", commodities: [] } };
+        reply = (_req, res) => json(res, 200, market);
+        assert.deepEqual(await get("/markets/mkt%3A130000000%3Apaco-market"), { status: 200, body: market });
+        // Unencoded colons from a careless client reach the service encoded all the same.
+        assert.deepEqual(await get("/markets/mkt:130000000:paco-market"), { status: 200, body: market });
+        assert.deepEqual(calls.map((call) => call.url), ["/v1/markets/mkt%3A130000000%3Apaco-market"]);
+
+        reply = (_req, res) => json(res, 404, { success: false, message: "Market not found", code: "not_found" });
+        assert.equal((await get("/markets/mkt%3A130000000%3Anowhere")).status, 404);
+        // A slash inside the code stays inside the code.
+        await get("/markets/a%2F..%2F..%2Fadmin");
+        assert.equal(calls.at(-1)!.url, "/v1/markets/a%2F..%2F..%2Fadmin");
+    });
+
+    test("refuse a market code that cannot be one without calling the service", async () => {
+        assert.deepEqual(await get(`/markets/${"x".repeat(201)}`), { status: 404, body: { success: false, message: "Market not found" } });
+        assert.equal((await get("/markets/%20")).status, 404);
+        assert.deepEqual(calls, []);
+    });
+
+    test("without the service, no markets are known", async () => {
+        delete process.env.MARKET_SERVICE_URL;
+        assert.deepEqual(await get("/markets?region=NCR"), { status: 200, body: { success: true, data: [] } });
+        assert.equal((await get("/markets/mkt%3A130000000%3Apaco-market")).status, 404);
+        assert.deepEqual(calls, []);
+        assert.deepEqual(modelCalls, []);
+    });
+
     test("pass a 404 through", async () => {
         reply = (_req, res) => json(res, 404, NO_PRICE);
         assert.deepEqual(await get("/reference?crop=abaca"), { status: 404, body: NO_PRICE });

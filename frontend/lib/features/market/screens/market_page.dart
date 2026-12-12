@@ -146,7 +146,7 @@ class _MarketPageState extends State<MarketPage> {
             latestRealAsOf: _controller.latestRealAsOf,
           ),
           for (final group in groups)
-            _ClassificationSection(
+            _ProductSection(
               name: group.key,
               products: group.value,
               expanded: _controller.expanded.contains(group.key),
@@ -190,9 +190,9 @@ class _SourceNote extends StatelessWidget {
   }
 }
 
-/// One classification block: header row, up to three products, "See more".
-class _ClassificationSection extends StatelessWidget {
-  const _ClassificationSection({
+/// One section (a DA category): header row, up to three products, "See more".
+class _ProductSection extends StatelessWidget {
+  const _ProductSection({
     required this.name,
     required this.products,
     required this.expanded,

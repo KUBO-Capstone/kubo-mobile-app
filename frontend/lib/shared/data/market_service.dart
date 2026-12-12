@@ -20,6 +20,22 @@ const List<String> marketClassifications = <String>[
   'Raw Materials',
 ];
 
+/// DA's commodity categories, in DA's order: the sections of the Market tab.
+/// A category not listed here goes after these.
+const List<String> marketCategories = <String>[
+  'Rice',
+  'Corn',
+  'Legumes',
+  'Fruits',
+  'Highland Vegetables',
+  'Lowland Vegetables',
+  'Spices',
+];
+
+/// "Source: Department of Agriculture, Bantay Presyo" when the server sends
+/// no attribution text of its own.
+const String daAttributionText = 'Source: Department of Agriculture, Bantay Presyo';
+
 /// One line of the Market tab table (`GET /api/market/products`).
 class MarketProductSummary {
   const MarketProductSummary({
@@ -28,6 +44,7 @@ class MarketProductSummary {
     required this.classification,
     required this.groups,
     required this.unit,
+    this.category,
     this.dtiSrp,
     this.asOf,
     this.source,
@@ -42,6 +59,7 @@ class MarketProductSummary {
       classification: json['classification']?.toString() ?? '',
       groups: (json['groups'] as List<dynamic>? ?? const []).map((g) => g.toString()).toList(growable: false),
       unit: json['unit_measurement']?.toString() ?? 'kg',
+      category: _nonEmpty(json['category']),
       dtiSrp: (json['dti_srp'] as num?)?.toDouble(),
       asOf: DateTime.tryParse(json['as_of']?.toString() ?? ''),
       source: json['source']?.toString(),
@@ -53,7 +71,17 @@ class MarketProductSummary {
   final int id;
   final String name;
   final String classification;
+
+  /// Several per product (Tomato: Vegetable, Fruit), so not for sections.
   final List<String> groups;
+
+  /// DA's category (Rice, Lowland Vegetables...): exactly one per DA product.
+  /// Null from Kubo's own tables and for products without DA figures.
+  final String? category;
+
+  /// What the product is grouped under: [category], or the joined [groups]
+  /// when there is none.
+  String get groupLabel => category ?? groups.join(', ');
   final String unit;
   final double? dtiSrp;
 
@@ -87,7 +115,10 @@ class MarketAreaPrice {
     required this.unit,
     this.isRegion = false,
     this.sampleSize = 1,
+    this.areaCode = '',
     this.city,
+    this.province,
+    this.locationBasis,
     this.latitude,
     this.longitude,
     this.asOf,
@@ -101,7 +132,10 @@ class MarketAreaPrice {
       regionName: json['region_name']?.toString() ?? '',
       isRegion: json['area_type'] == 'region',
       provinceCity: json['province_city']?.toString() ?? '',
+      areaCode: json['area_code']?.toString() ?? '',
       city: _nonEmpty(json['city']),
+      province: _nonEmpty(json['province']),
+      locationBasis: _nonEmpty(json['location_basis']),
       avgPrice: (json['avg_price'] as num?)?.toDouble() ?? 0,
       lowestPrice: (json['lowest_price'] as num?)?.toDouble() ?? 0,
       highestPrice: (json['highest_price'] as num?)?.toDouble() ?? 0,
@@ -130,9 +164,18 @@ class MarketAreaPrice {
   /// Markets behind a region row; 1 for a market row.
   final int sampleSize;
 
-  /// City a market is in, when the server knows it (NCR's markets for now).
-  /// DA lists markets by name only, so this is null for most regions.
+  /// The service's code for this area: a market's opens its page
+  /// (`mkt:130000000:quinta-market`). Empty from Kubo's own tables.
+  final String areaCode;
+
+  /// Where a market is, when known: DA lists markets by name only, so these
+  /// come from a hand-kept list. Null for region rows and unplaced markets.
   final String? city;
+  final String? province;
+
+  /// How the city was decided: name, inferred (placed by hand, unchecked),
+  /// verified, or null.
+  final String? locationBasis;
   final String unit;
   final double? latitude;
   final double? longitude;
@@ -157,6 +200,7 @@ class MarketProductDetail extends MarketProductSummary {
     required super.unit,
     required this.areas,
     required this.markets,
+    super.category,
     super.dtiSrp,
     super.asOf,
     super.source,
@@ -178,6 +222,7 @@ class MarketProductDetail extends MarketProductSummary {
       classification: summary.classification,
       groups: summary.groups,
       unit: summary.unit,
+      category: summary.category,
       dtiSrp: summary.dtiSrp,
       asOf: summary.asOf,
       source: summary.source,
@@ -281,6 +326,14 @@ class MarketService {
     return MarketProductDetail.fromJson(readData(response) as Map<String, dynamic>);
   }
 
+  /// One DA market and every commodity's price there. [code] is the
+  /// market's [MarketAreaPrice.areaCode]; it holds colons, so it is encoded.
+  Future<MarketDetail> fetchMarket(String code) async {
+    final uri = Uri.parse('$_baseUrl/market/markets/${Uri.encodeComponent(code)}');
+    final response = await sendRequest(() => _client.get(uri));
+    return MarketDetail.fromJson(readData(response) as Map<String, dynamic>);
+  }
+
   /// Null when no market product matches the crop (the server answers 404).
   Future<MarketReference?> fetchReference({required String crop, String? region}) async {
     final uri = Uri.parse('$_baseUrl/market/reference').replace(queryParameters: {
@@ -293,4 +346,172 @@ class MarketService {
   }
 
   void dispose() => _client.close();
+}
+
+/// One DA market (`GET /api/market/markets`).
+class MarketSummary {
+  const MarketSummary({
+    required this.areaCode,
+    required this.name,
+    required this.region,
+    required this.regionName,
+    this.regionCode,
+    this.city,
+    this.province,
+    this.locationBasis,
+    this.latitude,
+    this.longitude,
+    this.source,
+    this.asOf,
+    this.commodityCount = 0,
+  });
+
+  factory MarketSummary.fromJson(Map<String, dynamic> json) {
+    return MarketSummary(
+      areaCode: json['area_code']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      region: json['region']?.toString() ?? '',
+      regionName: json['region_name']?.toString() ?? '',
+      regionCode: _nonEmpty(json['region_code']),
+      city: _nonEmpty(json['city']),
+      province: _nonEmpty(json['province']),
+      locationBasis: _nonEmpty(json['location_basis']),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      source: _nonEmpty(json['source']),
+      asOf: DateTime.tryParse(json['as_of']?.toString() ?? ''),
+      commodityCount: (json['commodity_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String areaCode;
+  final String name;
+  final String region;
+  final String regionName;
+  final String? regionCode;
+  final String? city;
+  final String? province;
+
+  /// See [MarketAreaPrice.locationBasis].
+  final String? locationBasis;
+
+  /// Only NCR's markets have coordinates; elsewhere use the region's pin.
+  final double? latitude;
+  final double? longitude;
+  final String? source;
+
+  /// Newest date of a current price; null once DA stops listing the market.
+  final DateTime? asOf;
+  final int commodityCount;
+
+  /// "Quezon City, Metro Manila", or null when the market is not placed.
+  String? get location => [city, province].whereType<String>().join(', ').nullIfEmpty;
+
+  /// Placed by hand and not yet checked.
+  bool get isLocationApproximate => locationBasis == 'inferred';
+}
+
+/// One commodity's current price at a market.
+class MarketCommodity {
+  const MarketCommodity({
+    required this.productId,
+    required this.name,
+    required this.unit,
+    required this.price,
+    this.category,
+    this.groups = const [],
+    this.regionAvg,
+    this.vsRegionPct,
+    this.changePct,
+    this.asOf,
+  });
+
+  factory MarketCommodity.fromJson(Map<String, dynamic> json) {
+    return MarketCommodity(
+      productId: (json['market_product_id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      unit: json['unit_measurement']?.toString() ?? 'kg',
+      price: (json['price'] as num?)?.toDouble() ?? 0,
+      category: _nonEmpty(json['category']),
+      groups: (json['groups'] as List<dynamic>? ?? const []).map((g) => g.toString()).toList(growable: false),
+      regionAvg: (json['region_avg'] as num?)?.toDouble(),
+      vsRegionPct: (json['vs_region_pct'] as num?)?.toDouble(),
+      changePct: (json['change_pct'] as num?)?.toDouble(),
+      asOf: DateTime.tryParse(json['as_of']?.toString() ?? ''),
+    );
+  }
+
+  final int productId;
+  final String name;
+  final String unit;
+
+  /// This market's price at its region's latest DA date.
+  final double price;
+  final String? category;
+  final List<String> groups;
+
+  /// The region's average that same day.
+  final double? regionAvg;
+
+  /// How far [price] is from [regionAvg], in percent.
+  final double? vsRegionPct;
+
+  /// Vs this market's own price a week earlier. Null until the service keeps
+  /// market history.
+  final double? changePct;
+  final DateTime? asOf;
+}
+
+/// One market and what it prices today (`GET /api/market/markets/:code`).
+class MarketDetail extends MarketSummary {
+  const MarketDetail({
+    required super.areaCode,
+    required super.name,
+    required super.region,
+    required super.regionName,
+    required this.commodities,
+    super.regionCode,
+    super.city,
+    super.province,
+    super.locationBasis,
+    super.latitude,
+    super.longitude,
+    super.source,
+    super.asOf,
+    super.commodityCount,
+    this.attributionText = daAttributionText,
+  });
+
+  factory MarketDetail.fromJson(Map<String, dynamic> json) {
+    final summary = MarketSummary.fromJson(json);
+    final attribution = json['attribution'];
+    return MarketDetail(
+      areaCode: summary.areaCode,
+      name: summary.name,
+      region: summary.region,
+      regionName: summary.regionName,
+      regionCode: summary.regionCode,
+      city: summary.city,
+      province: summary.province,
+      locationBasis: summary.locationBasis,
+      latitude: summary.latitude,
+      longitude: summary.longitude,
+      source: summary.source,
+      asOf: summary.asOf,
+      commodityCount: summary.commodityCount,
+      attributionText: (attribution is Map ? _nonEmpty(attribution['text']) : null) ?? daAttributionText,
+      commodities: (json['commodities'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(MarketCommodity.fromJson)
+          .toList(growable: false),
+    );
+  }
+
+  /// Ordered by category, then name. Empty once DA stops listing the market.
+  final List<MarketCommodity> commodities;
+  final String attributionText;
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }

@@ -42,7 +42,7 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 
 **Your device's location, only if you allow it.** When you tap "Use my location" to find listings nearby, the app asks for permission and uses your device's location for that search. It is sent to our server only as part of that search and is not saved to your account.
 
-**Photos and camera, only if you allow it.** The app asks for access when you choose to add a photo or video. It only reads the photos you pick.
+**Photos and camera, only if you allow it.** The app asks for access when you choose to add a photo or video. It only reads the photos you pick. Before we store a photo, we remove the details your phone saves inside it, such as where and when it was taken and the phone model. Videos are stored as you send them, so turn off location tagging in your camera settings if you do not want a video to carry it.
 
 **Technical information.** To protect the service from abuse, our server briefly keeps your IP address and how many requests it has made. These counts are held in memory for at most one hour and are not stored with your account. When something goes wrong, our server records an error message to help us fix it.
 

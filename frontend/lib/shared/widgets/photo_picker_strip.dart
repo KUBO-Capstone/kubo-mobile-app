@@ -82,9 +82,11 @@ Future<List<File>?> pickPhotos(
   try {
     // The picker rejects a limit under 2, so the last slot is a single pick.
     if (source == ImageSource.gallery && remaining >= 2) {
-      picked = await picker.pickMultiImage(maxWidth: 1600, imageQuality: 85, limit: remaining);
+      // The server stores photos at most 1600 px on their longest side
+      // (backend services/image-processing.ts); sending more only costs data.
+      picked = await picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 85, limit: remaining);
     } else {
-      final single = await picker.pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+      final single = await picker.pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
       picked = single == null ? const <XFile>[] : [single];
     }
   } on PlatformException catch (error) {

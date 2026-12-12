@@ -27,12 +27,18 @@ abstract final class ApiSession {
   /// longer be assumed to be good.
   static Stream<void> get expired => _expired.stream;
 
+  /// The token a password change is replacing, while that request is in
+  /// flight. The server stops accepting it the moment the new password is
+  /// saved, a little before the new token reaches the app, so another
+  /// request refused in that gap must not end the session.
+  static String? retiring;
+
   /// Called by [apiClient] when a request sent with [rejected] came back as
   /// an invalid-token 401. Ignored when the app has moved on to another
   /// token (a new login) or already signed out, so several requests failing
   /// together report it once.
   static void reportRejected(String rejected) {
-    if (token != rejected) return;
+    if (token != rejected || retiring == rejected) return;
     token = null;
     _expired.add(null);
   }

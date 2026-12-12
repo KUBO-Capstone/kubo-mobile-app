@@ -1,6 +1,7 @@
 import { isRowId, isUniqueViolation, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
 import { hashPassword } from "#utils/password";
+import { LegalModel } from "#models/legal.model";
 import type { GoogleIdentity, GoogleUserStore } from "#services/google-auth.service";
 
 export type UserRole = 'farmer' | 'consumer' | 'admin';
@@ -12,6 +13,8 @@ export interface ProfilePrivacy {
     show_location: boolean;
     // Whether others can open this account's Followers and Following lists.
     // Settings saved before it existed have no key: the lists are shown.
+    // A missing key takes its value from defaultPrivacy
+    // (utils/profile-visibility.ts).
     show_follow_lists: boolean;
 }
 
@@ -57,12 +60,26 @@ type NewUser = Omit<User, "user_id" | "created_at" | "is_verified" | "password_h
 };
 
 // users.profile_photo_key holds the S3 object key; the API and the rest of
-// the app work with the photo's stored URL. google_sub never leaves the
-// database: only the Google sign-in queries below read it.
-const mapUser = ({ profile_photo_key, google_sub: _googleSub, ...row }: Record<string, unknown>): User => ({
+// the app work with the photo's stored URL. google_sub and token_version
+// never leave the database: only the Google sign-in queries and tokenVersion
+// below read them.
+const mapUser = ({ profile_photo_key, google_sub: _googleSub, token_version: _tokenVersion, ...row }: Record<string, unknown>): User => ({
     ...row,
     profile_photo_url: typeof profile_photo_key === 'string' ? fromMediaColumn(profile_photo_key) : null,
 } as User);
+
+// profile_privacy takes the column default: contact number hidden, the rest
+// shown (migration 015, utils/profile-visibility.ts).
+async function insertUser(user: NewUser, passwordHash: string, q: Queryable): Promise<User> {
+    const { first_name, last_name, email, contact_number } = user;
+    const role: UserRole = user.role ?? 'consumer';
+    const { rows } = await q.query(`
+        INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type)
+        VALUES ($1, $2, $3, $4, $5, $6, '', '', '')
+        RETURNING *
+    `, [first_name, last_name, email, passwordHash, contact_number, role]);
+    return mapUser(rows[0]);
+}
 
 const insertAddress = `
     INSERT INTO addresses (region, province, city_municipality, barangay, zip_code, street_details, landmark, latitude, longitude)
@@ -89,12 +106,20 @@ export const UserModel = {
         return rows[0] ? mapUser(rows[0]) : undefined;
     },
 
-    // Tokens live 7 days with no revocation, so auth must also reject accounts
-    // deleted (anonymized) after the token was issued.
+    // Whether the account exists and has not been deleted (anonymized).
     isActive: async (id: number): Promise<boolean> => {
         if (!isRowId(id)) return false;
         const { rowCount } = await pool.query('SELECT 1 FROM users WHERE user_id = $1 AND deleted_at IS NULL', [id]);
         return (rowCount ?? 0) > 0;
+    },
+
+    // The version a token must carry to be accepted (services/session.service.ts);
+    // undefined for a deleted or unknown account, whose tokens are all dead.
+    tokenVersion: async (id: number): Promise<number | undefined> => {
+        if (!isRowId(id)) return undefined;
+        const { rows } = await pool.query<{ token_version: number }>(
+            'SELECT token_version FROM users WHERE user_id = $1 AND deleted_at IS NULL', [id]);
+        return rows[0]?.token_version;
     },
 
     // Matches uq_users_email_lower: emails are unique ignoring case.
@@ -152,24 +177,20 @@ export const UserModel = {
     },
 
     // to insert a new user; the plaintext password is hashed before storage.
-    // profile_privacy takes the column default (everything visible).
     async create(user: NewUser, q: Queryable = pool): Promise<User> {
-        const { first_name, last_name, email, password, contact_number } = user;
-        const role: UserRole = user.role ?? 'consumer';
-        const { rows } = await q.query(`
-            INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type)
-            VALUES ($1, $2, $3, $4, $5, $6, '', '', '')
-            RETURNING *
-        `, [first_name, last_name, email, hashPassword(password), contact_number, role]);
-        return mapUser(rows[0]);
+        return insertUser(user, await hashPassword(user.password), q);
     },
 
-    createWithAddress(
+    async createWithAddress(
         user: NewUser,
         address: Pick<AddressInput, 'region' | 'province' | 'city_municipality' | 'zip_code'>,
     ): Promise<User> {
+        // Hashed before the transaction opens: in a burst of sign-ups the
+        // hash waits its turn (utils/password.ts), and a transaction would
+        // hold one of the pool's few connections all that time.
+        const passwordHash = await hashPassword(user.password);
         return withTransaction(async (client) => {
-            const createdUser = await UserModel.create(user, client);
+            const createdUser = await insertUser(user, passwordHash, client);
             const { rows: [{ address_id }] } = await client.query(`
                 INSERT INTO addresses (region, province, city_municipality, barangay, zip_code)
                 VALUES ($1, $2, $3, '', $4)
@@ -180,7 +201,35 @@ export const UserModel = {
                 [createdUser.user_id, address_id]);
             const { rows } = await client.query('UPDATE users SET preferred_address_id = $1 WHERE user_id = $2 RETURNING *',
                 [address_id, createdUser.user_id]);
+            // The sign-up form's required "I agree" box; createUser refuses without it.
+            await LegalModel.recordAcceptance(createdUser.user_id, 'sign_up', client);
             return mapUser(rows[0]);
+        });
+    },
+
+    // Orders still to be handed over or received. An account is not deleted
+    // while it has any: the other side of the deal would be left waiting.
+    openOrderCount: async (userId: number): Promise<number> => {
+        const { rows } = await pool.query<{ total: number }>(`
+            SELECT COUNT(*) AS total FROM orders
+            WHERE (buyer_id = $1 OR seller_id = $1) AND order_status IN ('pending', 'in transit')
+        `, [userId]);
+        return rows[0].total;
+    },
+
+    // Deleting an account: anonymize_user() (database/migrations) removes
+    // everything personal and keeps the records other people rely on, as
+    // the Privacy Policy describes (backend/legal/privacy-policy.md, section
+    // 8). Returns the profile photo it unlinked, for the caller to remove
+    // from S3, or undefined if there was no such account.
+    deleteAccount: async (userId: number): Promise<{ profilePhotoUrl: string | null } | undefined> => {
+        return withTransaction(async (client) => {
+            const { rows } = await client.query<{ profile_photo_key: string | null }>(
+                'SELECT profile_photo_key FROM users WHERE user_id = $1 AND deleted_at IS NULL FOR UPDATE', [userId]);
+            if (!rows[0]) return undefined;
+            await client.query('SELECT anonymize_user($1)', [userId]);
+            const key = rows[0].profile_photo_key;
+            return { profilePhotoUrl: typeof key === 'string' ? fromMediaColumn(key) : null };
         });
     },
 
@@ -209,14 +258,19 @@ export const UserModel = {
         // No password (an empty hash, which verifyPassword always rejects)
         // and no contact number or address yet: the user adds those from
         // Edit Profile, which asks for a contact number on save.
+        // resolveGoogleUser only creates one once the person has agreed to the
+        // Terms and Privacy Policy, which is recorded with the account.
         createGoogleUser: async (identity: GoogleIdentity): Promise<User | undefined> => {
             try {
-                const { rows } = await pool.query(`
-                    INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type, google_sub)
-                    VALUES ($1, $2, $3, '', '', 'consumer', '', '', '', $4)
-                    RETURNING *
-                `, [identity.firstName, identity.lastName, identity.email, identity.sub]);
-                return mapUser(rows[0]);
+                return await withTransaction(async (client) => {
+                    const { rows } = await client.query(`
+                        INSERT INTO users (first_name, last_name, email, password_hash, contact_number, role, location, business_name, business_type, google_sub)
+                        VALUES ($1, $2, $3, '', '', 'consumer', '', '', '', $4)
+                        RETURNING *
+                    `, [identity.firstName, identity.lastName, identity.email, identity.sub]);
+                    await LegalModel.recordAcceptance(rows[0].user_id as number, 'google_sign_up', client);
+                    return mapUser(rows[0]);
+                });
             } catch (error) {
                 // Same email or Google account created by a request alongside this one.
                 if (isUniqueViolation(error)) return undefined;
@@ -267,10 +321,18 @@ export const UserModel = {
         return (rowCount ?? 0) > 0;
     },
 
-    updatePassword: async (userId: number, password: string): Promise<boolean> => {
-        const { rowCount } = await pool.query('UPDATE users SET password_hash = $1 WHERE user_id = $2',
-            [hashPassword(password), userId]);
-        return (rowCount ?? 0) > 0;
+    // Also raises token_version, which signs the account out on every
+    // device (services/session.service.ts). Returns the new version, for the
+    // token of the device that made the change; undefined if there is no
+    // such account.
+    updatePassword: async (userId: number, password: string): Promise<number | undefined> => {
+        const passwordHash = await hashPassword(password);
+        const { rows } = await pool.query<{ token_version: number }>(`
+            UPDATE users SET password_hash = $1, token_version = token_version + 1
+            WHERE user_id = $2 AND deleted_at IS NULL
+            RETURNING token_version
+        `, [passwordHash, userId]);
+        return rows[0]?.token_version;
     },
 
     // Creates or moves a farmer's farm location and promotes them to the

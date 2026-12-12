@@ -1,7 +1,8 @@
 import { Server as HttpServer } from "http";
 import { Server } from "socket.io";
 import { verifyToken } from "#utils/token";
-import { UserModel } from "#models/user.model";
+import { isSessionCurrent } from "#services/session.service";
+import { socketHandshakeAllowed } from "#middleware/rateLimiter";
 
 // Push channel only: clients never send chat over the socket (that goes
 // through REST so there is one write path with normal HTTP errors). Each
@@ -20,8 +21,12 @@ export function initSocket(httpServer: HttpServer): Server {
     io.use(async (socket, next) => {
         const token = socket.handshake.auth?.token;
         const payload = typeof token === 'string' ? verifyToken(token) : undefined;
+        if (payload && !socketHandshakeAllowed(payload.sub)) {
+            next(new Error('rate_limited'));
+            return;
+        }
         try {
-            if (!payload || !(await UserModel.isActive(payload.sub))) {
+            if (!payload || !(await isSessionCurrent(payload))) {
                 next(new Error('unauthorized'));
                 return;
             }
@@ -38,6 +43,16 @@ export function initSocket(httpServer: HttpServer): Server {
     });
 
     return io;
+}
+
+/**
+ * Drops every live connection of a user whose sessions were just revoked
+ * (password change); a token is only checked when a socket connects, so
+ * without this an old device would keep receiving chat. The device that
+ * made the change reconnects with its new token.
+ */
+export function disconnectUser(userId: number): void {
+    io?.in(userRoom(userId)).disconnectSockets(true);
 }
 
 /** Emits to every connected device of each user. No-op before initSocket(). */

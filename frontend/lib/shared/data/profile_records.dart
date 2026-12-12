@@ -1,3 +1,15 @@
+/// What a profile shows others until its owner changes it in Account
+/// Settings > Privacy, and what a missing setting counts as. The same as
+/// defaultPrivacy in the backend's utils/profile-visibility.ts: the contact
+/// number is hidden, the rest is shown.
+const Map<String, bool> defaultProfilePrivacy = <String, bool>{
+  'public_profile': true,
+  'show_bio': true,
+  'show_contact_number': false,
+  'show_location': true,
+  'show_follow_lists': true,
+};
+
 /// What a profile page shows about an account, own or visited. Built by
 /// `ProfilePageController.profile` from the account's data; a text field the
 /// account has not filled in is an empty string, and the page decides what
@@ -10,12 +22,7 @@ class SyntheticProfileRecord {
     required this.about,
     this.businessName = '',
     this.businessType = '',
-    this.profilePrivacy = const <String, bool>{
-      'public_profile': true,
-      'show_bio': true,
-      'show_contact_number': true,
-      'show_location': true,
-    },
+    this.profilePrivacy = defaultProfilePrivacy,
     required this.joinedLabel,
     required this.followingCount,
     required this.followersCount,

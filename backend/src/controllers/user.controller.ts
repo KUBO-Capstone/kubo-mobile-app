@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
-import { ProfilePrivacy, User, UserModel } from "#models/user.model";
+import { User, UserModel } from "#models/user.model";
+import { readPrivacy, sentPrivacy, visibleProfile } from "#utils/profile-visibility";
 import { FollowDirection, FollowModel } from "#models/follow.model";
 import { OrderModel } from "#models/order.model";
 import { deleteStoredImage } from "#controllers/upload.controller";
@@ -10,6 +11,8 @@ import { passwordPolicyError } from "#utils/password-policy";
 import { normalizeNameCase } from "#utils/text-format";
 import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
+import { signedInAnswer } from "#services/session.service";
+import { disconnectUser } from "#services/socket.service";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
     const users = await UserModel.findAll();
@@ -39,6 +42,12 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     const lastName = normalizeNameCase(last_name);
     if (!firstName || !lastName) {
         res.status(400).json({ success: false, message: "All account and address fields are required" });
+        return;
+    }
+    // The form's "I agree to the Terms of Service and Privacy Policy" box,
+    // which starts unticked. Recorded with the account (legal_acceptances).
+    if (req.body.accepted_terms !== true) {
+        res.status(400).json({ success: false, message: "Please agree to the Terms of Service and Privacy Policy to create an account" });
         return;
     }
     // The same rules the sign-up form ticks off as the password is typed.
@@ -92,46 +101,8 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         }
         throw error;
     }
-    const { password_hash: _passwordHash, ...safeUser } = user;
     // Registering signs the user in, same as login.
-    res.status(201).json({ success: true, data: { ...safeUser, token: signToken(user.user_id, user.role) } });
-};
-
-const fullPrivacy: ProfilePrivacy = { public_profile: true, show_bio: true, show_contact_number: true, show_location: true, show_follow_lists: true };
-
-// What someone other than the owner sees of a profile. An allowlist, so a
-// column added to users later (or email, google_sub) never leaks by default.
-// The privacy settings themselves go along, so the app can say "This
-// profile is private" rather than show an empty page.
-const publicUser = (user: (User & { addresses?: unknown }) | undefined, viewerId?: number) => {
-    if (!user) return undefined;
-    const { password_hash: _passwordHash, ...safeUser } = user;
-    if (viewerId === user.user_id) return safeUser;
-
-    const privacy: ProfilePrivacy = { ...fullPrivacy, ...(user.profile_privacy ?? {}) };
-    const visible: Record<string, unknown> = {
-        user_id: user.user_id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        is_verified: user.is_verified,
-        profile_photo_url: user.profile_photo_url,
-        profile_privacy: privacy,
-    };
-    if (!privacy.public_profile) return visible;
-
-    visible.created_at = user.created_at;
-    visible.business_name = user.business_name;
-    visible.business_type = user.business_type;
-    if (privacy.show_bio) visible.bio = user.bio;
-    if (privacy.show_contact_number) visible.contact_number = user.contact_number;
-    if (privacy.show_location) {
-        // The addresses say where they are just as the typed location does.
-        visible.location = user.location;
-        visible.addresses = user.addresses;
-        visible.preferred_address_id = user.preferred_address_id;
-    }
-    return visible;
+    res.status(201).json({ success: true, data: await signedInAnswer(user) });
 };
 
 export const getProfile = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
@@ -153,7 +124,7 @@ export const getProfile = async (req: Request<{ id: string }>, res: Response): P
         FollowModel.summary(userId, req.authUserId),
         OrderModel.countCompleted(userId),
     ]);
-    res.json({ success: true, data: { ...publicUser(user, req.authUserId), ...follows, completed_orders: completedOrders } });
+    res.json({ success: true, data: { ...visibleProfile(user, req.authUserId), ...follows, completed_orders: completedOrders } });
 };
 
 // POST follows, DELETE unfollows; both answer with the profile's new counts
@@ -195,7 +166,7 @@ const listFollows = (direction: FollowDirection) => async (req: Request<{ id: st
         res.status(404).json({ success: false, message: 'User not found' });
         return;
     }
-    const privacy: ProfilePrivacy = { ...fullPrivacy, ...(user.profile_privacy ?? {}) };
+    const privacy = readPrivacy(user.profile_privacy);
     if (req.authUserId !== userId && (!privacy.public_profile || !privacy.show_follow_lists)) {
         res.status(403).json({ success: false, message: `${user.first_name} turned off their ${direction} list.` });
         return;
@@ -222,17 +193,10 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
     const businessName = nameField(req.body.business_name);
     const businessType = nameField(req.body.business_type);
     // Only the settings sent change; the rest keep their saved value (or the
-    // visible default when never saved). Left out entirely (Edit Profile
-    // sends no privacy), nothing changes. An app that predates a setting
-    // must not switch it back on.
-    const sentPrivacy = typeof req.body.profile_privacy === 'object' && req.body.profile_privacy !== null
-        ? req.body.profile_privacy as Record<string, unknown>
-        : undefined;
-    const profilePrivacy: Partial<ProfilePrivacy> | undefined = sentPrivacy
-        ? Object.fromEntries((Object.keys(fullPrivacy) as (keyof ProfilePrivacy)[])
-            .filter((key) => key in sentPrivacy)
-            .map((key) => [key, sentPrivacy[key] !== false]))
-        : undefined;
+    // default when never saved). Left out entirely (Edit Profile sends no
+    // privacy), nothing changes. An app that predates a setting must not
+    // switch it back on.
+    const profilePrivacy = sentPrivacy(req.body.profile_privacy);
     if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !contactNumber) {
         res.status(400).json({ success: false, message: 'Name and contact number are required' });
         return;
@@ -255,7 +219,7 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
         res.status(404).json({ success: false, message: 'User not found' });
         return;
     }
-    res.json({ success: true, data: publicUser(await UserModel.findProfile(userId)) });
+    res.json({ success: true, data: visibleProfile(await UserModel.findProfile(userId), userId) });
 };
 
 export const changePassword = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
@@ -275,7 +239,7 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
         res.status(404).json({ success: false, message: 'User not found' });
         return;
     }
-    if (!verifyPassword(currentPassword, user.password_hash)) {
+    if (!(await verifyPassword(currentPassword, user.password_hash))) {
         res.status(401).json({ success: false, message: 'Current password is incorrect' });
         return;
     }
@@ -284,8 +248,53 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
         res.status(400).json({ success: false, message: `New ${passwordError.charAt(0).toLowerCase()}${passwordError.slice(1)}` });
         return;
     }
-    await UserModel.updatePassword(userId, newPassword);
-    res.json({ success: true, data: { message: 'Password updated successfully' } });
+    // Signs the account out everywhere: whoever else holds a token (a lost
+    // phone, a stolen session) is out from their next request, and live
+    // chat connections close now. This device carries on with the new token.
+    const tokenVersion = await UserModel.updatePassword(userId, newPassword);
+    if (tokenVersion === undefined) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    disconnectUser(userId);
+    res.json({ success: true, data: { message: 'Password updated successfully', token: signToken(userId, user.role, tokenVersion) } });
+};
+
+// Deleting the signed-in account, as Account Settings > Delete Account does
+// and the Privacy Policy promises. Asks for the password again (or, for a
+// Google-only account, the word DELETE), so a session left open on someone
+// else's phone cannot do it. Refused while orders are still in progress.
+export const deleteAccount = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    const userId = Number(req.params.id);
+    const user = await UserModel.findById(userId);
+    if (!user) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    if (user.password_hash !== '') {
+        const password = typeof req.body?.password === 'string' ? req.body.password : '';
+        if (!(await verifyPassword(password, user.password_hash))) {
+            res.status(401).json({ success: false, message: 'Password is incorrect' });
+            return;
+        }
+    } else if (req.body?.confirm !== 'DELETE') {
+        res.status(400).json({ success: false, message: 'Type DELETE to confirm' });
+        return;
+    }
+    if (await UserModel.openOrderCount(userId) > 0) {
+        res.status(409).json({ success: false, message: 'You have orders still in progress. Finish or cancel them before deleting your account.' });
+        return;
+    }
+    const deleted = await UserModel.deleteAccount(userId);
+    if (!deleted) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    // Tokens of a deleted account are refused from now on; live chat
+    // connections are closed here.
+    disconnectUser(userId);
+    if (deleted.profilePhotoUrl) void deleteStoredImage(deleted.profilePhotoUrl, 'profiles');
+    res.json({ success: true, data: { message: 'Your account has been deleted.' } });
 };
 
 // The photo is already checked and in S3 (receiveImages in user.routes.ts).
@@ -304,7 +313,7 @@ export const uploadProfilePhoto = async (req: Request<{ id: string }>, res: Resp
     }
     const user = await UserModel.setProfilePhoto(userId, photoUrl);
     if (existingUser.profile_photo_url) void deleteStoredImage(existingUser.profile_photo_url, 'profiles');
-    res.json({ success: true, data: publicUser(user) });
+    res.json({ success: true, data: visibleProfile(user, userId) });
 };
 
 export const deleteProfilePhoto = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
@@ -315,7 +324,7 @@ export const deleteProfilePhoto = async (req: Request<{ id: string }>, res: Resp
         return;
     }
     if (user.profile_photo_url) void deleteStoredImage(user.profile_photo_url, 'profiles');
-    res.json({ success: true, data: publicUser(await UserModel.setProfilePhoto(userId, null)) });
+    res.json({ success: true, data: visibleProfile(await UserModel.setProfilePhoto(userId, null), userId) });
 };
 
 // Builds the addresses row payload shared by the pickup and farm endpoints.
@@ -387,7 +396,7 @@ export const addUserAddress = async (req: Request<{ id: string }>, res: Response
 
         res.status(201).json({
             success: true,
-            data: publicUser(await UserModel.findProfile(userId)),
+            data: visibleProfile(await UserModel.findProfile(userId), userId),
             message: "Address updated successfully",
             addressId
         });

@@ -10,6 +10,7 @@ import savedListingRoutes from "./saved-listing.routes";
 import orderRoutes from "./order.routes";
 import notificationRoutes from "./notification.routes";
 import reportRoutes from "./report.routes";
+import legalRoutes from "./legal.routes";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/saved-listings', savedListingRoutes);
 router.use('/orders', orderRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/reports', reportRoutes);
+router.use('/legal', legalRoutes);
 
 export default router;

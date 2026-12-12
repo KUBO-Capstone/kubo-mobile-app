@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
-import { verifyToken } from "#utils/token";
 import { UserModel } from "#models/user.model";
+import { authenticate } from "#services/session.service";
 
 declare global {
     namespace Express {
@@ -10,11 +10,15 @@ declare global {
     }
 }
 
+const bearerToken = (req: Request): string | undefined => {
+    const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+    return scheme === 'Bearer' && token ? token : undefined;
+};
+
 export const requireAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const header = req.headers.authorization ?? '';
-    const [scheme, token] = header.split(' ');
-    const payload = scheme === 'Bearer' && token ? verifyToken(token) : undefined;
-    if (!payload || !(await UserModel.isActive(payload.sub))) {
+    const userId = await authenticate(bearerToken(req));
+    if (userId === undefined) {
+        // Forged, expired, revoked (password changed) or a deleted account.
         // The standard way (RFC 6750) to say "this token is no good" rather
         // than "you may not do this". The app keeps its session between
         // launches and signs the user out when it sees this, and only this:
@@ -23,16 +27,27 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         res.status(401).json({ success: false, message: 'Your session has expired. Please log in again.' });
         return;
     }
-    req.authUserId = payload.sub;
-    res.locals.userId = payload.sub;
+    req.authUserId = userId;
+    res.locals.userId = userId;
     next();
 };
 
 export const attachAuth = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-    const header = req.headers.authorization ?? '';
-    const [scheme, token] = header.split(' ');
-    const payload = scheme === 'Bearer' && token ? verifyToken(token) : undefined;
-    if (payload && (await UserModel.isActive(payload.sub))) req.authUserId = payload.sub;
+    const userId = await authenticate(bearerToken(req));
+    if (userId !== undefined) req.authUserId = userId;
+    next();
+};
+
+/**
+ * After requireAuth: only accounts whose role is 'admin' now. Read from the
+ * database, not the token, so taking the role away takes effect at once.
+ */
+export const requireAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const user = req.authUserId === undefined ? undefined : await UserModel.findById(req.authUserId);
+    if (user?.role !== 'admin') {
+        res.status(403).json({ success: false, message: 'Only administrators can do this' });
+        return;
+    }
     next();
 };
 

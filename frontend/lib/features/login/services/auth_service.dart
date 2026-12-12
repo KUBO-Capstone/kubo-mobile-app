@@ -89,6 +89,19 @@ class AuthService {
     _save();
   }
 
+  /// Takes a token the server issued in place of this device's one. A
+  /// password change does this: it signs the account out everywhere and
+  /// gives the device that made the change a new token. Ignored if the user
+  /// signed out meanwhile.
+  static void replaceToken(String token) {
+    if (ApiSession.token == null) return;
+    ApiSession.token = token;
+    _refreshedAt = DateTime.now();
+    // The server closed this device's chat socket along with every other.
+    ChatSocket.connect(token);
+    _save();
+  }
+
   /// Ends the session on this device: in memory at once, then in [store], so
   /// the next launch opens on the login screen. Callers also clear any
   /// per-user caches (saved listings) and rebuild the navigator so nothing
@@ -201,6 +214,9 @@ class AuthService {
     required String province,
     required String cityMunicipality,
     required String zipCode,
+    // The form's "I agree to the Terms of Service and Privacy Policy" box;
+    // the server refuses to create an account without it.
+    bool acceptedTerms = false,
   }) {
     // Same rule as the sign-ins below. If another sign-in finished first,
     // the new account still exists and can be logged into later; it just
@@ -215,6 +231,7 @@ class AuthService {
       'province': province,
       'city_municipality': cityMunicipality,
       'zip_code': zipCode,
+      'accepted_terms': acceptedTerms,
     }));
   }
 
@@ -231,12 +248,30 @@ class AuthService {
   /// Signs in with the Google account the user picks. The server checks
   /// Google's ID token and answers like [login]: an existing account (found
   /// by its Google link, or by a verified matching email) or a new one.
-  /// Throws [GoogleSignInCancelled] when the user backs out of the picker.
-  Future<Map<String, dynamic>> loginWithGoogle() {
+  ///
+  /// A new account needs the Terms of Service and Privacy Policy agreed to:
+  /// the server says so, [confirmNewAccount] asks, and the same Google token
+  /// goes again with the agreement, so the picker does not open twice.
+  /// Throws [GoogleSignInCancelled] when the user backs out of the picker or
+  /// does not agree.
+  Future<Map<String, dynamic>> loginWithGoogle({required Future<bool> Function() confirmNewAccount}) {
     return _signIn(() async {
       final idToken = await GoogleAuth.signInForIdToken();
-      return _post('/auth/google', {'id_token': idToken});
+      final response = await _post('/auth/google', {'id_token': idToken});
+      if (!_needsTermsForNewAccount(response)) return response;
+      if (!await confirmNewAccount()) throw const GoogleSignInCancelled();
+      return _post('/auth/google', {'id_token': idToken, 'accepted_terms': true});
     });
+  }
+
+  static bool _needsTermsForNewAccount(http.Response response) {
+    if (response.statusCode != 403) return false;
+    try {
+      final body = jsonDecode(response.body);
+      return body is Map && body['code'] == 'terms_required';
+    } catch (_) {
+      return false;
+    }
   }
 
   // The rule both sign-ins follow: the first to finish keeps its session.
@@ -251,7 +286,7 @@ class AuthService {
     return _startSession(data);
   }
 
-  Future<http.Response> _post(String path, Map<String, String> body) {
+  Future<http.Response> _post(String path, Map<String, Object> body) {
     return sendRequest(
       () => _client.post(
         Uri.parse('$_baseUrl$path'),

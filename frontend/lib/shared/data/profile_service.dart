@@ -204,18 +204,48 @@ class ProfileService {
     return Map<String, dynamic>.from(readData(response) as Map);
   }
 
+  /// Changing the password signs the account out on every device; this one
+  /// carries on with the new token the server sends back.
   Future<void> changePassword({
     required int userId,
     required String currentPassword,
     required String newPassword,
   }) async {
+    final oldToken = ApiSession.token;
+    ApiSession.retiring = oldToken;
+    try {
+      final response = await sendRequest(
+        () => _client.patch(
+          Uri.parse('${ApiConfig.baseUrl}/users/$userId/password'),
+          headers: {'Content-Type': 'application/json', ..._authHeaders},
+          body: jsonEncode({
+            'current_password': currentPassword,
+            'new_password': newPassword,
+          }),
+        ),
+      );
+      final data = readData(response);
+      final token = data is Map ? data['token'] : null;
+      if (token is String && token.isNotEmpty && ApiSession.token == oldToken) {
+        AuthService.replaceToken(token);
+      }
+    } finally {
+      if (ApiSession.retiring == oldToken) ApiSession.retiring = null;
+    }
+  }
+
+  /// Deletes the signed-in account for good (the server anonymizes it; see
+  /// the Privacy Policy). Confirmed with [password], or for an account with
+  /// no password, [typedConfirmation] = 'DELETE'. Throws with the server's
+  /// message: a wrong password, or orders still in progress.
+  Future<void> deleteAccount(int userId, {String? password, String? typedConfirmation}) async {
     final response = await sendRequest(
-      () => _client.patch(
-        Uri.parse('${ApiConfig.baseUrl}/users/$userId/password'),
+      () => _client.delete(
+        Uri.parse('${ApiConfig.baseUrl}/users/$userId'),
         headers: {'Content-Type': 'application/json', ..._authHeaders},
         body: jsonEncode({
-          'current_password': currentPassword,
-          'new_password': newPassword,
+          if (password != null) 'password': password,
+          if (typedConfirmation != null) 'confirm': typedConfirmation,
         }),
       ),
     );

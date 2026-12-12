@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -198,7 +199,7 @@ void main() {
       // The server answers with the profile as this page sent it.
       'PATCH /users/7/profile': (_) => {
             ...opened,
-            'profile_privacy': {'public_profile': true, 'show_bio': true, 'show_contact_number': false, 'show_location': true},
+            'profile_privacy': {'public_profile': true, 'show_bio': true, 'show_contact_number': true, 'show_location': true},
           },
     });
     await api.run(() async {
@@ -209,11 +210,15 @@ void main() {
       // The list only builds what is on screen.
       final toggle = find.text('Show Contact Number');
       await tester.scrollUntilVisible(toggle, 200);
-      // The switch saves as soon as it is flipped.
+      // Never saved, so the number starts hidden; the switch saves as soon
+      // as it is flipped.
+      expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Show Contact Number')).value, isFalse);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
 
-      expect((AuthService.currentUser?['profile_privacy'] as Map)['show_contact_number'], isFalse);
+      final sent = api.requests.singleWhere((request) => request.method == 'PATCH');
+      expect((jsonDecode(sent.body)['profile_privacy'] as Map)['show_contact_number'], isTrue);
+      expect((AuthService.currentUser?['profile_privacy'] as Map)['show_contact_number'], isTrue);
       expect(AuthService.currentUser?['contact_number'], '09171234567', reason: 'not overwritten by the older copy');
       expect(AuthService.currentUser?['bio'], 'new bio');
     });

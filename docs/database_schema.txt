@@ -99,14 +99,19 @@ users
   Sign-up never creates 'admin': anything other than 'farmer' signs up as
   'consumer'. An admin has to be set by hand in the database.
 
-  profile_privacy keys (all booleans, all default true):
+  profile_privacy keys (all booleans; default true unless noted):
     public_profile        false: visitors see only name and photo ("private profile")
     show_bio              bio in the About tab
-    show_contact_number   contact number in the About tab
-    show_location         town and addresses on the profile
+    show_contact_number   contact number in the About tab. Default false (015).
+    show_location         the town on the profile: the typed location and the
+                          town of each address. Visitors never get an
+                          address's barangay, ZIP code, street, landmark or
+                          map point, whatever the setting.
     show_follow_lists     visitors can open the Followers / Following lists
-  A missing key counts as true. Rows created before a key existed do not
-  have it (the column default only lists the first four).
+  A missing key takes the default above (defaultPrivacy in
+  backend/src/utils/profile-visibility.ts). 015 gave every active row that
+  still had the old four-key default show_contact_number false and all
+  five keys.
 
 addresses
 ---------

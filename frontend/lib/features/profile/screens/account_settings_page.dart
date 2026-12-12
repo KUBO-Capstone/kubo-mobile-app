@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
@@ -45,13 +46,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
   }
 
   Map<String, bool> _parsePrivacy(dynamic value) {
-    final defaults = <String, bool>{
-      'public_profile': true,
-      'show_bio': true,
-      'show_contact_number': true,
-      'show_location': true,
-      'show_follow_lists': true,
-    };
+    final defaults = Map<String, bool>.of(defaultProfilePrivacy);
     if (value is Map) {
       final source = Map<String, dynamic>.from(value);
       for (final entry in defaults.entries) {
@@ -189,12 +184,12 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
           // Only matter while the profile is public; greyed out otherwise.
           for (final (key, title, subtitle) in const [
             ('show_bio', 'Show Bio', 'Your bio in the About tab.'),
-            ('show_contact_number', 'Show Contact Number', 'Your number in the About tab, so buyers can call or text you.'),
-            ('show_location', 'Show Location', 'Your town and addresses on your profile.'),
+            ('show_contact_number', 'Show Contact Number', 'Off unless you turn it on. Shows your number in the About tab, so buyers can call or text you.'),
+            ('show_location', 'Show Location', 'Your town or city on your profile. Your street and exact address are never shown.'),
             ('show_follow_lists', 'Show Followers & Following', 'Who follows you and whom you follow. You can always see your own.'),
           ])
             SwitchListTile(
-              value: _privacy[key] ?? true,
+              value: _privacy[key] ?? defaultProfilePrivacy[key] ?? true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               title: Text(title),
               subtitle: Text(subtitle),

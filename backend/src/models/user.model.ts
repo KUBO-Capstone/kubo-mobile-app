@@ -13,6 +13,8 @@ export interface ProfilePrivacy {
     show_location: boolean;
     // Whether others can open this account's Followers and Following lists.
     // Settings saved before it existed have no key: the lists are shown.
+    // A missing key takes its value from defaultPrivacy
+    // (utils/profile-visibility.ts).
     show_follow_lists: boolean;
 }
 
@@ -66,7 +68,8 @@ const mapUser = ({ profile_photo_key, google_sub: _googleSub, token_version: _to
     profile_photo_url: typeof profile_photo_key === 'string' ? fromMediaColumn(profile_photo_key) : null,
 } as User);
 
-// profile_privacy takes the column default (everything visible).
+// profile_privacy takes the column default: contact number hidden, the rest
+// shown (migration 015, utils/profile-visibility.ts).
 async function insertUser(user: NewUser, passwordHash: string, q: Queryable): Promise<User> {
     const { first_name, last_name, email, contact_number } = user;
     const role: UserRole = user.role ?? 'consumer';

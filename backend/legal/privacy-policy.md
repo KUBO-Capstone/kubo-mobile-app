@@ -59,8 +59,8 @@ We do not use your information for advertising, profiling or automated decisions
 
 ## 5. What other users can see
 
-- **Your public profile:** your name, photo, role (farmer or buyer), business name and type, when you joined, follower and following counts, completed orders and reviews. Depending on your privacy settings, also your bio, contact number, location and addresses, and your followers and following lists. You control these in **Account Settings > Privacy**. If you turn off **Public Profile**, others see only your name and photo.
-- **Your listings:** everyone using Kubo sees what you list, with your name as the seller. The law requires marketplaces to identify who is selling.
+- **Your public profile:** your name, photo, role (farmer or buyer), business name and type, when you joined, follower and following counts, completed orders and reviews. Depending on your privacy settings, also your bio, your town or city, and your followers and following lists. Your **contact number is hidden** unless you turn on **Show Contact Number**. Others never see your street, barangay, ZIP code, landmark or map point, only the town or city of your addresses. You control these in **Account Settings > Privacy**. If you turn off **Public Profile**, others see only your name and photo.
+- **Your listings:** everyone using Kubo sees what you list, with your name as the seller and your town or city. The law requires marketplaces to identify who is selling. If you saved a farm address with a map point, your listings appear on the map at that point; without one, they appear at the centre of your town.
 - **Your reviews:** reviews you write appear on the other person's profile and on the listing.
 - **Chats and deals:** the other person in a chat sees what you send them and the details of the offers and orders between you.
 

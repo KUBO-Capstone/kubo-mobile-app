@@ -532,6 +532,27 @@ void main() {
         controller.dispose();
       });
     });
+
+    test('a visited profile that never saved its privacy shows no contact number, only the town', () async {
+      // An answer with no settings at all: the number counts as hidden.
+      final api = FakeApi({
+        'GET /users/99/profile': (_) => sellerProfile(extra: {
+              'contact_number': '09171234567',
+              'preferred_address_id': 5,
+              'addresses': [
+                {'address_id': 5, 'region': 'REGION IV-A', 'province': 'LAGUNA', 'city_municipality': 'LOS BAÑOS'},
+              ],
+            })..remove('profile_privacy'),
+      });
+      await api.run(() async {
+        final controller = ProfilePageController(isOwnProfile: false, subject: maria);
+        await controller.loadProfile();
+        expect(controller.profile.contactNumber, isEmpty);
+        expect(controller.profile.locationLabel, 'LOS BAÑOS, LAGUNA');
+        expect(controller.profile.profilePrivacy['show_contact_number'], isFalse);
+        controller.dispose();
+      });
+    });
   });
 
   group('the explore map', () {

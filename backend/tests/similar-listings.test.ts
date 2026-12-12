@@ -31,6 +31,7 @@ const listing = (overrides: Partial<ProductListing>): ProductListing => ({
     images: [],
     seller_rating: null,
     seller_review_count: 0,
+    like_count: 0,
     seller_photo: null,
     ...overrides,
 });

@@ -56,6 +56,8 @@ export interface ProductListing extends ProductDetails {
     seller_review_count: number;
     // The seller's profile photo, for the seller card; null when they have none.
     seller_photo: string | null;
+    // How many people saved (hearted) the listing: its "likes".
+    like_count: number;
 }
 
 // Where a seller's produce is. `u` is the seller's users row; `a` comes out as
@@ -88,7 +90,9 @@ export const listingQuery = `
            (SELECT ROUND(AVG(r.rating), 1) FROM reviews r JOIN orders o ON o.order_id = r.order_id
             WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_rating,
            (SELECT COUNT(*) FROM reviews r JOIN orders o ON o.order_id = r.order_id
-            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_review_count
+            WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_review_count,
+           -- Saves are the listing's likes (the heart).
+           (SELECT COUNT(*) FROM saved_listings sl WHERE sl.product_id = p.product_id) AS like_count
     FROM products p
     JOIN users u ON u.user_id = p.seller_id
     ${sellerPlaceJoins}
@@ -153,6 +157,7 @@ export function mapListing(row: Record<string, unknown>): ProductListing {
         seller_rating: row.seller_rating === null || row.seller_rating === undefined ? null : Number(row.seller_rating),
         seller_review_count: Number(row.seller_review_count ?? 0),
         seller_photo: typeof row.seller_photo === 'string' && row.seller_photo ? fromMediaColumn(row.seller_photo) : null,
+        like_count: Number(row.like_count ?? 0),
     };
 }
 

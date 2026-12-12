@@ -375,9 +375,16 @@ class _ListingPageState extends State<ListingPage> {
                                     ),
                                     const SizedBox(height: 8),
                                   ],
-                                  ListingInfoRow(
-                                    icon: Icons.favorite_border,
-                                    value: '${listing.numLikes} likes',
+                                  Builder(
+                                    builder: (_) {
+                                      final likes = listing.likesWith(
+                                        savedNow: SavedListingsController.instance.isSaved(listing.productId),
+                                      );
+                                      return ListingInfoRow(
+                                        icon: Icons.favorite_border,
+                                        value: '$likes ${likes == 1 ? 'like' : 'likes'}',
+                                      );
+                                    },
                                   ),
                                   const SizedBox(height: 8),
                                   ListingInfoRow(

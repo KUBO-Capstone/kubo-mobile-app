@@ -87,6 +87,15 @@ const insertAddress = `
     RETURNING address_id
 `;
 
+// Locks the account row for the rest of the transaction, if the account has
+// not been deleted. Against deleteAccount's FOR UPDATE: a deletion under way
+// finishes first and this sees it, or waits and then removes what was added.
+// NO KEY, so rows that only refer to the account (messages) are not held up.
+const lockActive = async (q: Queryable, userId: string | number): Promise<boolean> => {
+    const { rowCount } = await q.query('SELECT 1 FROM users WHERE user_id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE', [userId]);
+    return (rowCount ?? 0) > 0;
+};
+
 const addressValues = (address: AddressInput): unknown[] => [
     address.region, address.province, address.city_municipality, address.barangay, address.zip_code,
     address.street_details, address.landmark, address.latitude, address.longitude,
@@ -180,10 +189,11 @@ export const UserModel = {
         return rowCount ? UserModel.findById(userId) : undefined;
     },
 
+    // Undefined, with nothing written, for a deleted account (as updateProfile).
     setProfilePhoto: async (userId: number, profilePhotoUrl: string | null): Promise<User | undefined> => {
-        await pool.query('UPDATE users SET profile_photo_key = $1 WHERE user_id = $2',
+        const { rowCount } = await pool.query('UPDATE users SET profile_photo_key = $1 WHERE user_id = $2 AND deleted_at IS NULL',
             [profilePhotoUrl === null ? null : toMediaColumn(profilePhotoUrl), userId]);
-        return UserModel.findById(userId);
+        return rowCount ? UserModel.findById(userId) : undefined;
     },
 
     // to insert a new user; the plaintext password is hashed before storage.
@@ -300,9 +310,11 @@ export const UserModel = {
     },
 
     // Consumer-side pickup area. This is NOT a farm location: a farmer's farm
-    // address lives in farmer_profiles.address_id.
-    setPreferredAddress: (userId: string | number, addressData: AddressInput): Promise<number> => {
+    // address lives in farmer_profiles.address_id. Undefined, with nothing
+    // written, for a deleted account (lockActive).
+    setPreferredAddress: (userId: string | number, addressData: AddressInput): Promise<number | undefined> => {
         return withTransaction(async (client) => {
+            if (!(await lockActive(client, userId))) return undefined;
             const { rows: [{ address_id }] } = await client.query(insertAddress, addressValues(addressData));
             await client.query('INSERT INTO user_addresses (user_id, address_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
                 [userId, address_id]);
@@ -350,9 +362,11 @@ export const UserModel = {
     },
 
     // Creates or moves a farmer's farm location and promotes them to the
-    // farmer role, which is what the explore map plots.
-    setFarmAddress: (userId: number, addressData: AddressInput): Promise<number> => {
+    // farmer role, which is what the explore map plots. Undefined, with
+    // nothing written, for a deleted account (lockActive).
+    setFarmAddress: (userId: number, addressData: AddressInput): Promise<number | undefined> => {
         return withTransaction(async (client) => {
+            if (!(await lockActive(client, userId))) return undefined;
             const { rows: [{ address_id }] } = await client.query(insertAddress, addressValues(addressData));
             await client.query(`UPDATE users SET role = 'farmer' WHERE user_id = $1`, [userId]);
             await client.query(`

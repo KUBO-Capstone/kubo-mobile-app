@@ -71,7 +71,7 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
       }
       await _service.accept(version);
       // The shell is listening, and shows the app instead of this page.
-      AuthService.updateCurrentUser({'needs_legal_acceptance': false});
+      AuthService.markLegalAccepted();
     } on LegalVersionChangedException catch (error) {
       if (mounted) {
         setState(() {
@@ -162,7 +162,7 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
 }
 
 /// The orders still to be handed over or received, reachable from the Terms
-/// screen without accepting: each opens its order page as usual.
+/// screen without accepting: each opens its order page, to finish it.
 class _OrdersInProgressPage extends StatefulWidget {
   const _OrdersInProgressPage();
 
@@ -185,8 +185,11 @@ class _OrdersInProgressPageState extends State<_OrdersInProgressPage> {
     super.dispose();
   }
 
+  // Without the link to the chat: the order page itself hands over, confirms,
+  // cancels and reviews, while the chat is where offers, counters and other
+  // listings start new deals, which wait until the terms are accepted.
   Future<void> _open(int orderId) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(orderId: orderId)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(orderId: orderId, openChat: false)));
     if (mounted) _orders.load();
   }
 

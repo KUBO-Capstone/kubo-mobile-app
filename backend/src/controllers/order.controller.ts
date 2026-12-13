@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
-import { DeliveryMethod, maxHandoverPhotos, Order, OrderModel, OrderStatus } from "#models/order.model";
+import { accountClosedMessage, DeliveryMethod, maxHandoverPhotos, Order, OrderModel, OrderStatus } from "#models/order.model";
+import { UserModel } from "#models/user.model";
 import { readStoredImages } from "#controllers/upload.controller";
 import { NegotiationModel } from "#models/negotiation.model";
 import { ProductListing, ProductModel } from "#models/product.model";
@@ -190,9 +191,14 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
         throw error;
     }
     if (!order) {
-        // Something moved after the checks above: the other side cancelled
-        // the deal, or the seller delisted the listing or turned this method
-        // off (or, for an offer from before stock holds, the stock went).
+        // Something moved after the checks above: the seller deleted their
+        // account, the other side cancelled the deal, or the seller delisted
+        // the listing or turned this method off (or, for an offer from before
+        // stock holds, the stock went).
+        if (!(await UserModel.isActive(negotiation.seller_id))) {
+            res.status(409).json({ success: false, message: accountClosedMessage });
+            return;
+        }
         const latest = await NegotiationModel.findById(negotiationId);
         if (latest?.status !== 'accepted') {
             res.status(409).json({ success: false, message: 'This deal was just cancelled' });

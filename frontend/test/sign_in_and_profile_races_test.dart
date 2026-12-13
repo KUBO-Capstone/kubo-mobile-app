@@ -224,6 +224,39 @@ void main() {
     });
   });
 
+  testWidgets('a privacy switch sends only itself, and the page then shows what is stored', (tester) async {
+    // Opened from a copy saved before the number became private by default.
+    final opened = {
+      ...account(7, 'juan@gmail.com'),
+      'profile_privacy': {'public_profile': true, 'show_bio': true, 'show_contact_number': true, 'show_location': true},
+    };
+    AuthService.currentUser = Map<String, dynamic>.of(opened);
+    final api = FakeApi({
+      'PATCH /users/7/profile': (_) => {
+            ...opened,
+            'profile_privacy': {
+              'public_profile': true,
+              'show_bio': false,
+              'show_contact_number': false,
+              'show_location': true,
+              'show_follow_lists': true,
+            },
+          },
+    });
+    await api.run(() async {
+      await tester.pumpWidget(MaterialApp(home: AccountSettingsPage(user: opened, onLogout: () async {})));
+      final bio = find.text('Show Bio');
+      await tester.scrollUntilVisible(bio, 200);
+      await tester.tap(bio);
+      await tester.pumpAndSettle();
+
+      final sent = api.requests.singleWhere((request) => request.method == 'PATCH');
+      expect(jsonDecode(sent.body)['profile_privacy'], {'show_bio': false}, reason: 'the stale number setting is not sent');
+      final number = find.widgetWithText(SwitchListTile, 'Show Contact Number');
+      expect(tester.widget<SwitchListTile>(number).value, isFalse, reason: 'shows the stored value');
+    });
+  });
+
   testWidgets('Account settings hands back the signed-in user as it is now', (tester) async {
     final opened = {...account(7, 'juan@gmail.com'), 'profile_photo_url': 'old.jpg'};
     AuthService.currentUser = Map<String, dynamic>.of(opened);

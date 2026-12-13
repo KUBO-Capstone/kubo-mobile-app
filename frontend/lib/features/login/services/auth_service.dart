@@ -72,6 +72,17 @@ class AuthService {
     return user != null && user['needs_legal_acceptance'] != false;
   }
 
+  /// Goes up each time [markLegalAccepted] runs.
+  static int _legalAcceptances = 0;
+
+  /// The server took this account's acceptance of the current Terms and
+  /// Privacy Policy. A session check sent before it may still answer with
+  /// the old state; [refreshSession] keeps this one instead.
+  static void markLegalAccepted() {
+    _legalAcceptances++;
+    updateCurrentUser({'needs_legal_acceptance': false});
+  }
+
   /// Numeric id of the signed-in user, or null when nobody is logged in.
   static int? get currentUserId =>
       int.tryParse(currentUser?['user_id']?.toString() ?? '');
@@ -158,6 +169,7 @@ class AuthService {
     // One check at a time; a second caller has nothing to add.
     if (token == null || _isRefreshing) return;
     _isRefreshing = true;
+    final acceptancesAtStart = _legalAcceptances;
     final service = AuthService();
     try {
       final response = await sendRequest(() => service._client.get(Uri.parse('${service._baseUrl}/auth/me')));
@@ -165,7 +177,10 @@ class AuthService {
       // or the password is being changed, which revokes this token and is
       // about to hand over the new one (ProfileService.changePassword).
       if (ApiSession.token != token || ApiSession.retiring == token) return;
-      _startSession(readData(response) as Map<String, dynamic>);
+      final data = Map<String, dynamic>.of(readData(response) as Map<String, dynamic>);
+      // Accepted while this was in flight: the answer predates it.
+      if (_legalAcceptances != acceptancesAtStart) data['needs_legal_acceptance'] = false;
+      _startSession(data);
     } catch (error) {
       debugPrint('Session refresh skipped: $error');
     } finally {

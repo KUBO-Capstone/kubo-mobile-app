@@ -311,6 +311,63 @@ void main() {
       expect(find.text('You have no orders in progress.'), findsOneWidget);
       expect(api.requests.where((r) => r.url.path == '/api/legal/accept'), isEmpty);
     });
+
+    testWidgets('an order opened from there has no way into the chat', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': true};
+      final order = {
+        'order_id': 12, 'negotiation_id': 5, 'conversation_id': 4, 'buyer_id': 7, 'seller_id': 99,
+        'buyer_name': 'Ana Reyes', 'seller_name': 'Maria Santos', 'product_id': 8, 'crop_name': 'Calamansi',
+        'unit_measurement': 'kg', 'quantity': 10, 'negotiated_price': 80, 'total_amount': 800,
+        'order_status': 'in transit', 'delivery_method': 'courier', 'courier_name': 'Lalamove',
+        'order_date': '2026-11-10T02:00:00.000Z', 'updated_at': '2026-11-10T02:00:00.000Z',
+      };
+      final api = FakeApi({
+        'GET /legal': (_) => {'version': '2026-12-12', 'documents': <dynamic>[]},
+        'GET /orders': (_) => [order],
+        'GET /orders/12': (_) => order,
+      });
+
+      await api.run(() async {
+        await tester.pumpWidget(const KuboApp());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('legal-update-orders')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Calamansi').first);
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.byType(OrderPage), findsOneWidget);
+      expect(find.text('Order Received'), findsWidgets, reason: 'the order can still be finished');
+      expect(find.textContaining('Open Chat'), findsNothing);
+    });
+
+    test('a session check that answers after accepting does not bring the agreement back', () async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': true};
+      final answer = Completer<void>();
+      final api = FakeApi({
+        'GET /auth/me': (_) async {
+          await answer.future;
+          // Read by the server before the acceptance was stored.
+          return {...user, 'token': 'fresh.token', 'needs_legal_acceptance': true};
+        },
+      });
+
+      await api.run(() async {
+        final refresh = AuthService.refreshSession();
+        await Future<void>.delayed(Duration.zero);
+        AuthService.markLegalAccepted();
+        answer.complete();
+        await refresh;
+      });
+
+      expect(AuthService.accessToken, 'fresh.token', reason: 'the rest of the answer is still taken');
+      expect(AuthService.mustAcceptLegal, isFalse);
+    });
   });
 
   group('deleting the account', () {

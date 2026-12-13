@@ -58,6 +58,10 @@ export interface Order {
 // Most handover photos one order can carry; matches the upload route's limit.
 export const maxHandoverPhotos = 5;
 
+// What the other side is told when an order is refused because the buyer or
+// the seller has deleted their account (OrderModel.participantsActive).
+export const accountClosedMessage = 'The other person has deleted their Kubo account, so this deal cannot go ahead.';
+
 export interface Handover {
     courier_name: string | null;
     tracking_number: string | null;

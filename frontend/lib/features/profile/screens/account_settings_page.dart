@@ -87,15 +87,17 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
   bool _savingPrivacy = false;
 
   // Each switch saves as soon as it is flipped, and flips back if the save
-  // fails, so what the switches show is always what visitors get.
+  // fails, so what the switches show is always what visitors get. Only the
+  // flipped switch is sent: the others may be older here than what is
+  // stored (changed on another device), and sending them would put them back.
   Future<void> _setPrivacy(String key, bool value) async {
     final before = Map<String, bool>.of(_privacy);
     setState(() => _privacy[key] = value);
-    final saved = await _savePrivacy();
+    final saved = await _savePrivacy({key: value});
     if (!saved && mounted) setState(() => _privacy = before);
   }
 
-  Future<bool> _savePrivacy() async {
+  Future<bool> _savePrivacy(Map<String, bool> change) async {
     setState(() => _savingPrivacy = true);
     // The rest of the profile goes along as it is now, not as this page
     // opened with it: a contact number saved from elsewhere meanwhile must
@@ -111,7 +113,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
         location: (current['location'] ?? '').toString().trim(),
         businessName: (current['business_name'] ?? '').toString().trim(),
         businessType: (current['business_type'] ?? '').toString().trim(),
-        profilePrivacy: _privacy,
+        profilePrivacy: change,
       );
       // Only the privacy goes onto the signed-in user, so _latestUser hands
       // it back. The rest of this answer is the profile as this page sent it
@@ -121,7 +123,11 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
         AuthService.updateCurrentUser({'profile_privacy': privacy});
       }
       if (!mounted) return true;
-      setState(() => _user = updated);
+      setState(() {
+        _user = updated;
+        // Every switch as stored now, the ones not sent included.
+        if (privacy is Map) _privacy = _parsePrivacy(privacy);
+      });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('Privacy saved.'), duration: Duration(seconds: 2)));

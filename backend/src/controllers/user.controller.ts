@@ -313,6 +313,12 @@ export const uploadProfilePhoto = async (req: Request<{ id: string }>, res: Resp
         return;
     }
     const user = await UserModel.setProfilePhoto(userId, photoUrl);
+    if (!user) {
+        // Deleted meanwhile: the new photo is not kept.
+        void deleteStoredImage(photoUrl, 'profiles');
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
     if (existingUser.profile_photo_url) void deleteStoredImage(existingUser.profile_photo_url, 'profiles');
     res.json({ success: true, data: visibleProfile(user, userId) });
 };
@@ -325,7 +331,12 @@ export const deleteProfilePhoto = async (req: Request<{ id: string }>, res: Resp
         return;
     }
     if (user.profile_photo_url) void deleteStoredImage(user.profile_photo_url, 'profiles');
-    res.json({ success: true, data: visibleProfile(await UserModel.setProfilePhoto(userId, null), userId) });
+    const updated = await UserModel.setProfilePhoto(userId, null);
+    if (!updated) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+    }
+    res.json({ success: true, data: visibleProfile(updated, userId) });
 };
 
 // Builds the addresses row payload shared by the pickup and farm endpoints.
@@ -369,6 +380,9 @@ export const addFarmAddress = async (req: Request<{ id: string }>, res: Response
         }
 
         const addressId = await UserModel.setFarmAddress(userId, address);
+        if (addressId === undefined) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
         // The seller's listings may now be in a town the map has no point for.
         queuePlaceLookups();
         res.status(201).json({ success: true, data: { addressId } });
@@ -393,6 +407,9 @@ export const addUserAddress = async (req: Request<{ id: string }>, res: Response
             return res.status(400).json({ success: false, message: addressTooLongMessage });
         }
         const addressId = await UserModel.setPreferredAddress(userId, address);
+        if (addressId === undefined) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
         queuePlaceLookups();
 
         res.status(201).json({

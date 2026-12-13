@@ -230,7 +230,7 @@ class ProfileService {
         AuthService.replaceToken(token);
       }
     } finally {
-      if (ApiSession.retiring == oldToken) ApiSession.retiring = null;
+      ApiSession.finishRetiring(oldToken);
     }
   }
 

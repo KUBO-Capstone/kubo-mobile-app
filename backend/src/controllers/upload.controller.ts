@@ -338,8 +338,16 @@ export const receiveImages = ({ field, folder, maxFiles, maxBytes, maxVideoBytes
             released = true;
             releaseUploadMemory(reservation);
         };
+        // The photos stay in memory while they are converted, even if the
+        // client hangs up meanwhile, so the reservation is kept until that
+        // work is over.
+        let converting = false;
+        let closed = false;
         // Fires when the response is done or the client hangs up.
-        res.once('close', release);
+        res.once('close', () => {
+            closed = true;
+            if (!converting) release();
+        });
         if (req.destroyed || req.socket.destroyed) {
             release(); // hung up while waiting in line
             return;
@@ -375,19 +383,27 @@ export const receiveImages = ({ field, folder, maxFiles, maxBytes, maxVideoBytes
                 });
                 return;
             }
-            let prepared: { data: Buffer; type: ImageType }[];
-            try {
-                prepared = await Promise.all(files.map(async (file, i) => (types[i].isVideo
-                    ? { data: file.buffer, type: types[i] }
-                    : { data: await optimizeImage(file.buffer), type: webpType })));
-            } catch (conversionError) {
-                if (conversionError instanceof UnreadableImageError) {
-                    res.status(400).json({ success: false, message: conversionError.message });
-                    return;
-                }
+            // Every conversion is let finish (allSettled), so none is still
+            // running on these buffers once the reservation can go.
+            converting = true;
+            const conversions = await Promise.allSettled(files.map(async (file, i) => (types[i].isVideo
+                ? { data: file.buffer, type: types[i] }
+                : { data: await optimizeImage(file.buffer), type: webpType })));
+            converting = false;
+            if (closed) {
+                release(); // the client is gone: nothing to store or answer
+                return;
+            }
+            const conversionError = conversions.find((result) => result.status === 'rejected')?.reason;
+            if (conversionError instanceof UnreadableImageError) {
+                res.status(400).json({ success: false, message: conversionError.message });
+                return;
+            }
+            if (conversionError) {
                 next(conversionError);
                 return;
             }
+            const prepared = conversions.map((result) => (result as PromiseFulfilledResult<{ data: Buffer; type: ImageType }>).value);
             const stored = await Promise.allSettled(prepared.map(({ data, type }) => storeImage(folder, data, type)));
             const failed = stored.find((result) => result.status === 'rejected');
             if (failed) {

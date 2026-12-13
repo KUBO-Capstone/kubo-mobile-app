@@ -27,7 +27,8 @@ before(async () => {
     // other tests here use up.
     app.post('/register', express.json(), limits.takenEmailLimiter, async (req, res) => {
         await new Promise((ok) => setTimeout(ok, 50));
-        res.status(String(req.body.email).startsWith('taken') ? 409 : 201).json({});
+        if (String(req.body.email).startsWith('taken')) limits.sendEmailTaken(req, res);
+        else res.status(201).json({});
     });
     app.use(limits.ipLimiter, limits.userLimiter);
     app.use(express.json());
@@ -57,6 +58,14 @@ test('each signed-in account has its own per-minute budget', async () => {
     assert.ok(Number(limited.headers.get('retry-after')) > 0, 'a 429 says how long to wait');
     // Bob, on the same IP, is unaffected.
     assert.equal((await get(bob)).status, 200);
+});
+
+test('a revoked token does not spend the account budget of the current one', async () => {
+    const revoked = signToken(5, 'consumer', 0);
+    const current = signToken(5, 'consumer', 1);
+    for (let i = 0; i < 4; i++) await get(revoked);
+    assert.equal((await get(revoked)).status, 429);
+    assert.equal((await get(current)).status, 200);
 });
 
 test('a forged token gets no per-account budget, only the IP one', async () => {
@@ -92,8 +101,11 @@ test('sign-ups running at once are not held back by the taken-email limit', asyn
     assert.deepEqual([...new Set(statuses.map((r) => r.status))], [201]);
 });
 
-test('"email already has an account" answers are capped per IP', async () => {
-    for (let i = 0; i < 3; i++) assert.equal((await register(`taken${i}@example.com`)).status, 409);
+test('"email already has an account" answers are capped per IP, even when asked all at once', async () => {
+    // All ten pass the early check together; only three may get an answer.
+    const statuses = (await Promise.all(Array.from({ length: 10 }, (_, i) => register(`taken${i}@example.com`)))).map((r) => r.status);
+    assert.equal(statuses.filter((status) => status === 409).length, 3, statuses.join(','));
+    assert.equal(statuses.filter((status) => status === 429).length, 7);
     const limited = await register('taken9@example.com');
     assert.equal(limited.status, 429);
     assert.ok(Number(limited.headers.get('retry-after')) > 0);
@@ -101,10 +113,14 @@ test('"email already has an account" answers are capped per IP', async () => {
     assert.equal((await register('new-later@example.com')).status, 429);
 });
 
-test('socket handshakes are limited per account per minute', () => {
+test('socket handshakes are limited per account session per minute', () => {
     const t0 = 1_000_000;
-    for (let i = 0; i < 30; i++) assert.equal(limits.socketHandshakeAllowed(42, t0 + i), true);
-    assert.equal(limits.socketHandshakeAllowed(42, t0 + 31), false);
-    assert.equal(limits.socketHandshakeAllowed(43, t0 + 31), true);
-    assert.equal(limits.socketHandshakeAllowed(42, t0 + 60_001), true);
+    const current = limits.sessionBudgetKey(42, 1);
+    for (let i = 0; i < 30; i++) assert.equal(limits.socketHandshakeAllowed(current, t0 + i), true);
+    assert.equal(limits.socketHandshakeAllowed(current, t0 + 31), false);
+    assert.equal(limits.socketHandshakeAllowed(limits.sessionBudgetKey(43, 1), t0 + 31), true);
+    assert.equal(limits.socketHandshakeAllowed(current, t0 + 60_001), true);
+    // A revoked token (version 0) looping does not use up the current session's budget.
+    for (let i = 0; i < 40; i++) limits.socketHandshakeAllowed(limits.sessionBudgetKey(44, 0), t0 + i);
+    assert.equal(limits.socketHandshakeAllowed(limits.sessionBudgetKey(44, 1), t0 + 41), true);
 });

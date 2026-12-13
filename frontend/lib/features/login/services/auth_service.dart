@@ -64,6 +64,14 @@ class AuthService {
 
   static String? get accessToken => ApiSession.token;
 
+  /// Someone is signed in and has not accepted the current Terms and Privacy
+  /// Policy, or the app does not know yet: a session saved before the server
+  /// said (needs_legal_acceptance) counts as not accepted until it does.
+  static bool get mustAcceptLegal {
+    final user = currentUser;
+    return user != null && user['needs_legal_acceptance'] != false;
+  }
+
   /// Numeric id of the signed-in user, or null when nobody is logged in.
   static int? get currentUserId =>
       int.tryParse(currentUser?['user_id']?.toString() ?? '');
@@ -153,8 +161,10 @@ class AuthService {
     final service = AuthService();
     try {
       final response = await sendRequest(() => service._client.get(Uri.parse('${service._baseUrl}/auth/me')));
-      // Signed out, or signed in as someone else, while this was in flight.
-      if (ApiSession.token != token) return;
+      // Signed out, or signed in as someone else, while this was in flight;
+      // or the password is being changed, which revokes this token and is
+      // about to hand over the new one (ProfileService.changePassword).
+      if (ApiSession.token != token || ApiSession.retiring == token) return;
       _startSession(readData(response) as Map<String, dynamic>);
     } catch (error) {
       debugPrint('Session refresh skipped: $error');

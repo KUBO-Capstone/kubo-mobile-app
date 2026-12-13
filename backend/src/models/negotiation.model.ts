@@ -438,6 +438,10 @@ export const NegotiationModel = {
             if (!offer || !(await isStillOnTable(client, negotiationId, expected.offer_id))) return { refused: 'changed' };
 
             const method = offer.delivery_method as DeliveryMethod | null;
+            // An order needs both accounts (OrderModel.participantsActive).
+            if (method && !(await OrderModel.participantsActive(client, Number(offer.buyer_id), Number(offer.seller_id)))) {
+                return { refused: 'changed' };
+            }
             if (method) {
                 // The listing row is locked here, and stays so through takeStock.
                 const { rows: [product] } = await client.query(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,9 @@ import 'package:frontend/features/legal/services/legal_service.dart';
 import 'package:frontend/features/legal/widgets/legal_agreement.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/login/services/google_auth.dart';
+import 'package:frontend/features/notification/providers/notification_provider.dart';
+import 'package:frontend/features/notification/services/notification_router.dart';
+import 'package:frontend/features/orders/screens/order_page.dart';
 import 'package:frontend/features/profile/widgets/delete_account_flow.dart';
 import 'package:frontend/shared/data/api_request.dart';
 import 'package:frontend/shared/data/session_store.dart';
@@ -37,6 +41,7 @@ void main() {
 
   tearDown(() async {
     GoogleAuth.pickerForTests = null;
+    NotificationRouter.clearPending();
     await AuthService.logout();
   });
 
@@ -215,6 +220,97 @@ void main() {
       expect(find.byType(KuboBottomNavigationBar), findsOneWidget);
       expect(AuthService.currentUser?['needs_legal_acceptance'], isFalse);
     });
+
+    test('a session the server has not answered for yet counts as not accepted', () {
+      AuthService.currentUser = null;
+      expect(AuthService.mustAcceptLegal, isFalse, reason: 'signed out');
+      AuthService.currentUser = {...user};
+      expect(AuthService.mustAcceptLegal, isTrue, reason: 'saved before the server said');
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': false};
+      expect(AuthService.mustAcceptLegal, isFalse);
+    });
+
+    testWidgets('a notification waits behind the agreement and opens once it is accepted', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': true};
+      final api = FakeApi({
+        'GET /legal': (_) => {'version': '2026-12-12', 'documents': <dynamic>[]},
+        'POST /legal/accept': (_) => {'version': '2026-12-12', 'needs_legal_acceptance': false},
+      });
+
+      await api.run(() async {
+        await tester.pumpWidget(const KuboApp());
+        await tester.pumpAndSettle();
+        await NotificationRouter.open(const NotificationTarget(type: NotificationTargetType.order, orderId: 12));
+        await tester.pumpAndSettle();
+        expect(find.byType(OrderPage), findsNothing);
+        expect(find.text('Our Terms and Privacy Policy'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('legal-agreement-checkbox')));
+        await tester.tap(find.byKey(const Key('legal-update-accept')));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.byType(OrderPage), findsOneWidget);
+      expect(NotificationRouter.pending, isNull);
+    });
+
+    testWidgets('accepts the version that was shown; a newer one has to be read and ticked again', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': true};
+      var current = '2026-12-12';
+      final api = FakeApi({
+        'GET /legal': (_) => {'version': current, 'documents': <dynamic>[]},
+        'POST /legal/accept': (request) => (jsonDecode(request.body) as Map)['version'] == current
+            ? {'version': current, 'needs_legal_acceptance': false}
+            : FakeApi.refused(409, 'The Terms or Privacy Policy changed again.'),
+      });
+
+      await api.run(() async {
+        await tester.pumpWidget(const KuboApp());
+        await tester.pumpAndSettle();
+        // Updated while the agreement was on screen.
+        current = '2027-01-15';
+        await tester.tap(find.byKey(const Key('legal-agreement-checkbox')));
+        await tester.tap(find.byKey(const Key('legal-update-accept')));
+        await tester.pumpAndSettle();
+
+        expect(body(api, '/legal/accept')['version'], '2026-12-12', reason: 'the version on screen, not a newer one');
+        expect(find.textContaining('were just updated'), findsOneWidget);
+        expect(find.byType(KuboBottomNavigationBar), findsNothing);
+        // Unticked: accepting again needs a fresh tick.
+        await tester.tap(find.byKey(const Key('legal-update-accept')));
+        await tester.pumpAndSettle();
+        expect(find.text('Tick the box to continue, or log out.'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('legal-agreement-checkbox')));
+        await tester.tap(find.byKey(const Key('legal-update-accept')));
+        await tester.pumpAndSettle();
+      });
+
+      expect(body(api, '/legal/accept')['version'], '2027-01-15');
+      expect(find.byType(KuboBottomNavigationBar), findsOneWidget);
+    });
+
+    testWidgets('orders in progress can be reached without accepting', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'needs_legal_acceptance': true};
+      final api = FakeApi({
+        'GET /legal': (_) => {'version': '2026-12-12', 'documents': <dynamic>[]},
+        'GET /orders': (_) => <dynamic>[],
+      });
+
+      await api.run(() async {
+        await tester.pumpWidget(const KuboApp());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('legal-update-orders')));
+        await tester.pumpAndSettle();
+      });
+
+      expect(find.text('Orders in Progress'), findsOneWidget);
+      expect(find.text('You have no orders in progress.'), findsOneWidget);
+      expect(api.requests.where((r) => r.url.path == '/api/legal/accept'), isEmpty);
+    });
   });
 
   group('deleting the account', () {
@@ -263,6 +359,64 @@ void main() {
 
       expect(body(api, '/users/7'), {'confirm': 'DELETE'});
       expect(AuthService.currentUser, isNull);
+    });
+
+    testWidgets('a saved session that does not say whether there is a password asks the server first', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user};
+      final api = FakeApi({
+        'GET /auth/me': (_) => {...user, 'token': 'saved.token', 'has_password': false, 'needs_legal_acceptance': false},
+      });
+
+      await api.run(() async {
+        await openDialog(tester);
+      });
+
+      expect(find.text('Type DELETE to confirm'), findsOneWidget);
+      // The check restarted the chat socket; logging out closes it before the test ends.
+      await AuthService.logout();
+    });
+
+    testWidgets('if the server cannot say, the dialog does not open', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user};
+      final api = FakeApi({'GET /auth/me': (_) => FakeApi.refused(503, 'Down')});
+
+      await api.run(() async {
+        await openDialog(tester);
+      });
+
+      expect(find.text('Delete your account?'), findsNothing);
+      expect(find.textContaining('Could not check your account'), findsOneWidget);
+    });
+
+    testWidgets('while deleting, Back and the document link do nothing', (tester) async {
+      ApiSession.token = 'saved.token';
+      AuthService.currentUser = {...user, 'has_password': true};
+      final answer = Completer<void>();
+      final api = FakeApi({
+        'DELETE /users/7': (_) async {
+          await answer.future;
+          return FakeApi.refused(409, 'You have orders still in progress.');
+        },
+      });
+
+      await api.run(() async {
+        await openDialog(tester);
+        await tester.enterText(find.byKey(const Key('delete-account-confirmation')), 'Str0ng!pass');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('delete-account-confirm')));
+        await tester.pump();
+
+        expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'What is deleted and what stays')).onPressed, isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.text('Delete your account?'), findsOneWidget, reason: 'Back did not close it');
+
+        answer.complete();
+        await tester.pumpAndSettle();
+      });
+      expect(find.text('You have orders still in progress.'), findsOneWidget);
     });
 
     testWidgets('a refusal (orders in progress) is shown and nothing changes', (tester) async {

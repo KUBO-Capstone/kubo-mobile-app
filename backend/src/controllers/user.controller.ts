@@ -13,6 +13,7 @@ import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
 import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
+import { sendEmailTaken } from "#middleware/rateLimiter";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
     const users = await UserModel.findAll();
@@ -69,7 +70,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
 
     const normalizedEmail = email.trim().toLowerCase();
     if (await UserModel.findByEmail(normalizedEmail)) {
-        res.status(409).json({ success: false, message: "An account with this email already exists" });
+        sendEmailTaken(req, res);
         return;
     }
 
@@ -96,7 +97,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     } catch (error) {
         // Two sign-ups with the same email racing past the check above.
         if (isUniqueViolation(error, 'uq_users_email_lower')) {
-            res.status(409).json({ success: false, message: "An account with this email already exists" });
+            sendEmailTaken(req, res);
             return;
         }
         throw error;
@@ -281,11 +282,11 @@ export const deleteAccount = async (req: Request<{ id: string }>, res: Response)
         res.status(400).json({ success: false, message: 'Type DELETE to confirm' });
         return;
     }
-    if (await UserModel.openOrderCount(userId) > 0) {
+    const deleted = await UserModel.deleteAccount(userId);
+    if (deleted === 'open_orders') {
         res.status(409).json({ success: false, message: 'You have orders still in progress. Finish or cancel them before deleting your account.' });
         return;
     }
-    const deleted = await UserModel.deleteAccount(userId);
     if (!deleted) {
         res.status(404).json({ success: false, message: 'User not found' });
         return;

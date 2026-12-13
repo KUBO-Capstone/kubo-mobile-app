@@ -22,6 +22,7 @@ void main() {
       'first_name': 'Leonard',
       'last_name': 'Cruz',
       'email': 'leonard@kubo.local',
+      'needs_legal_acceptance': false,
     };
   });
 

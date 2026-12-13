@@ -122,6 +122,14 @@ export const UserModel = {
         return rows[0]?.token_version;
     },
 
+    // For login: the account and its session version, read in the same row
+    // as the password hash that is about to be checked
+    // (session.service.ts signedInAnswer).
+    findLoginByEmail: async (email: string): Promise<{ user: User; tokenVersion: number } | undefined> => {
+        const { rows } = await pool.query('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
+        return rows[0] ? { user: mapUser(rows[0]), tokenVersion: Number(rows[0].token_version) } : undefined;
+    },
+
     // Matches uq_users_email_lower: emails are unique ignoring case.
     findByEmail: async (email: string): Promise<User | undefined> => {
         const { rows } = await pool.query('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
@@ -152,8 +160,10 @@ export const UserModel = {
         return { ...user, addresses };
     },
 
+    // Undefined, with nothing written, for a deleted account: a request let
+    // in just before the deletion must not put the details back.
     updateProfile: async (userId: number, input: { first_name: string; last_name: string; contact_number: string; bio: string; location?: string; business_name?: string; business_type?: string; profile_privacy?: Partial<ProfilePrivacy> }): Promise<User | undefined> => {
-        await pool.query(`
+        const { rowCount } = await pool.query(`
             UPDATE users
             SET first_name = $2,
                 last_name = $3,
@@ -163,11 +173,11 @@ export const UserModel = {
                 business_name = $7,
                 business_type = $8,
                 profile_privacy = COALESCE(profile_privacy, '{}'::jsonb) || COALESCE($9::jsonb, '{}'::jsonb)
-            WHERE user_id = $1
+            WHERE user_id = $1 AND deleted_at IS NULL
         `, [userId, input.first_name, input.last_name, input.contact_number, input.bio,
             input.location, input.business_name, input.business_type,
             input.profile_privacy === undefined ? null : JSON.stringify(input.profile_privacy)]);
-        return UserModel.findById(userId);
+        return rowCount ? UserModel.findById(userId) : undefined;
     },
 
     setProfilePhoto: async (userId: number, profilePhotoUrl: string | null): Promise<User | undefined> => {
@@ -209,24 +219,28 @@ export const UserModel = {
 
     // Orders still to be handed over or received. An account is not deleted
     // while it has any: the other side of the deal would be left waiting.
-    openOrderCount: async (userId: number): Promise<number> => {
-        const { rows } = await pool.query<{ total: number }>(`
+    openOrderCount: async (userId: number, q: Queryable = pool): Promise<number> => {
+        const { rows } = await q.query<{ total: number }>(`
             SELECT COUNT(*) AS total FROM orders
             WHERE (buyer_id = $1 OR seller_id = $1) AND order_status IN ('pending', 'in transit')
         `, [userId]);
-        return rows[0].total;
+        return Number(rows[0].total);
     },
 
     // Deleting an account: anonymize_user() (database/migrations) removes
     // everything personal and keeps the records other people rely on, as
     // the Privacy Policy describes (backend/legal/privacy-policy.md, section
     // 8). Returns the profile photo it unlinked, for the caller to remove
-    // from S3, or undefined if there was no such account.
-    deleteAccount: async (userId: number): Promise<{ profilePhotoUrl: string | null } | undefined> => {
+    // from S3; 'open_orders', with nothing changed, while an order is still
+    // in progress; undefined if there was no such account. The open orders
+    // are counted after the account row is locked, so an order being placed
+    // now (OrderModel.participantsActive) is either counted or refused.
+    deleteAccount: async (userId: number): Promise<{ profilePhotoUrl: string | null } | 'open_orders' | undefined> => {
         return withTransaction(async (client) => {
             const { rows } = await client.query<{ profile_photo_key: string | null }>(
                 'SELECT profile_photo_key FROM users WHERE user_id = $1 AND deleted_at IS NULL FOR UPDATE', [userId]);
             if (!rows[0]) return undefined;
+            if (await UserModel.openOrderCount(userId, client) > 0) return 'open_orders';
             await client.query('SELECT anonymize_user($1)', [userId]);
             const key = rows[0].profile_photo_key;
             return { profilePhotoUrl: typeof key === 'string' ? fromMediaColumn(key) : null };

@@ -1,8 +1,8 @@
 import { Server as HttpServer } from "http";
 import { Server } from "socket.io";
-import { verifyToken } from "#utils/token";
+import { TokenPayload, verifyToken } from "#utils/token";
 import { isSessionCurrent } from "#services/session.service";
-import { socketHandshakeAllowed } from "#middleware/rateLimiter";
+import { sessionBudgetKey, socketHandshakeAllowed } from "#middleware/rateLimiter";
 
 // Push channel only: clients never send chat over the socket (that goes
 // through REST so there is one write path with normal HTTP errors). Each
@@ -21,7 +21,7 @@ export function initSocket(httpServer: HttpServer): Server {
     io.use(async (socket, next) => {
         const token = socket.handshake.auth?.token;
         const payload = typeof token === 'string' ? verifyToken(token) : undefined;
-        if (payload && !socketHandshakeAllowed(payload.sub)) {
+        if (payload && !socketHandshakeAllowed(sessionBudgetKey(payload.sub, payload.ver))) {
             next(new Error('rate_limited'));
             return;
         }
@@ -35,11 +35,19 @@ export function initSocket(httpServer: HttpServer): Server {
             return;
         }
         socket.data.userId = payload.sub;
+        socket.data.session = payload;
         next();
     });
 
     io.on('connection', (socket) => {
         socket.join(userRoom(socket.data.userId as number));
+        // Checked once more now that the socket is in the room. A password
+        // change that committed after the handshake's check sees this socket
+        // when it calls disconnectUser; one that committed before that is
+        // seen here. Either way no socket of a revoked token stays.
+        isSessionCurrent(socket.data.session as TokenPayload)
+            .then((current) => { if (!current) socket.disconnect(true); })
+            .catch(() => socket.disconnect(true));
     });
 
     return io;

@@ -59,6 +59,17 @@ class LegalDocument {
   final List<LegalBlock> blocks;
 }
 
+/// The documents changed after the agreement was shown: the user has to
+/// read and accept the new version.
+class LegalVersionChangedException implements Exception {
+  const LegalVersionChangedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class LegalService {
   LegalService({http.Client? client}) : _client = client ?? apiClient();
 
@@ -75,8 +86,9 @@ class LegalService {
     return (readData(response) as Map)['version'] as String;
   }
 
-  /// Records that the signed-in user accepts [version]. Throws with the
-  /// server's message if the documents changed again in the meantime.
+  /// Records that the signed-in user accepts [version], the one they were
+  /// shown. Throws [LegalVersionChangedException] if the documents changed
+  /// since, and with the server's message for anything else.
   Future<void> accept(String version) async {
     final response = await sendRequest(
       () => _client.post(
@@ -85,6 +97,11 @@ class LegalService {
         body: jsonEncode({'version': version}),
       ),
     );
+    if (response.statusCode == 409) {
+      throw const LegalVersionChangedException(
+        'The Terms or Privacy Policy were just updated. Please read them again, then tick the box to accept.',
+      );
+    }
     readData(response);
   }
 

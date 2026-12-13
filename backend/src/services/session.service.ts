@@ -14,10 +14,15 @@ export async function isSessionCurrent(payload: TokenPayload): Promise<boolean> 
     return version !== undefined && version === payload.ver;
 }
 
+/** A bearer token's payload if it is still good, or undefined: forged, expired, revoked or a deleted account. */
+export async function authenticateSession(token: unknown): Promise<TokenPayload | undefined> {
+    const payload = typeof token === 'string' && token ? verifyToken(token) : undefined;
+    return payload && (await isSessionCurrent(payload)) ? payload : undefined;
+}
+
 /** The user id a bearer token signs in as, or undefined: forged, expired, revoked or a deleted account. */
 export async function authenticate(token: unknown): Promise<number | undefined> {
-    const payload = typeof token === 'string' && token ? verifyToken(token) : undefined;
-    return payload && (await isSessionCurrent(payload)) ? payload.sub : undefined;
+    return (await authenticateSession(token))?.sub;
 }
 
 /**
@@ -26,14 +31,23 @@ export async function authenticate(token: unknown): Promise<number | undefined> 
  * to accept the current Terms and Privacy Policy (the app then asks before
  * anything else), and whether the account has a password at all (a
  * Google-only one does not).
+ *
+ * `tokenVersion` is the session version that was just proved: read with the
+ * password hash that matched (login) or carried by the token that was
+ * checked (GET /auth/me). Signing with that rather than the version now
+ * means a password change in between leaves the new token as dead as the
+ * old ones. Left out (sign-up, Google sign-in), the current version is used.
  */
-export async function signedInAnswer(user: User): Promise<Record<string, unknown>> {
+export async function signedInAnswer(user: User, tokenVersion?: number): Promise<Record<string, unknown>> {
     const { password_hash: passwordHash, ...ownRow } = user;
-    const [token, needsLegalAcceptance] = await Promise.all([issueSessionToken(user), LegalModel.needsAcceptance(user.user_id)]);
+    const [token, needsLegalAcceptance] = await Promise.all([
+        tokenVersion === undefined ? issueSessionToken(user) : signToken(user.user_id, user.role, tokenVersion),
+        LegalModel.needsAcceptance(user.user_id),
+    ]);
     return { ...ownRow, token, needs_legal_acceptance: needsLegalAcceptance, has_password: passwordHash !== '' };
 }
 
-/** A token for a user who just proved who they are (login, sign-up) or holds a good one (GET /auth/me). */
+/** A token at the account's current session version, for a user who just signed up or in with Google. */
 export async function issueSessionToken(user: { user_id: number; role: string }): Promise<string> {
     const version = await UserModel.tokenVersion(user.user_id);
     if (version === undefined) throw new Error(`Cannot sign in user ${user.user_id}: the account is gone`);

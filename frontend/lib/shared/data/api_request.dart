@@ -33,14 +33,32 @@ abstract final class ApiSession {
   /// request refused in that gap must not end the session.
   static String? retiring;
 
+  /// A rejection of [retiring] held until the password change is over.
+  static String? _rejectedWhileRetiring;
+
   /// Called by [apiClient] when a request sent with [rejected] came back as
   /// an invalid-token 401. Ignored when the app has moved on to another
   /// token (a new login) or already signed out, so several requests failing
-  /// together report it once.
+  /// together report it once. While [rejected] is [retiring] it is held:
+  /// [finishRetiring] reports it if the change did not replace the token.
   static void reportRejected(String rejected) {
-    if (token != rejected || retiring == rejected) return;
+    if (token != rejected) return;
+    if (retiring == rejected) {
+      _rejectedWhileRetiring = rejected;
+      return;
+    }
     token = null;
     _expired.add(null);
+  }
+
+  /// Ends the password change that set [retiring] to [old]. A rejection held
+  /// meanwhile ends the session now, unless the change replaced the token.
+  static void finishRetiring(String? old) {
+    if (retiring != old) return;
+    retiring = null;
+    final rejected = _rejectedWhileRetiring;
+    _rejectedWhileRetiring = null;
+    if (rejected != null) reportRejected(rejected);
   }
 }
 

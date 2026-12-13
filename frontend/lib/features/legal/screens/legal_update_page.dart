@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../login/services/auth_service.dart';
 import '../../login/widgets/log_out_flow.dart';
+import '../../orders/providers/orders_controller.dart';
+import '../../orders/screens/order_page.dart';
+import '../../orders/widgets/order_card.dart';
 import '../../profile/widgets/delete_account_flow.dart';
 import '../services/legal_service.dart';
 import '../widgets/legal_agreement.dart';
@@ -11,7 +14,9 @@ import '../widgets/legal_agreement.dart';
 /// the current Terms of Service and Privacy Policy: accounts from before
 /// they existed, and everyone after they change in a way that matters
 /// (the server's `needs_legal_acceptance`). The only ways on are to accept
-/// or to log out.
+/// or to log out. Orders already in progress stay reachable, so nobody has
+/// to accept to finish (or cancel) a deal, or to clear the way to deleting
+/// their account.
 class LegalUpdatePage extends StatefulWidget {
   const LegalUpdatePage({super.key, this.service});
 
@@ -24,15 +29,27 @@ class LegalUpdatePage extends StatefulWidget {
 
 class _LegalUpdatePageState extends State<LegalUpdatePage> {
   late final LegalService _service = widget.service ?? LegalService();
+
+  /// The version current when the page opened: what the user is agreeing
+  /// to. Fetched again only when the server says it changed.
+  late Future<String> _version;
   bool _agreed = false;
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _version = _loadVersion();
+  }
 
   @override
   void dispose() {
     if (widget.service == null) _service.dispose();
     super.dispose();
   }
+
+  Future<String> _loadVersion() => _service.currentVersion()..ignore();
 
   Future<void> _accept() async {
     if (!_agreed) {
@@ -44,9 +61,25 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
       _error = null;
     });
     try {
-      await _service.accept(await _service.currentVersion());
+      String version;
+      try {
+        version = await _version;
+      } catch (_) {
+        // Offline when the page opened: nothing newer can have been shown.
+        _version = _loadVersion();
+        version = await _version;
+      }
+      await _service.accept(version);
       // The shell is listening, and shows the app instead of this page.
       AuthService.updateCurrentUser({'needs_legal_acceptance': false});
+    } on LegalVersionChangedException catch (error) {
+      if (mounted) {
+        setState(() {
+          _agreed = false;
+          _error = error.message;
+          _version = _loadVersion();
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -103,6 +136,13 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
               ),
               const SizedBox(height: 8),
               TextButton(
+                key: const Key('legal-update-orders'),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _OrdersInProgressPage())),
+                child: const Text('Finish Orders in Progress', style: TextStyle(color: AppColors.green)),
+              ),
+              TextButton(
                 onPressed: _saving ? null : () => endSessionAndShowLogin(Navigator.of(context, rootNavigator: true)),
                 child: const Text('Log Out', style: TextStyle(color: AppColors.gray)),
               ),
@@ -116,6 +156,80 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The orders still to be handed over or received, reachable from the Terms
+/// screen without accepting: each opens its order page as usual.
+class _OrdersInProgressPage extends StatefulWidget {
+  const _OrdersInProgressPage();
+
+  @override
+  State<_OrdersInProgressPage> createState() => _OrdersInProgressPageState();
+}
+
+class _OrdersInProgressPageState extends State<_OrdersInProgressPage> {
+  final OrdersController _orders = OrdersController();
+
+  @override
+  void initState() {
+    super.initState();
+    _orders.load();
+  }
+
+  @override
+  void dispose() {
+    _orders.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(int orderId) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(orderId: orderId)));
+    if (mounted) _orders.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Orders in Progress')),
+      body: ListenableBuilder(
+        listenable: _orders,
+        builder: (context, _) {
+          final open = _orders.orders.where((order) => order.status.isOpen).toList();
+          final userId = _orders.userId;
+          if (_orders.isLoading && open.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (_orders.errorMessage != null && open.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_orders.errorMessage!, textAlign: TextAlign.center),
+                    TextButton(onPressed: _orders.load, child: const Text('Try Again')),
+                  ],
+                ),
+              ),
+            );
+          }
+          if (open.isEmpty || userId == null) {
+            return const Center(child: Text('You have no orders in progress.'));
+          }
+          return RefreshIndicator(
+            onRefresh: _orders.load,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: open.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) =>
+                  OrderCard(order: open[index], userId: userId, onTap: () => _open(open[index].id)),
+            ),
+          );
+        },
       ),
     );
   }

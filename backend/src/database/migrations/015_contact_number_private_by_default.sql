@@ -4,10 +4,9 @@
 --     visible: bio, town, follower lists. Others only ever see the town of
 --     an address, never the street, barangay, ZIP code or map point; the
 --     API decides that, not a setting.
---   * Existing accounts that never saved their privacy settings (their row
---     still has the old four-key default, without show_follow_lists) had
---     their number shown by default, not by choice, so it is hidden too.
---     Accounts that did save them keep what they chose.
+--   * Existing accounts whose settings are still exactly the old default
+--     never chose to show their number, so it is hidden too. Any other
+--     value was saved by its owner (even a partial save) and is kept.
 --   * The updated rows get every key, so running this again changes nothing.
 BEGIN;
 
@@ -17,6 +16,6 @@ ALTER TABLE users ALTER COLUMN profile_privacy SET DEFAULT
 UPDATE users
 SET profile_privacy = profile_privacy || '{"show_contact_number":false,"show_follow_lists":true}'::jsonb
 WHERE deleted_at IS NULL
-  AND NOT (profile_privacy ? 'show_follow_lists');
+  AND profile_privacy = '{"public_profile":true,"show_bio":true,"show_contact_number":true,"show_location":true}'::jsonb;
 
 COMMIT;

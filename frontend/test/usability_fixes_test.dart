@@ -346,7 +346,7 @@ void main() {
     });
 
     testWidgets('an order update opens that order', (tester) async {
-      AuthService.currentUser = <String, dynamic>{'user_id': 7};
+      AuthService.currentUser = <String, dynamic>{'user_id': 7, 'needs_legal_acceptance': false};
       final navigatorKey = GlobalKey<NavigatorState>();
       final api = FakeApi();
       await api.run(() async {
@@ -378,7 +378,7 @@ void main() {
         expect(NotificationRouter.pending, target);
 
         // Signing in lands on the shell, which opens what was waiting.
-        AuthService.currentUser = <String, dynamic>{'user_id': 7};
+        AuthService.currentUser = <String, dynamic>{'user_id': 7, 'needs_legal_acceptance': false};
         expect(NotificationRouter.openPending(navigatorKey.currentState!), isTrue);
         await tester.pumpAndSettle();
       });

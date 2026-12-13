@@ -17,13 +17,15 @@ export const me = async (_req: Request, res: Response): Promise<void> => {
 		res.status(404).json({ success: false, message: "User not found" });
 		return;
 	}
-	res.json({ success: true, data: await signedInAnswer(user) });
+	// Re-signed at the version of the token that was just checked.
+	res.json({ success: true, data: await signedInAnswer(user, res.locals.tokenVersion as number) });
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
 	const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
 	const password = typeof req.body.password === "string" ? req.body.password : "";
-	const user = await UserModel.findByEmail(email);
+	const account = await UserModel.findLoginByEmail(email);
+	const user = account?.user;
 	// A password is checked even when there is no such account (against no
 	// hash, which always fails), so how long the answer takes does not tell
 	// whether the email is registered.
@@ -35,7 +37,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 	}
 
 	// The token rides along on the user row; the app strips it into its session.
-	res.json({ success: true, data: await signedInAnswer(user) });
+	res.json({ success: true, data: await signedInAnswer(user, account.tokenVersion) });
 };
 
 // Sign in with Google. The app sends the ID token Google's sign-in on the

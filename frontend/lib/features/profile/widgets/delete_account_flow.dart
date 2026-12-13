@@ -11,20 +11,28 @@ import '../../login/widgets/log_out_flow.dart';
 /// the word DELETE for an account that signs in with Google only), then
 /// deletes the account and returns to the login screen.
 Future<void> confirmAndDeleteAccount(BuildContext context, {ProfileService? service}) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final messenger = ScaffoldMessenger.of(context);
+  // A session saved before the server said whether the account has a
+  // password does not know which confirmation to ask for: ask the server.
+  if (AuthService.currentUser != null && AuthService.currentUser!['has_password'] is! bool) {
+    await AuthService.refreshSession();
+    if (!context.mounted) return;
+  }
   final user = AuthService.currentUser;
   final userId = AuthService.currentUserId;
   if (user == null || userId == null) return;
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final messenger = ScaffoldMessenger.of(context);
+  final hasPassword = user['has_password'];
+  if (hasPassword is! bool) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Could not check your account. Check your connection and try again.')));
+    return;
+  }
   final deleted = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _DeleteAccountDialog(
-      userId: userId,
-      // Only an account the server says has no password skips it.
-      hasPassword: user['has_password'] != false,
-      service: service,
-    ),
+    builder: (_) => _DeleteAccountDialog(userId: userId, hasPassword: hasPassword, service: service),
   );
   if (deleted != true || !navigator.mounted) return;
   endSessionAndShowLogin(navigator);
@@ -84,56 +92,60 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     final red = Colors.red.shade700;
-    return AlertDialog(
-      title: const Text('Delete your account?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'This cannot be undone. Your name, email, contact number, password, photo, addresses and '
-              'followers are deleted, and your listings are taken down.\n\n'
-              'Orders, reviews and the chat messages you sent stay for the other people involved, '
-              'shown as "Deleted User".',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: () => LegalDocumentPage.open(context, LegalDoc.accountDeletion),
-              child: const Text('What is deleted and what stays'),
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              key: const Key('delete-account-confirmation'),
-              controller: _confirmation,
-              obscureText: widget.hasPassword,
-              autofocus: true,
-              enabled: !_deleting,
-              decoration: InputDecoration(
-                labelText: widget.hasPassword ? 'Your password' : 'Type DELETE to confirm',
-                errorText: _error,
-                errorMaxLines: 3,
+    // Back cannot close it while the deletion is under way.
+    return PopScope(
+      canPop: !_deleting,
+      child: AlertDialog(
+        title: const Text('Delete your account?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This cannot be undone. Your name, email, contact number, password, photo, addresses and '
+                'followers are deleted, and your listings are taken down.\n\n'
+                'Orders, reviews and the chat messages you sent stay for the other people involved, '
+                'shown as "Deleted User".',
+                style: TextStyle(fontSize: 13, height: 1.4),
               ),
-              onChanged: (_) => setState(() => _error = null),
-            ),
-          ],
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: _deleting ? null : () => LegalDocumentPage.open(context, LegalDoc.accountDeletion),
+                child: const Text('What is deleted and what stays'),
+              ),
+              const SizedBox(height: 4),
+              TextField(
+                key: const Key('delete-account-confirmation'),
+                controller: _confirmation,
+                obscureText: widget.hasPassword,
+                autofocus: true,
+                enabled: !_deleting,
+                decoration: InputDecoration(
+                  labelText: widget.hasPassword ? 'Your password' : 'Type DELETE to confirm',
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+                onChanged: (_) => setState(() => _error = null),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('delete-account-confirm'),
+            onPressed: _deleting || !_ready ? null : _delete,
+            style: TextButton.styleFrom(foregroundColor: red),
+            child: _deleting
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Delete Account'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          key: const Key('delete-account-confirm'),
-          onPressed: _deleting || !_ready ? null : _delete,
-          style: TextButton.styleFrom(foregroundColor: red),
-          child: _deleting
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Delete Account'),
-        ),
-      ],
     );
   }
 }

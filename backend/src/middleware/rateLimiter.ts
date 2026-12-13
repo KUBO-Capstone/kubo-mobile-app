@@ -1,4 +1,4 @@
-import { Request, RequestHandler } from "express";
+import { Request, RequestHandler, Response } from "express";
 import { ipKeyGenerator, Options, rateLimit, RateLimitRequestHandler } from "express-rate-limit";
 import { verifyToken } from "#utils/token";
 
@@ -25,10 +25,18 @@ const configured = (name: string, fallback: number): number => {
     return Number.isInteger(value) && value > 0 ? value : fallback;
 };
 
-/** The user id of a genuine, unexpired bearer token. Only checks the signature, so no database work. */
-const tokenUserId = (req: Request): number | undefined => {
+/**
+ * Whose budget a genuine, unexpired bearer token spends: its account and the
+ * session version it was signed with (utils/token.ts). Only checks the
+ * signature, so no database work. Every token of the current version shares
+ * the account's budget; a revoked one (from before a password change) has a
+ * budget of its own, so whoever still holds it cannot use up the account's.
+ */
+export const sessionBudgetKey = (userId: number, version: number): string => `${userId}:v${version}`;
+const tokenBudgetKey = (req: Request): string | undefined => {
     const [scheme, token] = (req.headers.authorization ?? '').split(' ');
-    return scheme === 'Bearer' && token ? verifyToken(token)?.sub : undefined;
+    const payload = scheme === 'Bearer' && token ? verifyToken(token) : undefined;
+    return payload ? sessionBudgetKey(payload.sub, payload.ver) : undefined;
 };
 
 // IPv6 clients are grouped by /56, what one home or phone is usually given,
@@ -58,8 +66,8 @@ export const ipLimiter = limiter(SLOW_DOWN, {
 export const userLimiter = limiter(SLOW_DOWN, {
     windowMs: MINUTE,
     limit: configured('USER_PER_MINUTE', 300),
-    skip: (req) => tokenUserId(req) === undefined,
-    keyGenerator: (req) => `user:${tokenUserId(req)}`,
+    skip: (req) => tokenBudgetKey(req) === undefined,
+    keyGenerator: (req) => `user:${tokenBudgetKey(req)}`,
 });
 
 const TOO_MANY_LOGINS = 'Too many sign-in attempts. Please wait 15 minutes and try again.';
@@ -167,33 +175,54 @@ class WindowCounter {
 const socketHandshakes = new WindowCounter(MINUTE);
 
 /**
- * Socket.IO handshakes per account, which express middleware never sees.
- * A connection with a bad token is refused on its signature alone; a
- * good one costs a database lookup, which a reconnect loop would repeat.
+ * Socket.IO handshakes per account session version (sessionBudgetKey),
+ * which express middleware never sees. A connection with a bad token is
+ * refused on its signature alone; a good one costs a database lookup, which
+ * a reconnect loop would repeat. Charged before that lookup, so a revoked
+ * token in a loop spends only its own version's budget.
  */
-export function socketHandshakeAllowed(userId: number, now = Date.now()): boolean {
-    return socketHandshakes.hit(String(userId), now) <= configured('SOCKET_CONNECTS_PER_MINUTE', 30);
+export function socketHandshakeAllowed(budgetKey: string, now = Date.now()): boolean {
+    return socketHandshakes.hit(budgetKey, now) <= configured('SOCKET_CONNECTS_PER_MINUTE', 30);
 }
 
 const takenEmailAnswers = new WindowCounter(60 * MINUTE);
 
+// "An account with this email already exists" answers per IP. Sign-up has
+// to say so - there is no email confirmation step to hide it behind - so
+// this caps how many registered emails one network can find out about.
+// Only those answers count, so a crowd signing up at once is not held back.
+const takenEmailLimit = (): number => configured('TAKEN_EMAIL_PER_IP', 10);
+
+const refuseTakenEmail = (res: Response, key: string): void => {
+    res.set('Retry-After', String(takenEmailAnswers.secondsLeft(key)));
+    res.status(429).json({ success: false, message: 'Too many sign-up attempts with emails that already have an account. Please try again later.' });
+};
+
 /**
- * "An account with this email already exists" answers per IP. Sign-up has
- * to say so - there is no email confirmation step to hide it behind - so
- * this caps how many registered emails one network can find out about.
- * Only those answers count, and only once they are given, so a crowd
- * signing up at once is not held back while their sign-ups are in flight.
- * Mounted after registerLimiter, which already caps sign-ups of any kind.
+ * Turns sign-ups away early once this IP has had all its "already has an
+ * account" answers. Mounted after registerLimiter, which already caps
+ * sign-ups of any kind. The answers themselves are counted by
+ * sendEmailTaken, as each is given.
  */
 export const takenEmailLimiter: RequestHandler = (req, res, next) => {
     const key = clientIp(req);
-    if (takenEmailAnswers.count(key) >= configured('TAKEN_EMAIL_PER_IP', 10)) {
-        res.set('Retry-After', String(takenEmailAnswers.secondsLeft(key)));
-        res.status(429).json({ success: false, message: 'Too many sign-up attempts with emails that already have an account. Please try again later.' });
+    if (takenEmailAnswers.count(key) >= takenEmailLimit()) {
+        refuseTakenEmail(res, key);
         return;
     }
-    res.on('finish', () => {
-        if (res.statusCode === 409) takenEmailAnswers.hit(key);
-    });
     next();
 };
+
+/**
+ * Answers a sign-up whose email already has an account: the 409, or a 429
+ * once this IP has had its share. Counted before the answer goes out, so
+ * sign-ups running at once cannot learn about more emails than the limit.
+ */
+export function sendEmailTaken(req: Request, res: Response): void {
+    const key = clientIp(req);
+    if (takenEmailAnswers.hit(key) > takenEmailLimit()) {
+        refuseTakenEmail(res, key);
+        return;
+    }
+    res.status(409).json({ success: false, message: "An account with this email already exists" });
+}

@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { UserModel } from "#models/user.model";
-import { authenticate } from "#services/session.service";
+import { authenticate, authenticateSession } from "#services/session.service";
 
 declare global {
     namespace Express {
@@ -16,8 +16,8 @@ const bearerToken = (req: Request): string | undefined => {
 };
 
 export const requireAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const userId = await authenticate(bearerToken(req));
-    if (userId === undefined) {
+    const session = await authenticateSession(bearerToken(req));
+    if (session === undefined) {
         // Forged, expired, revoked (password changed) or a deleted account.
         // The standard way (RFC 6750) to say "this token is no good" rather
         // than "you may not do this". The app keeps its session between
@@ -27,8 +27,9 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         res.status(401).json({ success: false, message: 'Your session has expired. Please log in again.' });
         return;
     }
-    req.authUserId = userId;
-    res.locals.userId = userId;
+    req.authUserId = session.sub;
+    res.locals.userId = session.sub;
+    res.locals.tokenVersion = session.ver;
     next();
 };
 

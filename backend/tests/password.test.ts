@@ -33,15 +33,21 @@ test('checking against no hash takes as long as checking a real one', async () =
 // 24 hashes (over a second of CPU) run.
 test('hashing does not block the event loop', async () => {
     let worstGap = 0;
+    let ticks = 0;
     let last = performance.now();
     const ticker = setInterval(() => {
         const now = performance.now();
         worstGap = Math.max(worstGap, now - last);
         last = now;
+        ticks++;
     }, 10);
     try {
         const hashes = await Promise.all(Array.from({ length: 24 }, (_, i) => hashPassword(`Str0ng!pass${i}`)));
         assert.equal(new Set(hashes).size, 24);
+        // Wait for the ticker to run once more: if hashing had held the
+        // loop, that tick's gap is how long, and it is measured below.
+        const ticksSoFar = ticks;
+        while (ticks === ticksSoFar) await new Promise((resolve) => setTimeout(resolve, 5));
     } finally {
         clearInterval(ticker);
     }

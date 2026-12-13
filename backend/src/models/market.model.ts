@@ -1,4 +1,5 @@
 import { isRowId, pool } from "#database/pg";
+import { likePattern } from "#utils/like-pattern";
 import { DA_REGIONS } from "#market/bantay-presyo";
 import { marketCity } from "#market/market-areas";
 
@@ -232,7 +233,7 @@ export const MarketModel = {
         const conditions: string[] = [];
         const params: unknown[] = [];
         if (query.trim()) {
-            params.push(`%${query.trim().toLowerCase()}%`);
+            params.push(likePattern(query.trim().toLowerCase()));
             const n = `$${params.length}`;
             conditions.push(`(LOWER(name) LIKE ${n} OR LOWER(product_groups) LIKE ${n} OR LOWER(crop_keywords) LIKE ${n})`);
         }

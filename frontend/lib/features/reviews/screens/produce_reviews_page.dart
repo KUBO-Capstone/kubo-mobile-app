@@ -104,29 +104,32 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
         ],
       );
     }
-    return ListView(
+    final header = <Widget>[
+      Text(
+        '${widget.sellerName}\'s ${widget.cropName}, as rated by buyers',
+        style: const TextStyle(color: AppColors.gray, fontSize: 13),
+      ),
+      const SizedBox(height: 12),
+      RatingSummaryCard(summary: reviews.summary),
+      const SizedBox(height: 12),
+      if (reviews.reviews.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+            'No reviews for ${widget.cropName} yet.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.gray, fontSize: 14),
+          ),
+        ),
+    ];
+    // Built as they scroll into view, review photos included.
+    return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text(
-          '${widget.sellerName}\'s ${widget.cropName}, as rated by buyers',
-          style: const TextStyle(color: AppColors.gray, fontSize: 13),
-        ),
-        const SizedBox(height: 12),
-        RatingSummaryCard(summary: reviews.summary),
-        const SizedBox(height: 12),
-        if (reviews.reviews.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(
-              'No reviews for ${widget.cropName} yet.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.gray, fontSize: 14),
-            ),
-          )
-        else
-          for (final review in reviews.reviews) ReviewCard(review: review, showProduct: false),
-      ],
+      itemCount: header.length + reviews.reviews.length,
+      itemBuilder: (context, index) => index < header.length
+          ? header[index]
+          : ReviewCard(review: reviews.reviews[index - header.length], showProduct: false),
     );
   }
 }

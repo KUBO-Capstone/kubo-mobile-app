@@ -12,6 +12,9 @@ import '../models/bagsakan_center.dart';
 ///
 /// Each row opens the same [ListingPage] the list-view grid does, so a
 /// listing reached through the map is the same listing, not a summary of it.
+///
+/// A sliver, for the scroll view under the map: a region with hundreds of
+/// pins only builds (and loads the photos of) the rows scrolled into view.
 class MapListingCards extends StatelessWidget {
   const MapListingCards({super.key, required this.listings, this.loadError});
 
@@ -23,41 +26,43 @@ class MapListingCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (listings.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 24),
-        child: Center(
-          child: Text(
-            loadError ?? 'No listings to show for this filter yet.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.gray, fontSize: 14),
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 24),
+          child: Center(
+            child: Text(
+              loadError ?? 'No listings to show for this filter yet.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.gray, fontSize: 14),
+            ),
           ),
         ),
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+    return SliverPadding(
       padding: const EdgeInsets.only(bottom: 12),
-      itemCount: listings.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (_, index) {
-        final listing = listings[index];
-        return _MapCardShell(
-          imagePath: listing.imageAssetPath,
-          title: listing.title,
-          subtitle: '${listing.price} | ${listing.locationLabel}',
-          footer: listing.sellerLabel,
-          footerIcon: Icons.storefront_outlined,
-          trailing: KuboSaveButton(listing: listing, size: 32, iconSize: 20),
-          onTap:
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ListingPage(listing: listing),
+      sliver: SliverList.separated(
+        itemCount: listings.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (_, index) {
+          final listing = listings[index];
+          return _MapCardShell(
+            imagePath: listing.imageAssetPath,
+            title: listing.title,
+            subtitle: '${listing.price} | ${listing.locationLabel}',
+            footer: listing.sellerLabel,
+            footerIcon: Icons.storefront_outlined,
+            trailing: KuboSaveButton(listing: listing, size: 32, iconSize: 20),
+            onTap:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ListingPage(listing: listing),
+                  ),
                 ),
-              ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

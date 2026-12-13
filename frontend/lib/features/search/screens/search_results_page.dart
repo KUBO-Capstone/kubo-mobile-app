@@ -395,30 +395,29 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                       }, childCount: listings.length),
                     ),
                   )
-              else
+              else ...[
                 // Same map as the explore tab, minus the bagsakan toggle: a
                 // produce search has nothing to say about drop-off centers.
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ListingsMap(
-                          listings: mappable,
-                          focusLocation: _focusLocation,
-                          radiusKm: _radiusKm,
-                          minimized: _mapMinimized,
-                          loadError: _loadError,
-                          onToggleMinimized:
-                              () => setState(() => _mapMinimized = !_mapMinimized),
-                        ),
-                        const SizedBox(height: 16),
-                        MapListingCards(listings: mappable, loadError: _loadError),
-                      ],
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                    child: ListingsMap(
+                      listings: mappable,
+                      focusLocation: _focusLocation,
+                      radiusKm: _radiusKm,
+                      minimized: _mapMinimized,
+                      loadError: _loadError,
+                      onToggleMinimized:
+                          () => setState(() => _mapMinimized = !_mapMinimized),
                     ),
                   ),
                 ),
+                // Only the rows scrolled into view are built.
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: MapListingCards(listings: mappable, loadError: _loadError),
+                ),
+              ],
               const SliverToBoxAdapter(child: SizedBox(height: 20)),
             ],
             ),

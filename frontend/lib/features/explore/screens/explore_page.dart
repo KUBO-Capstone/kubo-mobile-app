@@ -778,11 +778,22 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           ),
           if (_viewMode == ExploreViewMode.list)
             ..._buildListSlivers()
-          else
+          else ...[
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverToBoxAdapter(child: _buildMap()),
             ),
+            // The produce rows under the map mirror its pins; a sliver of
+            // their own, so only those scrolled into view are built.
+            if (_pinMode == MapPinMode.products)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: MapListingCards(
+                  listings: _mappableListings,
+                  loadError: _mapLoadError,
+                ),
+              ),
+          ],
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
       ),
@@ -973,13 +984,9 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
         ),
         const SizedBox(height: 16),
         // The cards under the map mirror the pins, so switching modes
-        // swaps produce cards for bagsakan center cards.
-        if (_pinMode == MapPinMode.products)
-          MapListingCards(
-            listings: _mappableListings,
-            loadError: _mapLoadError,
-          )
-        else
+        // swaps produce cards (MapListingCards, below this) for bagsakan
+        // center cards.
+        if (_pinMode != MapPinMode.products)
           BagsakanCards(centers: _visibleCenters),
       ],
     );

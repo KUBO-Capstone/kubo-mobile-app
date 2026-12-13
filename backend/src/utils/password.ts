@@ -20,9 +20,13 @@ export const MAX_CONCURRENT_HASHES = Math.max(1, threadPoolSize - 1);
 // crowd of genuine users gets here.
 export const MAX_QUEUED_HASHES = 500;
 
-/** Thrown when too many hashes are already waiting; the error handler turns `status` into the response code. */
+/**
+ * Thrown when too many hashes are already waiting; the error handler turns
+ * `status` into the response code, and `expose` lets this message through.
+ */
 export class PasswordHashBusyError extends Error {
     readonly status = 503;
+    readonly expose = true;
     constructor() {
         super('The server is busy. Please try again in a moment.');
     }

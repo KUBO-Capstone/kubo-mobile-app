@@ -91,10 +91,16 @@ class ChatMessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!isMine) ...[avatar, const SizedBox(width: 8)],
-              Flexible(child: bubble),
+              // Faded until the server has it (ChatController.send).
+              Flexible(child: message.isPending ? Opacity(opacity: 0.6, child: bubble) : bubble),
               if (isMine) ...[const SizedBox(width: 8), avatar],
             ],
           ),
+          if (message.isPending)
+            const Padding(
+              padding: EdgeInsets.only(right: 32, top: 3),
+              child: Text('Sending…', style: TextStyle(color: AppColors.gray, fontSize: 10)),
+            ),
         ],
       ),
     );

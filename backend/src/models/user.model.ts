@@ -115,6 +115,16 @@ export const UserModel = {
         return rows[0] ? mapUser(rows[0]) : undefined;
     },
 
+    // "First Last" for each of [ids] that exists, in one query. A deleted
+    // account's row already reads "Deleted User" (anonymize_user).
+    displayNames: async (ids: number[]): Promise<Map<number, string>> => {
+        const wanted = [...new Set(ids)].filter(isRowId);
+        if (wanted.length === 0) return new Map();
+        const { rows } = await pool.query<{ user_id: number; first_name: string; last_name: string }>(
+            'SELECT user_id, first_name, last_name FROM users WHERE user_id = ANY($1::int[])', [wanted]);
+        return new Map(rows.map((row) => [Number(row.user_id), `${row.first_name} ${row.last_name}`]));
+    },
+
     // Whether the account exists and has not been deleted (anonymized).
     isActive: async (id: number): Promise<boolean> => {
         if (!isRowId(id)) return false;

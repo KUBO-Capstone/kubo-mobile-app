@@ -119,7 +119,15 @@ class MessageRecord {
   final String? imageUrl;
 
   bool isMine(int userId) => senderId == userId;
+
+  /// Shown in the thread while it is still on its way to the server
+  /// (ChatController.send); never a real message id, and it sorts after them.
+  bool get isPending => id.startsWith(pendingMessageIdPrefix);
 }
+
+/// Starts the id of a message not yet confirmed by the server. `~` sorts
+/// after every character of a ULID, so it stays at the end of the thread.
+const pendingMessageIdPrefix = '~pending-';
 
 /// One inbox row: the thread plus the listing and the latest offer on it, as
 /// returned by `GET /api/conversations`.

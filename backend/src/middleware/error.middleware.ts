@@ -4,6 +4,7 @@ type ErrorWithStatus = {
 	status?: number;
 	statusCode?: number;
 	message?: string;
+	expose?: boolean;
 };
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next): void => {
@@ -17,7 +18,13 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next): void
 
 	const normalizedError = error as ErrorWithStatus;
 	const statusCode = normalizedError.statusCode ?? normalizedError.status ?? 500;
-	const message = normalizedError.message ?? "Internal server error";
+	// A request error (a malformed JSON body, one too large) says what was
+	// wrong with it, and so does an error written to be shown (`expose`, the
+	// http-errors convention). Any other failure never goes out as is: a
+	// database or AWS message can name hosts, tables, constraints and the
+	// values that clashed. The log keeps the whole error.
+	const shown = normalizedError.expose ?? statusCode < 500;
+	const message = shown && normalizedError.message ? normalizedError.message : "Internal server error";
 
 	console.error(error);
 

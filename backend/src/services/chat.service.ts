@@ -11,12 +11,9 @@ export type ChatMessage = StoredMessage & { sender_name: string };
 
 // Names are looked up at read time rather than copied into DynamoDB, so an
 // anonymized sender shows as "Deleted User" everywhere at once.
+// Every sender's name comes from one query, however many messages there are.
 async function withSenderNames(messages: StoredMessage[]): Promise<ChatMessage[]> {
-    const names = new Map<number, string>();
-    await Promise.all([...new Set(messages.map((m) => m.sender_id))].map(async (id) => {
-        const user = await UserModel.findById(id);
-        names.set(id, user ? `${user.first_name} ${user.last_name}` : 'Deleted User');
-    }));
+    const names = await UserModel.displayNames(messages.map((m) => m.sender_id));
     return messages.map((m) => ({ ...m, sender_name: names.get(m.sender_id) ?? 'Deleted User' }));
 }
 

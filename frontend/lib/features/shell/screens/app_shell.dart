@@ -4,6 +4,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../explore/screens/explore_page.dart';
+import '../../legal/screens/legal_update_page.dart';
+import '../../login/services/auth_service.dart';
 import '../../market/screens/market_page.dart';
 import '../../notification/services/notification_router.dart';
 import '../../profile/screens/profile_page.dart';
@@ -59,15 +61,31 @@ class _AppShellState extends State<AppShell> {
   final Map<AppTab, Widget> _pages = <AppTab, Widget>{};
   Route<dynamic>? _route;
 
+  /// Whether the Terms screen was showing, to open a kept notification
+  /// once it goes away.
+  bool _legalGateShown = AuthService.mustAcceptLegal;
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_handleTabChanged);
+    AuthService.currentUserListenable.addListener(_handleUserChanged);
     // Every sign-in lands here: a notification tapped while signed out
     // opens now, on top of the shell, so Back from it returns to the app.
+    // Not over the Terms screen (openPending waits for acceptance).
+    _openPendingNotification();
+  }
+
+  void _openPendingNotification() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) NotificationRouter.openPending(Navigator.of(context));
     });
+  }
+
+  void _handleUserChanged() {
+    final gated = AuthService.mustAcceptLegal;
+    if (_legalGateShown && !gated) _openPendingNotification();
+    _legalGateShown = gated;
   }
 
   @override
@@ -83,6 +101,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _controller.removeListener(_handleTabChanged);
+    AuthService.currentUserListenable.removeListener(_handleUserChanged);
     _controller.detach(_route);
     _bars.dispose();
     super.dispose();
@@ -119,8 +138,20 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  // Until the account has accepted the current Terms and Privacy Policy
+  // (the server's needs_legal_acceptance, on every sign-in and session
+  // check), the app shows only the page that asks for it. A restored
+  // session the server has not answered for yet counts as not accepted
+  // (AuthService.mustAcceptLegal); signed out, the shell shows as before.
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: AuthService.currentUserListenable,
+      builder: (context, user, _) => AuthService.mustAcceptLegal ? const LegalUpdatePage() : _buildShell(context),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     final current = _controller.current;
     _pages.putIfAbsent(current, () => _buildTab(current));
     return PopScope(

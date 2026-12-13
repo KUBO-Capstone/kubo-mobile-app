@@ -76,13 +76,7 @@ class ProfilePageController extends ChangeNotifier {
   EarningsSummary? earnings;
 
   Map<String, bool> _normalizePrivacy(dynamic value) {
-    final defaults = <String, bool>{
-      'public_profile': true,
-      'show_bio': true,
-      'show_contact_number': true,
-      'show_location': true,
-      'show_follow_lists': true,
-    };
+    final defaults = Map<String, bool>.of(defaultProfilePrivacy);
 
     if (value == null) {
       return defaults;

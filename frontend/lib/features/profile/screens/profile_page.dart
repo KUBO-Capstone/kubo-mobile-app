@@ -528,12 +528,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     },
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: _buildSectionContent(),
-                  ),
-                ),
+                // Slivers, so a long list of listings, orders or reviews only
+                // builds (and loads the photos of) the cards scrolled into view.
+                ..._buildSectionSlivers(),
                 ],
                 const SliverToBoxAdapter(child: SizedBox(height: 28)),
               ],
@@ -550,14 +547,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return widget.isTabRoot ? page : HideOnScrollScope(child: page);
   }
 
-  Widget _buildSectionContent() {
+  List<Widget> _buildSectionSlivers() {
     switch (_controller.selectedSection) {
       case ProfileSection.listings:
         return _buildListingsSection();
       case ProfileSection.reviews:
         return _buildReviewsSection();
       case ProfileSection.about:
-        return _buildAboutSection();
+        return [SliverToBoxAdapter(child: _buildAboutSection())];
       case ProfileSection.saved:
         return _buildSavedSection();
       case ProfileSection.orders:
@@ -565,31 +562,51 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Widget _buildOrdersSection() {
+  // A message, spinner or empty state in place of a list.
+  static List<Widget> _boxSliver(Widget child) => [SliverToBoxAdapter(child: child)];
+
+  // Two listing cards a row, built as they scroll into view.
+  static Widget _listingGridSliver(int count, Widget Function(int index) card) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+      sliver: SliverGrid.builder(
+        itemCount: count,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 18,
+          crossAxisSpacing: 12,
+          childAspectRatio: 0.72,
+        ),
+        itemBuilder: (context, index) => card(index),
+      ),
+    );
+  }
+
+  List<Widget> _buildOrdersSection() {
     final orders = _orders.orders;
     final userId = AuthService.currentUserId ?? 0;
     if (_orders.isLoading && orders.isEmpty) {
-      return const Padding(
+      return _boxSliver(const Padding(
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator(color: AppColors.green)),
-      );
+      ));
     }
     final error = _orders.errorMessage;
     if (error != null && orders.isEmpty) {
-      return ProfileEmptyState(
+      return _boxSliver(ProfileEmptyState(
         title: 'Could not load orders',
         message: error,
         actionLabel: 'Retry',
         onActionPressed: _orders.load,
-      );
+      ));
     }
     if (orders.isEmpty) {
-      return ProfileEmptyState(
+      return _boxSliver(ProfileEmptyState(
         title: 'No orders yet',
         message: 'When an offer is accepted, arrange pickup or delivery from the chat and it shows up here.',
         actionLabel: 'Browse Listings',
         onActionPressed: _navigateHomeToExplore,
-      );
+      ));
     }
 
     final shown = orders
@@ -600,47 +617,57 @@ class _ProfilePageState extends State<ProfilePage> {
             })
         .toList(growable: false);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PopupMenuButton<OrderSideFilter>(
-              tooltip: 'Filter orders',
-              initialValue: _orderFilter,
-              onSelected: (filter) => setState(() => _orderFilter = filter),
-              itemBuilder: (_) => [
-                for (final filter in OrderSideFilter.values)
-                  PopupMenuItem(value: filter, child: Text(_orderFilterLabel(filter))),
-              ],
-              child: _PillButton(label: 'Show: ${_orderFilterLabel(_orderFilter)}', fontSize: 12),
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PopupMenuButton<OrderSideFilter>(
+                  tooltip: 'Filter orders',
+                  initialValue: _orderFilter,
+                  onSelected: (filter) => setState(() => _orderFilter = filter),
+                  itemBuilder: (_) => [
+                    for (final filter in OrderSideFilter.values)
+                      PopupMenuItem(value: filter, child: Text(_orderFilterLabel(filter))),
+                  ],
+                  child: _PillButton(label: 'Show: ${_orderFilterLabel(_orderFilter)}', fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    _orderFilter == OrderSideFilter.bought
+                        ? 'You have not bought anything yet.'
+                        : 'You have not sold anything yet.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.gray, fontSize: 13),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverList.builder(
+          itemCount: shown.length,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: OrderCard(
+              order: shown[index],
+              userId: userId,
+              onTap: () => _openOrder(shown[index].id),
             ),
           ),
-          const SizedBox(height: 14),
-          if (shown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                _orderFilter == OrderSideFilter.bought
-                    ? 'You have not bought anything yet.'
-                    : 'You have not sold anything yet.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.gray, fontSize: 13),
-              ),
-            ),
-          for (final order in shown) ...[
-            OrderCard(
-              order: order,
-              userId: userId,
-              onTap: () => _openOrder(order.id),
-            ),
-            const SizedBox(height: 10),
-          ],
-        ],
+        ),
       ),
-    );
+    ];
   }
 
   String _orderFilterLabel(OrderSideFilter filter) => switch (filter) {
@@ -649,134 +676,128 @@ class _ProfilePageState extends State<ProfilePage> {
         OrderSideFilter.sold => 'Sold',
       };
 
-  Widget _buildListingsSection() {
+  List<Widget> _buildListingsSection() {
     final listings = _controller.listings;
     if (listings.isEmpty) {
-      return ProfileEmptyState(
+      return _boxSliver(ProfileEmptyState(
         title: 'No listings yet',
         message: widget.isOwnProfile
             ? 'Your listings will appear here once you add them.'
             : 'This profile has not posted any listings yet.',
         actionLabel: widget.isOwnProfile ? 'Create Listing' : null,
         onActionPressed: widget.isOwnProfile ? _openCreateListing : null,
-      );
+      ));
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: listings.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 18,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
-        ),
-        itemBuilder: (context, index) {
-          final listing = listings[index];
-          final canManage =
-              widget.isOwnProfile &&
-              listing.isOwnedBy(AuthService.currentUserId);
-          return KuboListingCard(
-            listing: listing,
-            onManage: canManage ? () => _manageListing(listing) : null,
-            onChanged: _controller.loadListings,
-          );
-        },
-      ),
-    );
+    return [
+      _listingGridSliver(listings.length, (index) {
+        final listing = listings[index];
+        final canManage =
+            widget.isOwnProfile &&
+            listing.isOwnedBy(AuthService.currentUserId);
+        return KuboListingCard(
+          listing: listing,
+          onManage: canManage ? () => _manageListing(listing) : null,
+          onChanged: _controller.loadListings,
+        );
+      }),
+    ];
   }
 
-  Widget _buildReviewsSection() {
+  List<Widget> _buildReviewsSection() {
     if (!_controller.reviewsLoaded) {
-      return const Padding(
+      return _boxSliver(const Padding(
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator(color: AppColors.green)),
-      );
+      ));
     }
     if (!_controller.hasAnyReviews) {
-      return ProfileEmptyState(
+      return _boxSliver(ProfileEmptyState(
         title: 'No reviews yet',
         message: widget.isOwnProfile
             ? 'After a completed order, buyers and sellers you deal with can rate you here.'
             : 'This profile has no reviews yet.',
         actionLabel: widget.isOwnProfile ? 'Share Profile' : null,
         onActionPressed: widget.isOwnProfile ? _openShare : null,
-      );
+      ));
     }
 
     final reviews = _controller.reviews;
     final stars = _controller.starFilter;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-          child: RatingSummaryCard(summary: _controller.ratingSummary),
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final filter in ReviewerFilter.values) ...[
-                _FilterChoice(
-                  label: switch (filter) {
-                    ReviewerFilter.all => 'All',
-                    ReviewerFilter.buyers => 'From Buyers',
-                    ReviewerFilter.sellers => 'From Sellers',
-                  },
-                  selected: _controller.reviewerFilter == filter,
-                  onTap: () => _controller.setReviewFilters(reviewer: filter),
-                ),
-                const SizedBox(width: 8),
-              ],
-              PopupMenuButton<int>(
-                tooltip: 'Filter by stars',
-                initialValue: stars ?? 0,
-                onSelected: (value) => _controller.setReviewFilters(stars: () => value == 0 ? null : value),
-                itemBuilder: (_) => [
-                  const PopupMenuItem<int>(value: 0, child: Text('All Stars')),
-                  for (var star = 5; star >= 1; star--)
-                    PopupMenuItem<int>(value: star, child: Text('$star star${star == 1 ? '' : 's'}')),
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              child: RatingSummaryCard(summary: _controller.ratingSummary),
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final filter in ReviewerFilter.values) ...[
+                    _FilterChoice(
+                      label: switch (filter) {
+                        ReviewerFilter.all => 'All',
+                        ReviewerFilter.buyers => 'From Buyers',
+                        ReviewerFilter.sellers => 'From Sellers',
+                      },
+                      selected: _controller.reviewerFilter == filter,
+                      onTap: () => _controller.setReviewFilters(reviewer: filter),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  PopupMenuButton<int>(
+                    tooltip: 'Filter by stars',
+                    initialValue: stars ?? 0,
+                    onSelected: (value) => _controller.setReviewFilters(stars: () => value == 0 ? null : value),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem<int>(value: 0, child: Text('All Stars')),
+                      for (var star = 5; star >= 1; star--)
+                        PopupMenuItem<int>(value: star, child: Text('$star star${star == 1 ? '' : 's'}')),
+                    ],
+                    child: _PillButton(label: stars == null ? '★ All stars' : '★ $stars', fontSize: 12),
+                  ),
+                  const SizedBox(width: 8),
+                  PopupMenuButton<ReviewSort>(
+                    tooltip: 'Sort reviews',
+                    initialValue: _controller.reviewSort,
+                    onSelected: (sort) => _controller.setReviewFilters(sort: sort),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: ReviewSort.newest, child: Text('Newest')),
+                      PopupMenuItem(value: ReviewSort.highest, child: Text('Highest Rated')),
+                      PopupMenuItem(value: ReviewSort.lowest, child: Text('Lowest Rated')),
+                    ],
+                    child: _PillButton(
+                      label: 'Sort: ${switch (_controller.reviewSort) {
+                        ReviewSort.newest => 'Newest',
+                        ReviewSort.highest => 'Highest',
+                        ReviewSort.lowest => 'Lowest',
+                      }}',
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
-                child: _PillButton(label: stars == null ? '★ All stars' : '★ $stars', fontSize: 12),
               ),
-              const SizedBox(width: 8),
-              PopupMenuButton<ReviewSort>(
-                tooltip: 'Sort reviews',
-                initialValue: _controller.reviewSort,
-                onSelected: (sort) => _controller.setReviewFilters(sort: sort),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: ReviewSort.newest, child: Text('Newest')),
-                  PopupMenuItem(value: ReviewSort.highest, child: Text('Highest Rated')),
-                  PopupMenuItem(value: ReviewSort.lowest, child: Text('Lowest Rated')),
-                ],
-                child: _PillButton(
-                  label: 'Sort: ${switch (_controller.reviewSort) {
-                    ReviewSort.newest => 'Newest',
-                    ReviewSort.highest => 'Highest',
-                    ReviewSort.lowest => 'Lowest',
-                  }}',
-                  fontSize: 12,
-                ),
+            ),
+            const SizedBox(height: 14),
+            if (reviews.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text('No reviews match these filters.', style: TextStyle(color: AppColors.gray, fontSize: 13)),
               ),
-            ],
-          ),
+          ],
         ),
-        const SizedBox(height: 14),
-        if (reviews.isEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text('No reviews match these filters.', style: TextStyle(color: AppColors.gray, fontSize: 13)),
-          )
-        else
-          ...reviews.map((review) => ReviewCard(review: review)),
-      ],
-    );
+      ),
+      SliverList.builder(
+        itemCount: reviews.length,
+        itemBuilder: (context, index) => ReviewCard(review: reviews[index]),
+      ),
+    ];
   }
 
   Widget _buildAboutSection() {
@@ -942,34 +963,18 @@ class _ProfilePageState extends State<ProfilePage> {
   // stays mounted behind the login page.
   Future<void> _logout() => confirmAndLogOut(context);
 
-  Widget _buildSavedSection() {
+  List<Widget> _buildSavedSection() {
     final savedListings = _controller.savedListings;
     if (savedListings.isEmpty) {
-      return ProfileEmptyState(
+      return _boxSliver(ProfileEmptyState(
         title: 'No saved listings yet',
         message: 'Saved items will appear here when you favorite a listing.',
         actionLabel: 'Browse Listings',
         onActionPressed: _navigateHomeToExplore,
-      );
+      ));
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: savedListings.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 18,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
-        ),
-        itemBuilder: (context, index) {
-          return KuboListingCard(listing: savedListings[index]);
-        },
-      ),
-    );
+    return [_listingGridSliver(savedListings.length, (index) => KuboListingCard(listing: savedListings[index]))];
   }
 
   void _navigateHomeToExplore() {

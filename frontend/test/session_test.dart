@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/app.dart';
 import 'package:frontend/core/constants/api_config.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/shared/data/api_request.dart';
+import 'package:frontend/shared/data/profile_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
 import 'package:frontend/shared/widgets/kubo_bottom_navigation_bar.dart';
 
@@ -14,7 +17,13 @@ import 'support/fake_api.dart';
 void main() {
   late MemorySessionStore store;
 
-  const savedUser = <String, dynamic>{'user_id': 7, 'first_name': 'Leonard', 'last_name': 'Cruz', 'email': 'leonard@kubo.local'};
+  const savedUser = <String, dynamic>{
+    'user_id': 7,
+    'first_name': 'Leonard',
+    'last_name': 'Cruz',
+    'email': 'leonard@kubo.local',
+    'needs_legal_acceptance': false,
+  };
 
   setUp(() {
     store = MemorySessionStore();
@@ -173,6 +182,150 @@ void main() {
       await subscription.cancel();
 
       expect(expired, 0);
+    });
+  });
+
+  // The server signs the account out on every device when the password
+  // changes, and sends the device that changed it a new token.
+  group('changing the password', () {
+    test('keeps this device signed in with the new token, saved for next launch', () async {
+      store.session = const SavedSession(token: 'old.token', user: savedUser);
+      await AuthService.restoreSession();
+      final api = FakeApi({
+        'PATCH /users/7/password': (_) => {'message': 'Password updated successfully', 'token': 'new.token'},
+      });
+
+      await api.run(() async {
+        final service = ProfileService();
+        await service.changePassword(userId: 7, currentPassword: 'Old!pass1', newPassword: 'New!pass1');
+        service.dispose();
+      });
+
+      expect(api.requests.single.headers['Authorization'], 'Bearer old.token');
+      expect(ApiSession.token, 'new.token');
+      await Future<void>.delayed(Duration.zero);
+      expect(store.session?.token, 'new.token');
+      expect(ApiSession.retiring, isNull);
+    });
+
+    test('a request refused with the old token while the change is in flight does not sign out', () async {
+      store.session = const SavedSession(token: 'old.token', user: savedUser);
+      await AuthService.restoreSession();
+      var expired = 0;
+      final subscription = ApiSession.expired.listen((_) => expired += 1);
+      final answer = Completer<void>();
+      final api = FakeApi({
+        'PATCH /users/7/password': (_) async {
+          await answer.future;
+          return {'message': 'Password updated successfully', 'token': 'new.token'};
+        },
+        // The server has already saved the new password.
+        'GET /orders': (_) => FakeApi.sessionExpired(),
+      });
+
+      await api.run(() async {
+        final service = ProfileService();
+        final change = service.changePassword(userId: 7, currentPassword: 'Old!pass1', newPassword: 'New!pass1');
+        await Future<void>.delayed(Duration.zero);
+        final client = apiClient();
+        await client.get(Uri.parse('${ApiConfig.baseUrl}/orders'));
+        client.close();
+        answer.complete();
+        await change;
+        service.dispose();
+      });
+      await Future<void>.delayed(Duration.zero);
+      await subscription.cancel();
+
+      expect(expired, 0);
+      expect(ApiSession.token, 'new.token');
+    });
+
+    test('a refusal of the old token is held, and ends the session if the change then fails', () async {
+      store.session = const SavedSession(token: 'old.token', user: savedUser);
+      await AuthService.restoreSession();
+      var expired = 0;
+      final subscription = ApiSession.expired.listen((_) => expired += 1);
+      final answer = Completer<void>();
+      final api = FakeApi({
+        // Another device changed the password first: this token is dead.
+        'PATCH /users/7/password': (_) async {
+          await answer.future;
+          return FakeApi.sessionExpired();
+        },
+        'GET /orders': (_) => FakeApi.sessionExpired(),
+      });
+
+      await api.run(() async {
+        final service = ProfileService();
+        final change = service.changePassword(userId: 7, currentPassword: 'Old!pass1', newPassword: 'New!pass1');
+        await Future<void>.delayed(Duration.zero);
+        final client = apiClient();
+        await client.get(Uri.parse('${ApiConfig.baseUrl}/orders'));
+        client.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(expired, 0, reason: 'held while the change is in flight');
+        answer.complete();
+        await expectLater(change, throwsA(isA<Exception>()));
+        service.dispose();
+      });
+      await Future<void>.delayed(Duration.zero);
+      await subscription.cancel();
+
+      expect(expired, 1);
+      expect(ApiSession.token, isNull);
+      expect(ApiSession.retiring, isNull);
+    });
+
+    test('a session check answering during the change does not undo the new token', () async {
+      store.session = const SavedSession(token: 'old.token', user: savedUser);
+      await AuthService.restoreSession();
+      final checkSent = Completer<void>();
+      final checkAnswer = Completer<void>();
+      final api = FakeApi({
+        'GET /auth/me': (_) async {
+          checkSent.complete();
+          await checkAnswer.future;
+          return {...savedUser, 'token': 'refreshed.old.token'};
+        },
+        'PATCH /users/7/password': (_) async {
+          // The session check answers while the change is still in flight.
+          checkAnswer.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          return {'message': 'Password updated successfully', 'token': 'new.token'};
+        },
+      });
+
+      await api.run(() async {
+        final refresh = AuthService.refreshSession();
+        await checkSent.future;
+        final service = ProfileService();
+        await service.changePassword(userId: 7, currentPassword: 'Old!pass1', newPassword: 'New!pass1');
+        await refresh;
+        service.dispose();
+      });
+
+      expect(ApiSession.token, 'new.token');
+    });
+
+    test('a wrong current password keeps the old token', () async {
+      store.session = const SavedSession(token: 'old.token', user: savedUser);
+      await AuthService.restoreSession();
+      final api = FakeApi({
+        'PATCH /users/7/password': (_) => FakeApi.refused(401, 'Current password is incorrect'),
+      });
+
+      await api.run(() async {
+        final service = ProfileService();
+        await expectLater(
+          service.changePassword(userId: 7, currentPassword: 'wrong', newPassword: 'New!pass1'),
+          throwsA(isA<Exception>()),
+        );
+        service.dispose();
+      });
+
+      expect(ApiSession.token, 'old.token');
+      expect(ApiSession.retiring, isNull);
     });
   });
 

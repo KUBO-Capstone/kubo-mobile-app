@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
+import { uploadLimiter } from "#middleware/rateLimiter";
 import {
     createOrder,
     getOrder,
@@ -46,8 +47,8 @@ router.get('/', getOrders);
 router.get('/:id', getOrder);
 router.post('/', createOrder);
 router.patch('/:id', updateOrder);
-router.post('/:id/handover/photos', requireShippableOrder, receiveHandoverPhotos, uploadHandoverPhotos);
-router.post('/:id/review/photos', requireReviewableOrder, receiveReviewPhotos, uploadReviewPhotos);
+router.post('/:id/handover/photos', requireShippableOrder, uploadLimiter, receiveHandoverPhotos, uploadHandoverPhotos);
+router.post('/:id/review/photos', requireReviewableOrder, uploadLimiter, receiveReviewPhotos, uploadReviewPhotos);
 router.post('/:id/review', createReview);
 
 export default router;

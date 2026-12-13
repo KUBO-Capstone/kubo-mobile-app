@@ -39,12 +39,18 @@ abstract final class GoogleAuth {
         });
   }
 
+  /// Tests set this to stand in for Google's account picker.
+  @visibleForTesting
+  static Future<String> Function()? pickerForTests;
+
   static bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Shows Google's account picker and returns the ID token for the chosen
   /// account. Throws [GoogleSignInCancelled] when the user backs out, and an
   /// `Exception` with a message to show for anything else.
   static Future<String> signInForIdToken() async {
+    final fake = pickerForTests;
+    if (fake != null) return fake();
     if (!isSupported) {
       throw Exception('Google sign-in is not available on this device.');
     }

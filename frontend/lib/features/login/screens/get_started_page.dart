@@ -8,6 +8,7 @@ import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_password_checklist.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
 import '../../explore/screens/explore_page.dart';
+import '../../legal/widgets/legal_agreement.dart';
 import '../../shell/screens/app_shell.dart';
 import '../providers/get_started_form_controller.dart';
 import '../services/auth_service.dart';
@@ -44,6 +45,10 @@ class _GetStartedPageState extends State<GetStartedPage> {
   /// Set by Create Account: from then on the password rules not met yet
   /// show in red, and a confirmation that differs says so.
   bool _submitted = false;
+
+  /// The "I agree to the Terms of Service and Privacy Policy" box. Starts
+  /// unticked; Create Account says so if it still is.
+  bool _acceptedTerms = false;
   final _passwordKey = GlobalKey();
 
   @override
@@ -166,6 +171,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
       if (target != null) Scrollable.ensureVisible(target, alignment: 0.3, duration: const Duration(milliseconds: 250));
       return;
     }
+    if (!_acceptedTerms) return; // the box shows why, in red
 
     setState(() => _isSubmitting = true);
     try {
@@ -179,6 +185,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
         province: _controller.isNcr ? '' : province!.name,
         cityMunicipality: city.name,
         zipCode: zipCode,
+        acceptedTerms: _acceptedTerms,
       );
       if (!mounted) return;
       // Replace the whole sign-up flow so Back cannot return to it.
@@ -441,7 +448,15 @@ class _GetStartedPageState extends State<GetStartedPage> {
                             ).copyWith(counterText: ''),
                           ),
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 20),
+                        LegalAgreementCheckbox(
+                          value: _acceptedTerms,
+                          errorText: _submitted && !_acceptedTerms
+                              ? 'Please agree to the Terms of Service and Privacy Policy to create an account.'
+                              : null,
+                          onChanged: (value) => setState(() => _acceptedTerms = value),
+                        ),
+                        const SizedBox(height: 20),
                         SizedBox(
                           width: double.infinity,
                           height: 54,

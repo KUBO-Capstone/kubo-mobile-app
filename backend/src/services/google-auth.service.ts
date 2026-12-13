@@ -32,7 +32,8 @@ export class GoogleTokenError extends Error {}
 
 /** The token is genuine, but no account may be opened with it. */
 export class GoogleAccountError extends Error {
-    constructor(message: string, readonly status: 403 | 409) {
+    /** code: what the app should do about it, beyond showing the message. */
+    constructor(message: string, readonly status: 403 | 409, readonly code?: 'terms_required') {
         super(message);
     }
 }
@@ -142,9 +143,16 @@ export interface GoogleUserStore {
  *     is not authoritative for the address (see emailAuthoritative). Then
  *     nothing proves the person owns that account, so they are sent to log
  *     in with its password instead of being let in.
- *  4. Otherwise a new account.
+ *  4. Otherwise a new account, but only once the person has agreed to the
+ *     Terms of Service and Privacy Policy (`acceptedTerms`). Until then
+ *     the answer is a 403 with code 'terms_required': the app asks, then
+ *     sends the same Google token again with the agreement.
  */
-export async function resolveGoogleUser(identity: GoogleIdentity, store: GoogleUserStore): Promise<User> {
+export async function resolveGoogleUser(
+    identity: GoogleIdentity,
+    store: GoogleUserStore,
+    { acceptedTerms = false }: { acceptedTerms?: boolean } = {},
+): Promise<User> {
     // Two first sign-ins at once both get past the lookups; the database's
     // unique indexes let one create the account, and the other goes round
     // once more and finds it.
@@ -171,6 +179,9 @@ export async function resolveGoogleUser(identity: GoogleIdentity, store: GoogleU
             throw new GoogleAccountError('This email is already linked to a different Google account. Log in with your email and password.', 409);
         }
 
+        if (!acceptedTerms) {
+            throw new GoogleAccountError('To create your Kubo account, please agree to the Terms of Service and Privacy Policy.', 403, 'terms_required');
+        }
         const created = await store.createGoogleUser(identity);
         if (created) return created;
     }

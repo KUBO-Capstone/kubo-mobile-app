@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
+import '../../legal/screens/legal_document_page.dart';
+import '../../legal/services/legal_service.dart';
 import '../../login/services/auth_service.dart';
+import '../widgets/delete_account_flow.dart';
 import 'edit_profile_page.dart';
 import 'change_password_page.dart';
 import 'fulfillment_settings_page.dart';
@@ -42,13 +46,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
   }
 
   Map<String, bool> _parsePrivacy(dynamic value) {
-    final defaults = <String, bool>{
-      'public_profile': true,
-      'show_bio': true,
-      'show_contact_number': true,
-      'show_location': true,
-      'show_follow_lists': true,
-    };
+    final defaults = Map<String, bool>.of(defaultProfilePrivacy);
     if (value is Map) {
       final source = Map<String, dynamic>.from(value);
       for (final entry in defaults.entries) {
@@ -89,15 +87,17 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
   bool _savingPrivacy = false;
 
   // Each switch saves as soon as it is flipped, and flips back if the save
-  // fails, so what the switches show is always what visitors get.
+  // fails, so what the switches show is always what visitors get. Only the
+  // flipped switch is sent: the others may be older here than what is
+  // stored (changed on another device), and sending them would put them back.
   Future<void> _setPrivacy(String key, bool value) async {
     final before = Map<String, bool>.of(_privacy);
     setState(() => _privacy[key] = value);
-    final saved = await _savePrivacy();
+    final saved = await _savePrivacy({key: value});
     if (!saved && mounted) setState(() => _privacy = before);
   }
 
-  Future<bool> _savePrivacy() async {
+  Future<bool> _savePrivacy(Map<String, bool> change) async {
     setState(() => _savingPrivacy = true);
     // The rest of the profile goes along as it is now, not as this page
     // opened with it: a contact number saved from elsewhere meanwhile must
@@ -113,7 +113,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
         location: (current['location'] ?? '').toString().trim(),
         businessName: (current['business_name'] ?? '').toString().trim(),
         businessType: (current['business_type'] ?? '').toString().trim(),
-        profilePrivacy: _privacy,
+        profilePrivacy: change,
       );
       // Only the privacy goes onto the signed-in user, so _latestUser hands
       // it back. The rest of this answer is the profile as this page sent it
@@ -123,7 +123,11 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
         AuthService.updateCurrentUser({'profile_privacy': privacy});
       }
       if (!mounted) return true;
-      setState(() => _user = updated);
+      setState(() {
+        _user = updated;
+        // Every switch as stored now, the ones not sent included.
+        if (privacy is Map) _privacy = _parsePrivacy(privacy);
+      });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('Privacy saved.'), duration: Duration(seconds: 2)));
@@ -186,12 +190,12 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
           // Only matter while the profile is public; greyed out otherwise.
           for (final (key, title, subtitle) in const [
             ('show_bio', 'Show Bio', 'Your bio in the About tab.'),
-            ('show_contact_number', 'Show Contact Number', 'Your number in the About tab, so buyers can call or text you.'),
-            ('show_location', 'Show Location', 'Your town and addresses on your profile.'),
+            ('show_contact_number', 'Show Contact Number', 'Off unless you turn it on. Shows your number in the About tab, so buyers can call or text you.'),
+            ('show_location', 'Show Location', 'Your town or city on your profile. Your street and exact address are never shown.'),
             ('show_follow_lists', 'Show Followers & Following', 'Who follows you and whom you follow. You can always see your own.'),
           ])
             SwitchListTile(
-              value: _privacy[key] ?? true,
+              value: _privacy[key] ?? defaultProfilePrivacy[key] ?? true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               title: Text(title),
               subtitle: Text(subtitle),
@@ -226,6 +230,21 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             ),
           ),
           const SizedBox(height: 24),
+          const Text('Legal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          const SizedBox(height: 8),
+          _SettingsTile(
+            icon: Icons.description_outlined,
+            title: 'Terms of Service',
+            subtitle: 'The rules for buying and selling on Kubo',
+            onTap: () => LegalDocumentPage.open(context, LegalDoc.terms),
+          ),
+          _SettingsTile(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy Policy',
+            subtitle: 'What we collect, who sees it, and your rights',
+            onTap: () => LegalDocumentPage.open(context, LegalDoc.privacy),
+          ),
+          const SizedBox(height: 24),
           const Text('Session', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
@@ -233,6 +252,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             title: 'Log Out',
             subtitle: 'End this session on this device',
             onTap: widget.onLogout,
+            destructive: true,
+          ),
+          _SettingsTile(
+            icon: Icons.delete_forever_outlined,
+            title: 'Delete Account',
+            subtitle: 'Permanently delete your account and personal information',
+            onTap: () => confirmAndDeleteAccount(context),
             destructive: true,
           ),
           const SizedBox(height: 24),

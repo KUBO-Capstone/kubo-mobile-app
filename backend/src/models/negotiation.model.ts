@@ -108,7 +108,8 @@ export type WithdrawResult =
 //   unavailable        - the listing was removed or has less stock left than the offer
 //   method_unavailable - the seller turned the agreed delivery method off
 //   ordered            - the deal already has an order, which is cancelled instead
-export type DealRefusal = 'changed' | 'unavailable' | 'method_unavailable' | 'ordered';
+//   account_closed     - the buyer or the seller has deleted their account
+export type DealRefusal = 'changed' | 'unavailable' | 'method_unavailable' | 'ordered' | 'account_closed';
 export type DealResult =
     | { negotiation: Negotiation; order_id?: number; refused?: undefined }
     | { negotiation?: undefined; order_id?: undefined; refused: DealRefusal };
@@ -438,6 +439,10 @@ export const NegotiationModel = {
             if (!offer || !(await isStillOnTable(client, negotiationId, expected.offer_id))) return { refused: 'changed' };
 
             const method = offer.delivery_method as DeliveryMethod | null;
+            // An order needs both accounts (OrderModel.participantsActive).
+            if (method && !(await OrderModel.participantsActive(client, Number(offer.buyer_id), Number(offer.seller_id)))) {
+                return { refused: 'account_closed' };
+            }
             if (method) {
                 // The listing row is locked here, and stays so through takeStock.
                 const { rows: [product] } = await client.query(

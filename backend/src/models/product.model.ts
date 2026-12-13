@@ -2,6 +2,7 @@ import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
 import { feedCursorOf, parseFeedCursor } from "#services/feed-cursor";
 import { cropWords } from "#services/similar-listings";
+import { escapeLike, likePattern } from "#utils/like-pattern";
 
 // Mirror the CHECK constraints on products in database/migrations.
 export const productCategories = ['vegetable', 'fruit', 'grain', 'legume', 'herb', 'spice'] as const;
@@ -107,10 +108,6 @@ export interface ListingSuggestion {
     // Cover photo of the newest matching listing; only listing rows have one.
     image: string | null;
 }
-
-// LIKE treats % and _ as wildcards; typed text has to match them literally.
-const escapeLike = (text: string): string => text.replace(/[\\%_]/g, '\\$&');
-const likePattern = (text: string): string => `%${escapeLike(text)}%`;
 
 /** What narrows the explore feed; both optional, as on the app. */
 export interface FeedFilters {

@@ -46,10 +46,10 @@ RULES THAT MATTER FOR AN ADMIN TOOL
    records. Their foreign keys are RESTRICT: change their status, do not
    delete them.
 
-4. The role 'admin' is allowed in users.role, but NO endpoint checks it yet.
-   There are no admin API routes. An admin panel needs its own
-   authorization (for example a requireAdmin middleware that checks
-   users.role = 'admin').
+4. The role 'admin' is allowed in users.role. Only GET /api/users (the
+   whole user list) checks it, through requireAdmin
+   (middleware/auth.middleware.ts), which reads users.role on each request.
+   An admin panel needs the same for any admin API routes it adds.
 
 5. Nothing in the app reads moderation_reports or reports yet. An admin
    panel is the intended reader (see those tables).
@@ -82,6 +82,7 @@ users
   email                 varchar(100)  NN   unique, ignoring case (uq_users_email_lower)
   password_hash         text          NN   '' for a Google-only account (cannot log in with a password)
   google_sub            text          null unique when set; the Google account id. Never sent by the API.
+  token_version         integer       NN   =0  raised to sign out every device (password change); tokens carry it. Never sent by the API. (013)
   contact_number        varchar(15)   NN   '' for a Google account that has not filled it in yet
   location              varchar(80)   null typed location shown on the profile
   business_name         varchar(80)   null
@@ -98,14 +99,19 @@ users
   Sign-up never creates 'admin': anything other than 'farmer' signs up as
   'consumer'. An admin has to be set by hand in the database.
 
-  profile_privacy keys (all booleans, all default true):
+  profile_privacy keys (all booleans; default true unless noted):
     public_profile        false: visitors see only name and photo ("private profile")
     show_bio              bio in the About tab
-    show_contact_number   contact number in the About tab
-    show_location         town and addresses on the profile
+    show_contact_number   contact number in the About tab. Default false (015).
+    show_location         the town on the profile: the typed location and the
+                          town of each address. Visitors never get an
+                          address's barangay, ZIP code, street, landmark or
+                          map point, whatever the setting.
     show_follow_lists     visitors can open the Followers / Following lists
-  A missing key counts as true. Rows created before a key existed do not
-  have it (the column default only lists the first four).
+  A missing key takes the default above (defaultPrivacy in
+  backend/src/utils/profile-visibility.ts). 015 gave every active row that
+  still had the old four-key default show_contact_number false and all
+  five keys.
 
 addresses
 ---------
@@ -143,6 +149,17 @@ user_follows
   created_at   timestamptz  NN =now()
   CHECK follower_id <> followee_id
   Follower / following counts are counted from here, never stored.
+
+legal_acceptances   (migration 014)
+-----------------
+  acceptance_id  integer      PK identity
+  user_id        integer      NN FK -> users.user_id (CASCADE)
+  version        varchar(32)  NN   backend/legal/legal.json "version" that was accepted
+  context        varchar(20)  NN   'sign_up' | 'google_sign_up' | 'update'
+  accepted_at    timestamptz  NN =now()
+  Proof of agreement to the Terms of Service and Privacy Policy: one row per
+  acceptance, never updated. A user with no row for the current version is
+  asked again (needs_legal_acceptance). anonymize_user() keeps the rows.
 
 
 LISTINGS

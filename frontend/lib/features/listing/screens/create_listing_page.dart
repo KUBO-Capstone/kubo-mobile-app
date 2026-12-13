@@ -244,10 +244,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final List<XFile> picked;
     try {
       // The picker rejects a limit under 2, so the last slot is a single pick.
+      // The server stores photos at most 1600 px on their longest side
+      // (backend services/image-processing.ts); sending more only costs data.
       if (source == ImageSource.gallery && remaining >= 2) {
-        picked = await _picker.pickMultiImage(maxWidth: 1600, imageQuality: 85, limit: remaining);
+        picked = await _picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 85, limit: remaining);
       } else {
-        final single = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+        final single = await _picker.pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
         picked = single == null ? const <XFile>[] : [single];
       }
     } on PlatformException catch (error) {

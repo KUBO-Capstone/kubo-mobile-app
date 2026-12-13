@@ -14,7 +14,7 @@ import { maxOfferWithdrawals } from "#config/offers";
 import { ProductListing, ProductModel } from "#models/product.model";
 import { BagsakanModel } from "#models/bagsakan.model";
 import { FulfillmentModel, isCourier } from "#models/fulfillment.model";
-import { OrderModel } from "#models/order.model";
+import { accountClosedMessage, OrderModel } from "#models/order.model";
 import { MessageType } from "#models/message.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { sendChatMessage } from "#services/chat.service";
@@ -143,7 +143,6 @@ const recordOrderCreated = async (negotiation: Negotiation, actorId: number, ord
 const changedMeanwhile = (res: Response): void => {
     res.status(409).json({ success: false, message: 'This offer was just updated. Refresh to see the latest.' });
 };
-
 // Why the listing cannot cover an offer someone tried to accept. Accepting
 // takes the quantity off the listing, and other accepted offers may have
 // taken stock since this one was made.
@@ -429,6 +428,10 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
                     ? 'Bagsakan center pickup is turned off on this listing. Counter with courier delivery instead.'
                     : 'Courier delivery is turned off on this listing. Counter with bagsakan center pickup instead.',
             });
+            return;
+        }
+        if (accepted.refused === 'account_closed') {
+            res.status(409).json({ success: false, message: accountClosedMessage });
             return;
         }
         if (accepted.refused) {

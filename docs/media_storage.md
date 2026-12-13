@@ -16,7 +16,15 @@ and display do not work without the S3 settings below.**
 
 - Uploads are held in memory, checked by their bytes (still JPEG, PNG or
   WebP only; the file name and MIME type the client sends are ignored), then
-  written with `PutObject`. Chat messages and reviews also take videos (MP4,
+  written with `PutObject`.
+- Every photo is stored as **WebP**, whatever was sent: turned upright from
+  its EXIF orientation, shrunk to at most 1600 px on its longest side (never
+  enlarged), quality 80, and with **no metadata** (EXIF can hold the GPS
+  position a photo was taken at). About 64% smaller than the app's JPEG
+  uploads. One photo is converted at a time; a photo over 50 megapixels or
+  one that cannot be decoded is refused with a 400. Photos uploaded before
+  this keep their `.jpg` / `.png` keys and are served as they are. Code:
+  `backend/src/services/image-processing.ts` (sharp / libvips). Chat messages and reviews also take videos (MP4,
   MOV or WebM, up to 10 MB each), stored with the same key scheme and a
   `.mp4` / `.mov` / `.webm` extension. Code: `backend/src/controllers/upload.controller.ts`.
 - The database stores the object key (`product_images.image_key`,

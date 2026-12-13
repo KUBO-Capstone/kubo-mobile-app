@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { RequestHandler } from "express";
 import multer from "multer";
 import { requireEnv, s3 } from "#config/aws";
+import { optimizeImage, UnreadableImageError, webpType } from "#services/image-processing";
 
 // Photos (listing images and profile pictures) live in the S3 bucket named by
 // S3_BUCKET, under products/ and profiles/. The app handles each one as its
@@ -18,7 +19,9 @@ export type MediaFolder = 'products' | 'profiles' | 'reviews' | 'handovers' | 'c
 
 type ImageType = { extension: string; contentType: string; isVideo?: boolean };
 
-// .jpeg only appears on photos copied over from the old disk storage. Videos
+// New photos are always stored as .webp (services/image-processing.ts);
+// .jpg and .png are photos uploaded before that, and .jpeg only appears on
+// photos copied over from the old disk storage. Videos
 // (.mp4, .mov, .webm) are only accepted where a route allows them: chat and
 // reviews.
 const keyPattern = /^(products|profiles|reviews|handovers|chats)\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp|mp4|mov|webm)$/;
@@ -304,7 +307,9 @@ const megabytes = (bytes: number): string => `${Math.round(bytes / (1024 * 1024)
 
 /**
  * Reads up to `maxFiles` photos into memory (nothing touches the disk),
- * checks each one is a still JPEG, PNG or WebP image, uploads them to the
+ * checks each one is a still JPEG, PNG or WebP image, turns each into an
+ * upright WebP without metadata, at most 1600 px on its longest side
+ * (optimizeImage; videos are stored as sent), uploads them to the
  * bucket and leaves their stored URLs, in upload order, in
  * res.locals.uploadedImages. Rejects the whole upload rather than skipping a
  * file, so the URLs always line up one-to-one with the photos sent. Waits
@@ -333,8 +338,16 @@ export const receiveImages = ({ field, folder, maxFiles, maxBytes, maxVideoBytes
             released = true;
             releaseUploadMemory(reservation);
         };
+        // The photos stay in memory while they are converted, even if the
+        // client hangs up meanwhile, so the reservation is kept until that
+        // work is over.
+        let converting = false;
+        let closed = false;
         // Fires when the response is done or the client hangs up.
-        res.once('close', release);
+        res.once('close', () => {
+            closed = true;
+            if (!converting) release();
+        });
         if (req.destroyed || req.socket.destroyed) {
             release(); // hung up while waiting in line
             return;
@@ -370,7 +383,28 @@ export const receiveImages = ({ field, folder, maxFiles, maxBytes, maxVideoBytes
                 });
                 return;
             }
-            const stored = await Promise.allSettled(files.map((file, i) => storeImage(folder, file.buffer, types[i])));
+            // Every conversion is let finish (allSettled), so none is still
+            // running on these buffers once the reservation can go.
+            converting = true;
+            const conversions = await Promise.allSettled(files.map(async (file, i) => (types[i].isVideo
+                ? { data: file.buffer, type: types[i] }
+                : { data: await optimizeImage(file.buffer), type: webpType })));
+            converting = false;
+            if (closed) {
+                release(); // the client is gone: nothing to store or answer
+                return;
+            }
+            const conversionError = conversions.find((result) => result.status === 'rejected')?.reason;
+            if (conversionError instanceof UnreadableImageError) {
+                res.status(400).json({ success: false, message: conversionError.message });
+                return;
+            }
+            if (conversionError) {
+                next(conversionError);
+                return;
+            }
+            const prepared = conversions.map((result) => (result as PromiseFulfilledResult<{ data: Buffer; type: ImageType }>).value);
+            const stored = await Promise.allSettled(prepared.map(({ data, type }) => storeImage(folder, data, type)));
             const failed = stored.find((result) => result.status === 'rejected');
             if (failed) {
                 // Keep the all-or-nothing promise: drop the ones that made it.

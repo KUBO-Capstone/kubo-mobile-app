@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { attachAuth, requireAuth } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
+import { uploadLimiter } from "#middleware/rateLimiter";
 import {
     createProduct,
     deleteProduct,
@@ -41,7 +42,7 @@ router.get('/:id/reviews', getProduceReviews);
 // Other listings like this one, for the listing page.
 router.get('/:id/similar', getSimilarProducts);
 router.put('/:id/fulfillment', requireAuth, updateProductFulfillment);
-router.post('/images', requireAuth, receiveListingImages, uploadProductImages);
+router.post('/images', requireAuth, uploadLimiter, receiveListingImages, uploadProductImages);
 router.post('/', requireAuth, createProduct);
 router.patch('/:id', requireAuth, updateProduct);
 router.delete('/:id', requireAuth, deleteProduct);

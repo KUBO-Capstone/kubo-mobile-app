@@ -30,6 +30,13 @@ Future<void> confirmAndLogOut(BuildContext context) async {
     ),
   );
   if (confirmed != true || !navigator.mounted) return;
+  endSessionAndShowLogin(navigator);
+}
+
+/// Signs out on this device without asking, drops everything kept for the
+/// account, and opens the login screen: after the user confirmed logging
+/// out, deleted their account, or declined updated Terms.
+void endSessionAndShowLogin(NavigatorState navigator) {
   AuthService.logout();
   SavedListingsController.instance.clear();
   // A notification tapped for the old account must not open for the next.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../legal/widgets/legal_agreement.dart';
 import '../../shell/screens/app_shell.dart';
 import '../services/auth_service.dart';
 import '../services/google_auth.dart';
@@ -32,7 +33,10 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isGoogleSigningIn = true);
     final authService = AuthService();
     try {
-      await authService.loginWithGoogle();
+      // A first Google sign-in creates an account: agree to the Terms first.
+      await authService.loginWithGoogle(
+        confirmNewAccount: () => mounted ? askToAcceptTermsForNewAccount(context) : Future.value(false),
+      );
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(AppShell.route(), (route) => false);
     } on GoogleSignInCancelled {

@@ -40,17 +40,24 @@ abstract final class NotificationRouter {
       await nav.pushNamedAndRemoveUntil(loginRouteName, (_) => false);
       return;
     }
+    // The app shows only the Terms screen until they are accepted; the
+    // shell opens the target after that.
+    if (AuthService.mustAcceptLegal) {
+      _pending = target;
+      return;
+    }
     // Tapping a banner for the thread already open does nothing.
     final conversationId = target.conversationId;
     if (!target.opensOrder && conversationId != null && ChatPage.isShowing(conversationId)) return;
     await nav.push(_routeFor(target));
   }
 
-  /// Opens the target kept by a signed-out [open], once there is a session.
+  /// Opens the target kept by a signed-out [open], once there is a session
+  /// that has accepted the current Terms.
   /// Returns whether there was one to open.
   static bool openPending(NavigatorState navigator) {
     final target = _pending;
-    if (target == null || AuthService.currentUserId == null) return false;
+    if (target == null || AuthService.currentUserId == null || AuthService.mustAcceptLegal) return false;
     _pending = null;
     navigator.push(_routeFor(target));
     return true;

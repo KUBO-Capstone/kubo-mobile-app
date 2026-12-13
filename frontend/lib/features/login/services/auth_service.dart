@@ -64,6 +64,25 @@ class AuthService {
 
   static String? get accessToken => ApiSession.token;
 
+  /// Someone is signed in and has not accepted the current Terms and Privacy
+  /// Policy, or the app does not know yet: a session saved before the server
+  /// said (needs_legal_acceptance) counts as not accepted until it does.
+  static bool get mustAcceptLegal {
+    final user = currentUser;
+    return user != null && user['needs_legal_acceptance'] != false;
+  }
+
+  /// Goes up each time [markLegalAccepted] runs.
+  static int _legalAcceptances = 0;
+
+  /// The server took this account's acceptance of the current Terms and
+  /// Privacy Policy. A session check sent before it may still answer with
+  /// the old state; [refreshSession] keeps this one instead.
+  static void markLegalAccepted() {
+    _legalAcceptances++;
+    updateCurrentUser({'needs_legal_acceptance': false});
+  }
+
   /// Numeric id of the signed-in user, or null when nobody is logged in.
   static int? get currentUserId =>
       int.tryParse(currentUser?['user_id']?.toString() ?? '');
@@ -86,6 +105,19 @@ class AuthService {
       ...?currentUser,
       ...user,
     };
+    _save();
+  }
+
+  /// Takes a token the server issued in place of this device's one. A
+  /// password change does this: it signs the account out everywhere and
+  /// gives the device that made the change a new token. Ignored if the user
+  /// signed out meanwhile.
+  static void replaceToken(String token) {
+    if (ApiSession.token == null) return;
+    ApiSession.token = token;
+    _refreshedAt = DateTime.now();
+    // The server closed this device's chat socket along with every other.
+    ChatSocket.connect(token);
     _save();
   }
 
@@ -137,12 +169,18 @@ class AuthService {
     // One check at a time; a second caller has nothing to add.
     if (token == null || _isRefreshing) return;
     _isRefreshing = true;
+    final acceptancesAtStart = _legalAcceptances;
     final service = AuthService();
     try {
       final response = await sendRequest(() => service._client.get(Uri.parse('${service._baseUrl}/auth/me')));
-      // Signed out, or signed in as someone else, while this was in flight.
-      if (ApiSession.token != token) return;
-      _startSession(readData(response) as Map<String, dynamic>);
+      // Signed out, or signed in as someone else, while this was in flight;
+      // or the password is being changed, which revokes this token and is
+      // about to hand over the new one (ProfileService.changePassword).
+      if (ApiSession.token != token || ApiSession.retiring == token) return;
+      final data = Map<String, dynamic>.of(readData(response) as Map<String, dynamic>);
+      // Accepted while this was in flight: the answer predates it.
+      if (_legalAcceptances != acceptancesAtStart) data['needs_legal_acceptance'] = false;
+      _startSession(data);
     } catch (error) {
       debugPrint('Session refresh skipped: $error');
     } finally {
@@ -201,6 +239,9 @@ class AuthService {
     required String province,
     required String cityMunicipality,
     required String zipCode,
+    // The form's "I agree to the Terms of Service and Privacy Policy" box;
+    // the server refuses to create an account without it.
+    bool acceptedTerms = false,
   }) {
     // Same rule as the sign-ins below. If another sign-in finished first,
     // the new account still exists and can be logged into later; it just
@@ -215,6 +256,7 @@ class AuthService {
       'province': province,
       'city_municipality': cityMunicipality,
       'zip_code': zipCode,
+      'accepted_terms': acceptedTerms,
     }));
   }
 
@@ -231,12 +273,30 @@ class AuthService {
   /// Signs in with the Google account the user picks. The server checks
   /// Google's ID token and answers like [login]: an existing account (found
   /// by its Google link, or by a verified matching email) or a new one.
-  /// Throws [GoogleSignInCancelled] when the user backs out of the picker.
-  Future<Map<String, dynamic>> loginWithGoogle() {
+  ///
+  /// A new account needs the Terms of Service and Privacy Policy agreed to:
+  /// the server says so, [confirmNewAccount] asks, and the same Google token
+  /// goes again with the agreement, so the picker does not open twice.
+  /// Throws [GoogleSignInCancelled] when the user backs out of the picker or
+  /// does not agree.
+  Future<Map<String, dynamic>> loginWithGoogle({required Future<bool> Function() confirmNewAccount}) {
     return _signIn(() async {
       final idToken = await GoogleAuth.signInForIdToken();
-      return _post('/auth/google', {'id_token': idToken});
+      final response = await _post('/auth/google', {'id_token': idToken});
+      if (!_needsTermsForNewAccount(response)) return response;
+      if (!await confirmNewAccount()) throw const GoogleSignInCancelled();
+      return _post('/auth/google', {'id_token': idToken, 'accepted_terms': true});
     });
+  }
+
+  static bool _needsTermsForNewAccount(http.Response response) {
+    if (response.statusCode != 403) return false;
+    try {
+      final body = jsonDecode(response.body);
+      return body is Map && body['code'] == 'terms_required';
+    } catch (_) {
+      return false;
+    }
   }
 
   // The rule both sign-ins follow: the first to finish keeps its session.
@@ -251,7 +311,7 @@ class AuthService {
     return _startSession(data);
   }
 
-  Future<http.Response> _post(String path, Map<String, String> body) {
+  Future<http.Response> _post(String path, Map<String, Object> body) {
     return sendRequest(
       () => _client.post(
         Uri.parse('$_baseUrl$path'),

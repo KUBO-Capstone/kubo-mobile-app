@@ -58,6 +58,10 @@ export interface Order {
 // Most handover photos one order can carry; matches the upload route's limit.
 export const maxHandoverPhotos = 5;
 
+// What the other side is told when an order is refused because the buyer or
+// the seller has deleted their account (OrderModel.participantsActive).
+export const accountClosedMessage = 'The other person has deleted their Kubo account, so this deal cannot go ahead.';
+
 export interface Handover {
     courier_name: string | null;
     tracking_number: string | null;
@@ -186,6 +190,7 @@ export const OrderModel = {
                 FOR UPDATE
             `, [input.negotiation_id]);
             if (!deal) return undefined;
+            if (!(await OrderModel.participantsActive(client, input.buyer_id, input.seller_id))) return undefined;
 
             // Locked too, so the listing cannot change under the order.
             const { rowCount: canHandOver } = await client.query(`
@@ -204,6 +209,19 @@ export const OrderModel = {
             return OrderModel.insert(client, input);
         });
         return orderId === undefined ? undefined : OrderModel.findById(orderId);
+    },
+
+    // Whether both sides of a deal still have their accounts, checked inside
+    // the transaction that writes its order. The rows are locked FOR SHARE,
+    // against UserModel.deleteAccount's FOR UPDATE: a deletion already under
+    // way finishes first and the order is refused, or the deletion waits for
+    // the order and then refuses because of it. Lock it before the listing,
+    // which a deletion also updates (it delists), so the two never deadlock.
+    async participantsActive(q: Queryable, buyerId: number, sellerId: number): Promise<boolean> {
+        const ids = [...new Set([buyerId, sellerId])];
+        const { rowCount } = await q.query(
+            'SELECT user_id FROM users WHERE user_id = ANY($1::int[]) AND deleted_at IS NULL FOR SHARE', [ids]);
+        return rowCount === ids.length;
     },
 
     // Writes the order and its single item inside the caller's transaction,

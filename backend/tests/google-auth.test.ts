@@ -192,12 +192,15 @@ const identity = (overrides: Partial<GoogleIdentity> = {}): GoogleIdentity => ({
     sub: "google-sub-1", email: "juan@gmail.com", emailVerified: true, emailAuthoritative: true, firstName: "Juan", lastName: "Dela Cruz", ...overrides,
 });
 
+// Creating an account needs the Terms and Privacy Policy agreed to.
+const agreed = { acceptedTerms: true };
+
 const rejectsWith = (status: number) => (error: unknown) => error instanceof GoogleAccountError && error.status === status;
 
 describe("resolveGoogleUser", () => {
     test("new person: creates a Google-only account with no password", async () => {
         const store = new MemoryStore();
-        const user = await resolveGoogleUser(identity(), store);
+        const user = await resolveGoogleUser(identity(), store, agreed);
         assert.equal(store.rows.length, 1);
         assert.equal(user.email, "juan@gmail.com");
         assert.equal(user.first_name, "Juan");
@@ -207,7 +210,7 @@ describe("resolveGoogleUser", () => {
 
     test("returning person: the account linked to their sub, nothing new created", async () => {
         const store = new MemoryStore();
-        const first = await resolveGoogleUser(identity(), store);
+        const first = await resolveGoogleUser(identity(), store, agreed);
         const again = await resolveGoogleUser(identity(), store);
         assert.equal(again.user_id, first.user_id);
         assert.equal(store.rows.length, 1);
@@ -215,7 +218,7 @@ describe("resolveGoogleUser", () => {
 
     test("returning person whose Google email changed: still found by sub", async () => {
         const store = new MemoryStore();
-        const first = await resolveGoogleUser(identity(), store);
+        const first = await resolveGoogleUser(identity(), store, agreed);
         const again = await resolveGoogleUser(identity({ email: "juan.new@gmail.com" }), store);
         assert.equal(again.user_id, first.user_id);
         assert.equal(store.rows.length, 1);
@@ -259,7 +262,7 @@ describe("resolveGoogleUser", () => {
 
     test("non-authoritative email with no existing account: a new account", async () => {
         const store = new MemoryStore();
-        const user = await resolveGoogleUser(identity({ email: "ana@yahoo.com", emailAuthoritative: false }), store);
+        const user = await resolveGoogleUser(identity({ email: "ana@yahoo.com", emailAuthoritative: false }), store, agreed);
         assert.equal(user.email, "ana@yahoo.com");
         assert.equal(store.rows.length, 1);
     });
@@ -301,9 +304,24 @@ describe("resolveGoogleUser", () => {
         const store = new MemoryStore();
         const winner = { user_id: 7, email: "juan@gmail.com", google_sub: "google-sub-1", password_hash: "" } as Row;
         store.loseNextCreateTo = winner;
-        const user = await resolveGoogleUser(identity(), store);
+        const user = await resolveGoogleUser(identity(), store, agreed);
         assert.equal(user.user_id, 7);
         assert.equal(store.rows.length, 1);
+    });
+
+    test("new person who has not agreed to the Terms: asked to, nothing created", async () => {
+        const store = new MemoryStore();
+        await assert.rejects(resolveGoogleUser(identity(), store),
+            (error: unknown) => rejectsWith(403)(error) && (error as GoogleAccountError).code === "terms_required");
+        assert.equal(store.rows.length, 0);
+    });
+
+    test("signing in to an existing account needs no new agreement", async () => {
+        const store = new MemoryStore();
+        const linked = store.add("juan@gmail.com", "google-sub-1");
+        assert.equal((await resolveGoogleUser(identity(), store)).user_id, linked.user_id);
+        const byEmail = store.add("ana@gmail.com");
+        assert.equal((await resolveGoogleUser(identity({ sub: "google-sub-2", email: "ana@gmail.com" }), store)).user_id, byEmail.user_id);
     });
 
     test("two links at once: the one that loses the update finds the linked account", async () => {

@@ -12,6 +12,7 @@ import {
     uploadChatPhoto,
 } from "#controllers/conversation.controller";
 import { receiveImages } from "#controllers/upload.controller";
+import { uploadLimiter } from "#middleware/rateLimiter";
 
 // One photo or video per media message; videos up to 10 MB.
 const receiveChatPhoto = receiveImages({
@@ -37,7 +38,7 @@ router.get('/:id', getConversation);
 router.delete('/:id', deleteConversation);
 router.get('/:id/messages', getMessages);
 router.post('/:id/messages', sendMessage);
-router.post('/:id/photos', requireOwnConversation, receiveChatPhoto, uploadChatPhoto);
+router.post('/:id/photos', requireOwnConversation, uploadLimiter, receiveChatPhoto, uploadChatPhoto);
 router.patch('/:id/read', markConversationRead);
 
 export default router;

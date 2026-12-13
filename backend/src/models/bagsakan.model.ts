@@ -1,4 +1,5 @@
 import { isRowId, pool } from "#database/pg";
+import { likePattern } from "#utils/like-pattern";
 
 export interface BagsakanCenter {
     center_id: number;
@@ -43,7 +44,7 @@ export const BagsakanModel = {
         const normalizedQuery = query.trim().toLowerCase();
         const { rows } = normalizedQuery
             ? await pool.query(`${centerQuery} AND (LOWER(c.location_name) LIKE $1 OR LOWER(a.city_municipality) LIKE $1) ORDER BY c.location_name`,
-                [`%${normalizedQuery}%`])
+                [likePattern(normalizedQuery)])
             : await pool.query(`${centerQuery} ORDER BY c.location_name`);
         return rows.map(mapCenter);
     },

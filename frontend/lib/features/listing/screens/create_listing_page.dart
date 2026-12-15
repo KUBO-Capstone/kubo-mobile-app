@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_undo_snackbar.dart';
@@ -732,7 +733,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       const Text('Choose a template', style: TextStyle(color: AppColors.gray, fontSize: 12)),
       const SizedBox(height: 8),
       SizedBox(
-        height: 40,
+        height: kuboChipRowHeight(context, 13, normal: 40),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: DescriptionTemplate.values.length,

@@ -151,20 +151,26 @@ class ProfileHeaderCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _ProfileStatValue(
-                value: profile.followingCount.toString(),
-                label: 'Following',
-                onTap: onFollowingTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.followingCount.toString(),
+                  label: 'Following',
+                  onTap: onFollowingTap,
+                ),
               ),
-              _ProfileStatValue(
-                value: profile.followersCount.toString(),
-                label: 'Followers',
-                onTap: onFollowersTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.followersCount.toString(),
+                  label: 'Followers',
+                  onTap: onFollowersTap,
+                ),
               ),
-              _ProfileStatValue(
-                value: profile.listingCount.toString(),
-                label: 'Listings',
-                onTap: onListingsTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.listingCount.toString(),
+                  label: 'Listings',
+                  onTap: onListingsTap,
+                ),
               ),
             ],
           ),
@@ -289,22 +295,26 @@ class _ProfileStatValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final column = Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppColors.black,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+    // Three side by side: a long count or large text shrinks to its share.
+    final column = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.black,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(color: AppColors.gray, fontSize: 14),
-        ),
-      ],
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.gray, fontSize: 14),
+          ),
+        ],
+      ),
     );
     if (onTap == null) return column;
     return Semantics(

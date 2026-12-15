@@ -210,13 +210,19 @@ class PhotoPickerStrip extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined, size: 24, color: AppColors.gray),
-                          SizedBox(height: 4),
-                          Text('+ Add Photo', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
-                        ],
+                      alignment: Alignment.center,
+                      // The tile is as large as a photo; large text shrinks
+                      // to fit in it.
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_a_photo_outlined, size: 24, color: AppColors.gray),
+                            SizedBox(height: 4),
+                            Text('+ Add Photo', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       ),
                     ),
                   ),

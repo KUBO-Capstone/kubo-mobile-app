@@ -8,10 +8,9 @@ import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
 import '../providers/market_product_controller.dart';
 import 'market_price_table.dart';
-import 'market_view_pill.dart';
 
 /// Map view of a product's area prices (PPA 4–6): a region dropdown with a
-/// Cities / Markets switch beside it, one pin per place with a price, and the
+/// Cities / Markets dropdown beside it, one pin per place with a price, and the
 /// selected place's summary card overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
 class MarketPriceMap extends StatefulWidget {
   const MarketPriceMap({
@@ -96,23 +95,27 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: _RegionDropdown(
-                  regionNames: widget.regionNames,
-                  selected: widget.selectedRegionName,
-                  onChanged: widget.onRegionChanged,
+          // The row is one line of fixed height; very large text would not fit.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _RegionDropdown(
+                    regionNames: widget.regionNames,
+                    selected: widget.selectedRegionName,
+                    onChanged: widget.onRegionChanged,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _LayerSwitch(
-                layer: widget.layer,
-                // All Regions has one pin per region, whichever is picked.
-                enabled: widget.selectedRegionName != null,
-                onChanged: widget.onLayerChanged,
-              ),
-            ],
+                const SizedBox(width: 8),
+                _LayerDropdown(
+                  layer: widget.layer,
+                  // All Regions has one pin per region, whichever is picked.
+                  enabled: widget.selectedRegionName != null,
+                  onChanged: widget.onLayerChanged,
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -261,6 +264,8 @@ class _PricePin extends StatelessWidget {
           ),
           child: Text(
             '₱${formatPeso(area.avgPrice)}',
+            // The pin has a fixed size on the map.
+            textScaler: TextScaler.noScaling,
             style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
           ),
         ),
@@ -269,9 +274,19 @@ class _PricePin extends StatelessWidget {
   }
 }
 
-/// Cities | Markets: what a region's pins are.
-class _LayerSwitch extends StatelessWidget {
-  const _LayerSwitch({required this.layer, required this.enabled, required this.onChanged});
+/// Look shared by the two dropdowns over the map.
+const double _dropdownHeight = 42;
+const _dropdownText = TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600);
+const _dropdownArrow = Icon(Icons.keyboard_arrow_down, color: AppColors.gray);
+final _dropdownBox = BoxDecoration(
+  color: AppColors.white,
+  borderRadius: BorderRadius.circular(10),
+  border: Border.all(color: AppColors.border),
+);
+
+/// Cities or Markets: what a region's pins are.
+class _LayerDropdown extends StatelessWidget {
+  const _LayerDropdown({required this.layer, required this.enabled, required this.onChanged});
 
   final MarketMapLayer layer;
   final bool enabled;
@@ -281,19 +296,22 @@ class _LayerSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     return Opacity(
       opacity: enabled ? 1 : 0.4,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (option, label) in const [(MarketMapLayer.cities, 'Cities'), (MarketMapLayer.markets, 'Markets')]) ...[
-            if (option != MarketMapLayer.values.first) const SizedBox(width: 6),
-            MarketViewPill(
-              key: ValueKey('map-layer-${option.name}'),
-              label: label,
-              selected: option == layer,
-              onTap: enabled ? () => onChanged(option) : null,
-            ),
-          ],
-        ],
+      child: Container(
+        height: _dropdownHeight,
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        decoration: _dropdownBox,
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<MarketMapLayer>(
+            value: layer,
+            icon: _dropdownArrow,
+            style: _dropdownText,
+            items: const [
+              DropdownMenuItem(value: MarketMapLayer.cities, child: Text('Cities')),
+              DropdownMenuItem(value: MarketMapLayer.markets, child: Text('Markets')),
+            ],
+            onChanged: enabled ? (picked) => onChanged(picked ?? layer) : null,
+          ),
+        ),
       ),
     );
   }
@@ -309,19 +327,15 @@ class _RegionDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 42,
+      height: _dropdownHeight,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: _dropdownBox,
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String?>(
           value: selected,
           isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.gray),
-          style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
+          icon: _dropdownArrow,
+          style: _dropdownText,
           items: [
             const DropdownMenuItem<String?>(value: null, child: Text('All Regions')),
             for (final name in regionNames) DropdownMenuItem<String?>(value: name, child: Text(name)),

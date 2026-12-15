@@ -277,34 +277,43 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                       const SizedBox(height: 20),
                       Padding(
                         padding: const EdgeInsets.only(left: 16),
-                        child: Row(
-                          children: [
-                            KuboViewToggleButton(
-                              assetPath: AppIcons.listView,
-                              label: 'List View',
-                              selected: _isListView,
-                              onTap: () => setState(() => _isListView = true),
-                            ),
-                            const SizedBox(width: 14),
-                            KuboViewToggleButton(
-                              assetPath: AppIcons.locationDot,
-                              label: 'Map View',
-                              selected: !_isListView,
-                              onTap: () => setState(() => _isListView = false),
-                            ),
-                            const Spacer(),
-                            InkWell(
-                              onTap: _openLocationSheet,
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 2,
-                                ),
-                                child: KuboLocationBadge(label: _locationLabel),
+                        // Very large text would not fit on the one line.
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: Row(
+                            children: [
+                              KuboViewToggleButton(
+                                assetPath: AppIcons.listView,
+                                label: 'List View',
+                                selected: _isListView,
+                                onTap: () => setState(() => _isListView = true),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 14),
+                              KuboViewToggleButton(
+                                assetPath: AppIcons.locationDot,
+                                label: 'Map View',
+                                selected: !_isListView,
+                                onTap: () => setState(() => _isListView = false),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: InkWell(
+                                    onTap: _openLocationSheet,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      child: KuboLocationBadge(label: _locationLabel),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                        ),
                         ),
                       ),
 
@@ -389,7 +398,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                     sliver: SliverGrid(
-                      gridDelegate: kuboListingGridDelegate,
+                      gridDelegate: kuboListingGridDelegate(context),
                       delegate: SliverChildBuilderDelegate((context, index) {
                         return KuboListingCard(listing: listings[index]);
                       }, childCount: listings.length),

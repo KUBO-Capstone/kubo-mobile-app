@@ -39,6 +39,69 @@ const SystemUiOverlayStyle _systemBars = SystemUiOverlayStyle(
   systemNavigationBarIconBrightness: Brightness.dark,
 );
 
+/// The app's look. A function of its own so tests can draw screens with it.
+ThemeData kuboTheme() {
+  // Derive a shared color scheme from the brand green so every screen stays consistent.
+  final colorScheme = ColorScheme.fromSeed(
+    seedColor: AppColors.green,
+    brightness: Brightness.light,
+    primary: AppColors.green,
+    secondary: AppColors.black,
+    surface: AppColors.white,
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: AppColors.white,
+    // Every app bar's automatic back button is the same top-left chevron
+    // as KuboBackButton, on Android as well as iOS.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
+    ),
+    // iOS pages slide in from the right and can be swiped back from the
+    // left edge; Android keeps its own transition and back gesture, which
+    // go through the same Navigator.maybePop as the on-screen back button.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      },
+    ),
+    // Floating snackbars sit above the bottom bar and action bars instead
+    // of covering them.
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.black,
+      contentTextStyle: const TextStyle(color: AppColors.white, fontSize: 14),
+      actionTextColor: AppColors.greenLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(
+        color: AppColors.black,
+        fontSize: 32,
+        fontWeight: FontWeight.w800,
+      ),
+      headlineMedium: TextStyle(
+        color: AppColors.black,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+      ),
+      bodyLarge: TextStyle(
+        color: AppColors.black,
+        fontSize: 16,
+        height: 1.45,
+      ),
+      bodyMedium: TextStyle(
+        color: AppColors.gray,
+        fontSize: 14,
+        height: 1.4,
+      ),
+    ),
+  );
+}
+
 /// Root application widget that defines the theme and named routes for Kubo.
 ///
 /// It also looks after the session across the app's life: it opens on the
@@ -143,70 +206,12 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
   @override
   // Builds the MaterialApp shell that wires the whole navigation flow together.
   Widget build(BuildContext context) {
-    // Derive a shared color scheme from the brand green so every screen stays consistent.
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.green,
-      brightness: Brightness.light,
-      primary: AppColors.green,
-      secondary: AppColors.black,
-      surface: AppColors.white,
-    );
-
     return MaterialApp(
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       title: 'Kubo',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colorScheme,
-        scaffoldBackgroundColor: AppColors.white,
-        // Every app bar's automatic back button is the same top-left chevron
-        // as KuboBackButton, on Android as well as iOS.
-        actionIconTheme: ActionIconThemeData(
-          backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
-        ),
-        // iOS pages slide in from the right and can be swiped back from the
-        // left edge; Android keeps its own transition and back gesture, which
-        // go through the same Navigator.maybePop as the on-screen back button.
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: <TargetPlatform, PageTransitionsBuilder>{
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-            TargetPlatform.android: ZoomPageTransitionsBuilder(),
-          },
-        ),
-        // Floating snackbars sit above the bottom bar and action bars instead
-        // of covering them.
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.black,
-          contentTextStyle: const TextStyle(color: AppColors.white, fontSize: 14),
-          actionTextColor: AppColors.greenLight,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-        textTheme: const TextTheme(
-          headlineLarge: TextStyle(
-            color: AppColors.black,
-            fontSize: 32,
-            fontWeight: FontWeight.w800,
-          ),
-          headlineMedium: TextStyle(
-            color: AppColors.black,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-          ),
-          bodyLarge: TextStyle(
-            color: AppColors.black,
-            fontSize: 16,
-            height: 1.45,
-          ),
-          bodyMedium: TextStyle(
-            color: AppColors.gray,
-            fontSize: 14,
-            height: 1.4,
-          ),
-        ),
-      ),
+      theme: kuboTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _systemBars,
         child: child ?? const SizedBox.shrink(),

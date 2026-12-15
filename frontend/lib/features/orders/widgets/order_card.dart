@@ -94,9 +94,13 @@ class OrderCard extends StatelessWidget {
                         children: [
                           const Icon(Icons.star_rounded, size: 14, color: kuboStarColor),
                           const SizedBox(width: 3),
-                          Text(
-                            'Rate ${order.counterpartyName(userId)}',
-                            style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700),
+                          Expanded(
+                            child: Text(
+                              'Rate ${order.counterpartyName(userId)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
                           ),
                         ],
                       ),

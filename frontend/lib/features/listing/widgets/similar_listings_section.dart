@@ -54,9 +54,6 @@ class SimilarListingsSection extends StatefulWidget {
   /// Width of one card in the row (and so of its square photo).
   static const double cardWidth = 150;
 
-  /// Height under the photo for the card's name, price and seller lines.
-  static const double textRoom = 76;
-
   @override
   State<SimilarListingsSection> createState() => _SimilarListingsSectionState();
 }
@@ -106,9 +103,9 @@ class _SimilarListingsSectionState extends State<SimilarListingsSection> {
   Widget build(BuildContext context) {
     if (_listings.isEmpty) return const SizedBox.shrink();
     const width = SimilarListingsSection.cardWidth;
-    // The card is a square photo over three short lines; leave the lines
-    // room that grows with the phone's text size, so they never overflow.
-    final height = width + MediaQuery.textScalerOf(context).scale(SimilarListingsSection.textRoom);
+    // The card is a square photo over three short lines, which need more
+    // room when the phone's text size is turned up.
+    final height = width + KuboListingCard.textHeight(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

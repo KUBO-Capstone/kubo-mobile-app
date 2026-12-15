@@ -84,12 +84,7 @@ class _SavedListingsPageState extends State<SavedListingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: listings.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 18,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
-              ),
+              gridDelegate: kuboListingGridDelegate(context),
               itemBuilder: (context, index) => KuboListingCard(listing: listings[index]),
             ),
           );

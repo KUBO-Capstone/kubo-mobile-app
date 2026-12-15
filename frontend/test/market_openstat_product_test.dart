@@ -179,15 +179,30 @@ void main() {
       expect(map().selectedRegionName, _ncr);
       expect(map().areas.map((a) => a.provinceCity), ['Manila', 'Pasay']);
       expect(find.textContaining('City Avg. Price', findRichText: true), findsOneWidget);
-      // The switch is to the right of the region dropdown, on its row.
+      // To the right of the region dropdown, on its row.
       final region = tester.getRect(find.byType(DropdownButton<String?>));
-      final cities = tester.getRect(find.byKey(const ValueKey('map-layer-cities')));
-      expect(cities.left, greaterThanOrEqualTo(region.right));
-      expect(cities.center.dy, closeTo(region.center.dy, 4));
+      final layers = find.byType(DropdownButton<MarketMapLayer>);
+      expect(tester.getRect(layers).left, greaterThanOrEqualTo(region.right));
+      expect(tester.getRect(layers).center.dy, closeTo(region.center.dy, 1));
 
-      await tester.tap(find.byKey(const ValueKey('map-layer-markets')));
-      await tester.pump(const Duration(milliseconds: 50));
+      Future<void> pick(String option) async {
+        await tester.tap(layers);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text(option).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await pick('Markets');
       expect(map().areas.map((a) => a.provinceCity), ['Paco Market', 'Quinta Market', 'Pasay Market']);
+      await pick('Cities');
+      expect(map().areas.map((a) => a.provinceCity), ['Manila', 'Pasay']);
+
+      // All Regions has one pin per region: nothing to choose.
+      tester.widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>)).onChanged!(null);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.widget<DropdownButton<MarketMapLayer>>(layers).onChanged, isNull);
       expect(tester.takeException(), isNull);
     });
 

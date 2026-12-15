@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/listing_service.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
 import '../../../shared/widgets/kubo_section_header.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
@@ -305,11 +306,10 @@ class _SearchPageState extends State<SearchPage> {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        gridDelegate: KuboPhotoGridDelegate(
+          textHeight: SearchSuggestionCard.textHeight(context),
+          photoHeightFactor: 0.85,
           mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.84,
         ),
         delegate: SliverChildBuilderDelegate((context, index) {
           final suggestion = popular[index];

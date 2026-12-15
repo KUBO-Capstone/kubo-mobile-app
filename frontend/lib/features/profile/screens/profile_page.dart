@@ -565,18 +565,13 @@ class _ProfilePageState extends State<ProfilePage> {
   // A message, spinner or empty state in place of a list.
   static List<Widget> _boxSliver(Widget child) => [SliverToBoxAdapter(child: child)];
 
-  // Two listing cards a row, built as they scroll into view.
-  static Widget _listingGridSliver(int count, Widget Function(int index) card) {
+  // A grid of listing cards, built as they scroll into view.
+  Widget _listingGridSliver(int count, Widget Function(int index) card) {
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
       sliver: SliverGrid.builder(
         itemCount: count,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 18,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
-        ),
+        gridDelegate: kuboListingGridDelegate(context),
         itemBuilder: (context, index) => card(index),
       ),
     );
@@ -1137,9 +1132,12 @@ class _EarningsBanner extends StatelessWidget {
                   children: [
                     const Text('Lifetime Earnings', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
-                    Text(
-                      formatPeso(total),
-                      style: const TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w900),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatPeso(total),
+                        style: const TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ],
                 ),

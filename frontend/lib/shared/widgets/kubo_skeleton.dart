@@ -73,7 +73,7 @@ class _ListingGridSkeletonState extends State<ListingGridSkeleton> with SingleTi
       return SliverFadeTransition(
         opacity: _pulse,
         sliver: SliverGrid(
-          gridDelegate: kuboListingGridDelegate,
+          gridDelegate: kuboListingGridDelegate(context),
           delegate: SliverChildBuilderDelegate(_card, childCount: widget.itemCount),
         ),
       );
@@ -85,7 +85,7 @@ class _ListingGridSkeletonState extends State<ListingGridSkeleton> with SingleTi
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: kuboListingGridDelegate,
+          gridDelegate: kuboListingGridDelegate(context),
           itemCount: widget.itemCount,
           itemBuilder: _card,
         ),

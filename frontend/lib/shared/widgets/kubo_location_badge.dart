@@ -24,14 +24,16 @@ class KuboLocationBadge extends StatelessWidget {
           color: AppColors.green,
         ),
         const SizedBox(width: 4),
-        Text(
-          _displayLabel,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.green,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            _displayLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.green,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],

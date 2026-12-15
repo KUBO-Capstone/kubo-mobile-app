@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_image.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 
 /// Grid card for one popular search: the cover photo of a listing that
 /// matches it, and the words it searches for.
@@ -12,6 +13,10 @@ class SearchSuggestionCard extends StatelessWidget {
     required this.suggestion,
     required this.onTap,
   });
+
+  /// Height of the border and the label under the photo.
+  static double textHeight(BuildContext context) =>
+      2 + 6 + kuboLineHeight(context, 13) + 1 + kuboLineHeight(context, 11) + 8;
 
   /// Data used to render the suggestion tile.
   final ListingSuggestion suggestion;

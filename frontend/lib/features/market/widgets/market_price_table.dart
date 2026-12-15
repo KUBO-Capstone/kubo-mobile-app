@@ -173,10 +173,15 @@ class MarketTableRow extends StatelessWidget {
             ),
             Expanded(
               flex: _flexes[2],
-              child: Text(
-                price == null ? '—' : formatPeso(price!),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600),
+              // On one line whatever its size: a price broken in two misreads.
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    price == null ? '—' : formatPeso(price!),
+                    style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
             ),
             Expanded(

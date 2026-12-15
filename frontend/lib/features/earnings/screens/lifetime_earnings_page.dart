@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/data/earnings_service.dart';
 import '../../../shared/data/listing_service.dart';
@@ -234,11 +235,10 @@ class _LifetimeEarningsPageState extends State<LifetimeEarningsPage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: summary.topListings.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: KuboPhotoGridDelegate(
+                textHeight: _TopListingCard.textHeight(context),
+                photoHeightFactor: 0.8,
                 mainAxisSpacing: 14,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.74,
               ),
               itemBuilder: (_, index) {
                 final listing = summary.topListings[index];
@@ -293,6 +293,10 @@ class _InProgressCard extends StatelessWidget {
 
 class _TopListingCard extends StatelessWidget {
   const _TopListingCard({required this.listing, required this.rank, required this.onTap});
+
+  /// Height of the border and the lines under the photo.
+  static double textHeight(BuildContext context) =>
+      2 + 8 + kuboLineHeight(context, 14) + 2 + kuboLineHeight(context, 16) + 2 + kuboLineHeight(context, 12) + 10;
 
   final TopEarningListing listing;
   final int rank;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
 import '../../shell/providers/app_shell_controller.dart';
@@ -272,7 +273,7 @@ class _GroupChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final options = <MarketGroup?>[null, ...groups];
     return SizedBox(
-      height: 32,
+      height: kuboChipRowHeight(context, 11, normal: 32),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),

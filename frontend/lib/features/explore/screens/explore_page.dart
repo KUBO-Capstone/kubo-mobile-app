@@ -16,6 +16,7 @@ import '../models/location_result.dart';
 import '../widgets/listings_map.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/map_result_cards.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../../shared/widgets/kubo_icon_action_button.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
@@ -690,39 +691,49 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                 color: AppColors.white,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: SizedBox(
-                    height: 40,
-                    child: Row(
-                      children: [
-                        KuboViewToggleButton(
-                          assetPath: AppIcons.listView,
-                          label: 'List View',
-                          selected: _viewMode == ExploreViewMode.list,
-                          onTap: () => _switchView(ExploreViewMode.list),
-                        ),
-                        const SizedBox(width: 14),
-                        KuboViewToggleButton(
-                          assetPath: AppIcons.locationDot,
-                          label: 'Map View',
-                          selected: _viewMode == ExploreViewMode.map,
-                          onTap: () => _switchView(ExploreViewMode.map),
-                        ),
-                        const Spacer(),
-                        // Tapping the badge is how the wireframe opens the
-                        // location and radius picker.
-                        InkWell(
-                          onTap: _openLocationSheet,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
-                            ),
-                            child: KuboLocationBadge(label: _locationLabel),
+                  // One line of fixed height; very large text would not fit.
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: [
+                          KuboViewToggleButton(
+                            assetPath: AppIcons.listView,
+                            label: 'List View',
+                            selected: _viewMode == ExploreViewMode.list,
+                            onTap: () => _switchView(ExploreViewMode.list),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(width: 14),
+                          KuboViewToggleButton(
+                            assetPath: AppIcons.locationDot,
+                            label: 'Map View',
+                            selected: _viewMode == ExploreViewMode.map,
+                            onTap: () => _switchView(ExploreViewMode.map),
+                          ),
+                          const SizedBox(width: 8),
+                          // Tapping the badge is how the wireframe opens the
+                          // location and radius picker. A long place name is
+                          // cut to the room the toggles leave.
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: InkWell(
+                                onTap: _openLocationSheet,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  child: KuboLocationBadge(label: _locationLabel),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ),
                   ),
                 ),
               ),
@@ -805,7 +816,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 34,
+          height: kuboChipRowHeight(context, 12, normal: 34),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -895,7 +906,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverGrid(
-          gridDelegate: kuboListingGridDelegate,
+          gridDelegate: kuboListingGridDelegate(context),
           delegate: SliverChildBuilderDelegate(
             (context, index) => KuboListingCard(listing: listings[index]),
             childCount: listings.length,

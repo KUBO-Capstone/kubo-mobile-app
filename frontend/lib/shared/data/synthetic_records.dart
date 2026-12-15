@@ -55,6 +55,7 @@ class SyntheticListingRecord {
     required this.price,
     required this.locationLabel,
     required this.regionLabel,
+    this.provinceLabel,
     required this.sellerLabel,
     required this.imageAssetPath,
     this.description = 'No description available.',
@@ -106,6 +107,7 @@ class SyntheticListingRecord {
           : 'PHP ${formatQuantity(basePrice)}${unit == null ? '' : ' / $unit'}',
       locationLabel: json['location_label']?.toString() ?? 'Philippines',
       regionLabel: json['region_label']?.toString() ?? 'NCR',
+      provinceLabel: json['province_label']?.toString(),
       sellerLabel: json['seller_name']?.toString() ?? 'Kubo grower',
       imageAssetPath: images.isEmpty ? 'assets/images/Placeholder_img.png' : images.first,
       images: images,
@@ -204,6 +206,9 @@ class SyntheticListingRecord {
 
   /// Region label used for explore filtering.
   final String regionLabel;
+
+  /// The seller's province, for comparing prices near them. Empty in NCR.
+  final String? provinceLabel;
 
   /// Seller name rendered below the title.
   final String sellerLabel;

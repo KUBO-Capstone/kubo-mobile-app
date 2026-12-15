@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Markets in National Capital Region'), findsOneWidget);
-    expect(find.text('Ampalaya · 4 markets · as of Dec 10, 2026'), findsOneWidget);
+    expect(find.text('Ampalaya · 4 markets · DA Bantay Presyo, Dec 10, 2026'), findsOneWidget);
     expect(top(tester, 'Manila'), lessThan(top(tester, 'Pasay')));
     expect(top(tester, 'Pasay'), lessThan(top(tester, 'Location unknown')));
     expect(find.text('Metro Manila'), findsNWidgets(2));

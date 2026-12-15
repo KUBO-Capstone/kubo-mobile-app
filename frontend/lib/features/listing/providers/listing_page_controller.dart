@@ -27,8 +27,8 @@ class ListingPageController extends ChangeNotifier {
   final MarketService _market = MarketService();
   final ListingService _listings;
 
-  /// Market Watch reference for this crop in the seller's region; null when
-  /// nothing matched (mock rows, unknown crops, server down).
+  /// Market Watch reference for this crop near the seller (their city, else
+  /// province, else region); null when nothing matched (mock rows, unknown crops, server down).
   MarketReference? marketReference;
 
   /// Looks up the reference price. Failures are silent: the comparison is a
@@ -39,6 +39,8 @@ class ListingPageController extends ChangeNotifier {
       marketReference = await _market.fetchReference(
         crop: _listing.title,
         region: _listing.regionLabel,
+        province: _listing.provinceLabel,
+        city: _listing.locationLabel,
       );
     } catch (error) {
       debugPrint('Market reference lookup failed: $error');

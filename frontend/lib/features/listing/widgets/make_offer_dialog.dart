@@ -104,7 +104,12 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   Future<void> _loadMarket() async {
     final service = MarketService();
     try {
-      final market = await service.fetchReference(crop: listing.title, region: listing.regionLabel);
+      final market = await service.fetchReference(
+        crop: listing.title,
+        region: listing.regionLabel,
+        province: listing.provinceLabel,
+        city: listing.locationLabel,
+      );
       if (mounted) setState(() => _market = market);
     } catch (_) {
       // No market comparison then; the asking price is still checked.

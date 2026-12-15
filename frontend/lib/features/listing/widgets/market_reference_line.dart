@@ -5,8 +5,8 @@ import '../../../shared/data/market_service.dart';
 import '../../market/screens/market_product_page.dart';
 
 /// One line under the asking price: the Market Watch reference for this crop
-/// in the seller's region, with an above / below market tag. This is the
-/// buyer's overprice check. Renders nothing when there is no reference or
+/// in the seller's city, else province, else region, with an above / below
+/// market tag. This is the buyer's overprice check. Renders nothing when there is no reference or
 /// the units differ (a per-piece listing against a per-kg price says nothing).
 class MarketReferenceLine extends StatelessWidget {
   const MarketReferenceLine({
@@ -45,7 +45,6 @@ class MarketReferenceLine extends StatelessWidget {
       tag = 'At Market Price';
       tagColor = AppColors.gray;
     }
-    final scope = ref.region != null && ref.regionAvg != null ? 'in ${ref.region}' : 'nationwide';
 
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -73,8 +72,8 @@ class MarketReferenceLine extends StatelessWidget {
               ),
             ),
             Text(
-              'Market avg PHP ${comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2)}/${ref.unit} $scope · ${ref.name}'
-              '${ref.source == marketSourceDa ? ' · DA Bantay Presyo' : ''}',
+              'Market avg PHP ${comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2)}/${ref.unit} ${ref.scopeLabel} · ${ref.name}'
+              '${isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}',
               style: const TextStyle(color: AppColors.gray, fontSize: 12),
             ),
             const Icon(Icons.chevron_right, size: 14, color: AppColors.gray),

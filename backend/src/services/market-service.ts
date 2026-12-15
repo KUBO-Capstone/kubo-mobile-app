@@ -74,6 +74,16 @@ async function request(path: string, timeoutMs: number): Promise<MarketAnswer | 
     }
 }
 
+/** The service's default is DA figures only. */
+export type MarketScope = 'all';
+
+/** Where a listing's seller is, as their address writes it. */
+export interface SellerPlace {
+    region?: string;
+    province?: string;
+    city?: string;
+}
+
 /** A client with its own cache. The limits are parameters for the tests. */
 export function createMarketService({
     waitMs = WAIT_MS,
@@ -124,9 +134,12 @@ export function createMarketService({
     };
 
     return {
-        listProducts: (q?: string, classification?: string) => get('/v1/products', { q, classification }),
-        findProduct: (productId: number) => get(`/v1/products/${productId}`),
-        findReference: (crop: string, region?: string) => get('/v1/reference', { crop, region }),
+        // scope 'all' adds PSA OpenSTAT: products only it covers, and for a
+        // reference the price closest to the seller (city, province, region).
+        listProducts: (q?: string, classification?: string, scope?: MarketScope) => get('/v1/products', { q, classification, scope }),
+        findProduct: (productId: number, scope?: MarketScope) => get(`/v1/products/${productId}`, { scope }),
+        findReference: (crop: string, place: SellerPlace = {}, scope?: MarketScope) =>
+            get('/v1/reference', { crop, region: place.region, province: place.province, city: place.city, scope }),
         listMarkets: (region?: string, q?: string) => get('/v1/markets', { region, q }),
         // Market codes contain colons ('mkt:130000000:quinta-market').
         findMarket: (code: string) => get(`/v1/markets/${encodeURIComponent(code)}`),

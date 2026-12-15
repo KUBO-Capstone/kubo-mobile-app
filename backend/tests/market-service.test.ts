@@ -70,7 +70,7 @@ describe("market service client", () => {
         assert.deepEqual(await service.listProducts("red onion & co", "Food Products"), { status: 200, body: PRODUCTS });
         await service.listProducts("", "");
         await service.findProduct(4);
-        await service.findReference("Kamatis", "Region III - Central Luzon");
+        await service.findReference("Kamatis", { region: "Region III - Central Luzon" });
 
         const urls = calls.map((call) => new URL(call.url, fakeUrl));
         assert.deepEqual(urls.map((url) => url.pathname), ["/v1/products", "/v1/products", "/v1/products/4", "/v1/reference"]);
@@ -247,15 +247,35 @@ describe("/api/market routes", () => {
     // something no other test has.
 
     test("answer from the service, forwarding only the known query", async () => {
-        assert.deepEqual(await get("/products?q=tomato&classification=Food%20Products&scope=all"), { status: 200, body: PRODUCTS });
-        assert.deepEqual(await get("/products/4?scope=all"), { status: 200, body: PRODUCTS });
-        assert.deepEqual(await get("/reference?crop=tomato&region=NCR&scope=all"), { status: 200, body: PRODUCTS });
+        assert.deepEqual(await get("/products?q=tomato&classification=Food%20Products&scope=everything&x=1"), { status: 200, body: PRODUCTS });
+        assert.deepEqual(await get("/products/4?scope="), { status: 200, body: PRODUCTS });
+        assert.deepEqual(await get("/reference?crop=tomato&region=NCR&city=Makati"), { status: 200, body: PRODUCTS });
         assert.deepEqual(calls, [
             { url: "/v1/products?q=tomato&classification=Food+Products", key: KEY },
             { url: "/v1/products/4", key: KEY },
             { url: "/v1/reference?crop=tomato&region=NCR", key: KEY },
         ]);
         assert.deepEqual(modelCalls, []);
+    });
+
+    test("scope=all asks for OpenSTAT too, and the reference for the seller's city and province", async () => {
+        assert.deepEqual(await get("/products?scope=all"), { status: 200, body: PRODUCTS });
+        await get("/products/4?scope=all");
+        await get("/reference?crop=okra&region=REGION%20III&province=PAMPANGA&city=ANGELES%20CITY&scope=all");
+        await get(`/reference?crop=okra&region=NCR&province=&city=${"x".repeat(101)}&scope=all`);
+        assert.deepEqual(calls.map((call) => call.url), [
+            "/v1/products?scope=all",
+            "/v1/products/4?scope=all",
+            "/v1/reference?crop=okra&region=REGION+III&province=PAMPANGA&city=ANGELES+CITY&scope=all",
+            "/v1/reference?crop=okra&region=NCR&scope=all",
+        ]);
+    });
+
+    test("the list leaves out PSA's long notes but keeps its attribution", async () => {
+        const series = { label: "OKRA, 1 KG", national_avg: 99.89, attribution: { text: "PSA" } };
+        reply = (_req, res) => json(res, 200, { success: true, data: [{ market_product_id: 60, series: [{ ...series, notes: "Definition: ..." }] }] });
+        const { body } = await get("/products?q=okra&scope=all");
+        assert.deepEqual(body.data[0].series, [{ ...series, notes: null }]);
     });
 
     test("add each market's city where Kubo knows it", async () => {

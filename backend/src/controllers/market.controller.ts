@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { isRowId } from "#database/pg";
 import { marketCity } from "#market/market-areas";
 import { CLASSIFICATIONS, MarketClassification, MarketModel } from "#models/market.model";
-import { MarketAnswer, marketService, usesMarketService } from "#services/market-service";
+import { MarketAnswer, MarketScope, marketService, usesMarketService } from "#services/market-service";
 
 // Read-only reference data; no identity involved, so nothing to trust here.
 //
@@ -32,6 +32,25 @@ const withMarketCities = (answer: MarketAnswer): MarketAnswer => {
     return { status: 200, body: { ...body, data: { ...body.data, markets } } };
 };
 
+// Each PSA series carries PSA's full technical notes, most of the list's
+// size, and the list does not show them. Its attribution stays.
+const withoutSeriesNotes = (answer: MarketAnswer): MarketAnswer => {
+    const body = answer.body;
+    if (answer.status !== 200 || !isRow(body) || !Array.isArray(body.data)) return answer;
+    const data = body.data.map((product: unknown) => {
+        if (!isRow(product) || !Array.isArray(product.series)) return product;
+        return { ...product, series: product.series.map((series: unknown) => (isRow(series) ? { ...series, notes: null } : series)) };
+    });
+    return { status: 200, body: { ...body, data } };
+};
+
+// Today's app asks for scope=all (DA and PSA OpenSTAT). Older versions do not
+// and would label PSA prices as placeholder data, so they keep DA only.
+const scopeOf = (req: Request): MarketScope | undefined => (req.query.scope === 'all' ? 'all' : undefined);
+
+// An address part from the query; nothing in an address is this long.
+const placeName = (value: unknown): string | undefined => (typeof value === 'string' && value.length <= 100 ? value.trim() || undefined : undefined);
+
 const productNotFound: MarketAnswer = { status: 404, body: { success: false, message: 'Market product not found' } };
 
 export const getMarketProducts = async (req: Request, res: Response): Promise<void> => {
@@ -42,7 +61,7 @@ export const getMarketProducts = async (req: Request, res: Response): Promise<vo
         return;
     }
     if (usesMarketService()) {
-        send(res, await marketService.listProducts(query, raw));
+        send(res, withoutSeriesNotes(await marketService.listProducts(query, raw, scopeOf(req))));
         return;
     }
     res.json({ success: true, data: await MarketModel.listProducts(query, raw ? (raw as MarketClassification) : undefined) });
@@ -51,7 +70,7 @@ export const getMarketProducts = async (req: Request, res: Response): Promise<vo
 export const getMarketProduct = async (req: Request, res: Response): Promise<void> => {
     const productId = Number(req.params.id);
     if (usesMarketService()) {
-        send(res, isRowId(productId) ? withMarketCities(await marketService.findProduct(productId)) : productNotFound);
+        send(res, isRowId(productId) ? withMarketCities(await marketService.findProduct(productId, scopeOf(req))) : productNotFound);
         return;
     }
     const product = await MarketModel.findProduct(productId);
@@ -63,7 +82,9 @@ export const getMarketProduct = async (req: Request, res: Response): Promise<voi
 };
 
 // Reference price for a listing: `crop` is the listing's crop_name, `region`
-// the seller's region label in either short or long form. 404 when no market
+// the seller's region label in either short or long form, `province` and
+// `city` the rest of their public address. With scope=all the service compares
+// with the closest of city, province and region that has a price. 404 when no market
 // product matches, so the listing page can simply show nothing.
 export const getMarketReference = async (req: Request, res: Response): Promise<void> => {
     const crop = typeof req.query.crop === 'string' ? req.query.crop : '';
@@ -73,7 +94,10 @@ export const getMarketReference = async (req: Request, res: Response): Promise<v
         return;
     }
     if (usesMarketService()) {
-        send(res, await marketService.findReference(crop, region));
+        const scope = scopeOf(req);
+        // Without scope=all the service looks at the region only.
+        const place = scope ? { region, province: placeName(req.query.province), city: placeName(req.query.city) } : { region };
+        send(res, await marketService.findReference(crop, place, scope));
         return;
     }
     const reference = await MarketModel.findReference(crop, region);

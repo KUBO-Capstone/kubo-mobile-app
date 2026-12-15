@@ -61,6 +61,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final _picker = ImagePicker();
   int _renderedCount = 0;
 
+  // Messages tapped to show when they were sent; a second tap hides it.
+  // Kept here rather than in each bubble, so it survives the row scrolling
+  // out of view and back.
+  final Set<String> _timeShown = <String>{};
+
+  void _toggleTime(String messageId) {
+    setState(() {
+      if (!_timeShown.remove(messageId)) _timeShown.add(messageId);
+    });
+  }
+
   // Negotiations already celebrated on this screen, so a refresh that lands
   // before the server records it does not open the page twice.
   final Set<int> _celebrated = <int>{};
@@ -486,6 +497,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           // it; cards from before it kept a history fall back to the above.
           outcome: isOfferCard ? thread?.statusOfOffer(message.offerId) : null,
           senderPhoto: thread?.photoOf(message.senderId),
+          showTime: _timeShown.contains(message.id),
+          onToggleTime: () => _toggleTime(message.id),
         );
       },
     );

@@ -42,3 +42,31 @@ String timeAgo(DateTime? date, {DateTime? now}) {
 
 /// "Mar 2026".
 String monthYear(DateTime date) => '${_monthNames[date.month - 1]} ${date.year}';
+
+const _weekdayNames = <String>['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// "3:05 PM", the clock as phones in the Philippines show it.
+String clockTime(DateTime time) {
+  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+  return '$hour:${time.minute.toString().padLeft(2, '0')} ${time.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// When a chat message was sent, in local time, the way messaging apps
+/// show it on tap: "Today 3:05 PM", "Yesterday 3:05 PM", "Monday 3:05 PM"
+/// within the week, "Mar 2, 3:05 PM" this year, "Mar 2, 2025, 3:05 PM"
+/// before that. Empty when unknown.
+String messageSentLabel(DateTime? sentAt, {DateTime? now}) {
+  if (sentAt == null) return '';
+  final local = sentAt.toLocal();
+  final current = (now ?? DateTime.now()).toLocal();
+  final today = DateTime(current.year, current.month, current.day);
+  final day = DateTime(local.year, local.month, local.day);
+  // Whole calendar days back; DST-free in the Philippines, rounded anyway.
+  final daysAgo = (today.difference(day).inHours / 24).round();
+  final clock = clockTime(local);
+  if (daysAgo == 0) return 'Today $clock';
+  if (daysAgo == 1) return 'Yesterday $clock';
+  if (daysAgo > 1 && daysAgo < 7) return '${_weekdayNames[local.weekday - 1]} $clock';
+  final date = '${_monthNames[local.month - 1]} ${local.day}';
+  return local.year == current.year ? '$date, $clock' : '$date, ${local.year}, $clock';
+}

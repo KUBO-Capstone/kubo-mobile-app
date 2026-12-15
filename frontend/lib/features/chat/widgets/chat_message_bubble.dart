@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/formatters.dart' show messageSentLabel;
 import '../../../shared/data/message_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
@@ -23,10 +24,29 @@ class ChatMessageBubble extends StatelessWidget {
     this.superseded = false,
     this.outcome,
     this.senderPhoto,
+    this.showTime = false,
+    this.onToggleTime,
   });
 
   final MessageRecord message;
   final bool isMine;
+
+  /// Shows when the message was sent, under the bubble. The thread keeps
+  /// which ones are open, so it survives the row scrolling away and back.
+  final bool showTime;
+
+  /// Called when the bubble is tapped to show or hide its time. Only text
+  /// and offer lines take it: a photo, video or order line has its own tap.
+  final VoidCallback? onToggleTime;
+
+  /// Whether a tap on this line shows its time: a line with no tap of its
+  /// own that the server has stored.
+  bool get _tapShowsTime =>
+      onToggleTime != null &&
+      !message.isPending &&
+      message.sentAt != null &&
+      (message.type == MessageType.text || message.type.isOfferEvent) &&
+      message.imageUrl == null;
 
   /// The sender's profile photo for the avatar; null shows the person icon.
   final String? senderPhoto;
@@ -91,8 +111,7 @@ class ChatMessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!isMine) ...[avatar, const SizedBox(width: 8)],
-              // Faded until the server has it (ChatController.send).
-              Flexible(child: message.isPending ? Opacity(opacity: 0.6, child: bubble) : bubble),
+              Flexible(child: _tappable(_faded(bubble))),
               if (isMine) ...[const SizedBox(width: 8), avatar],
             ],
           ),
@@ -101,7 +120,40 @@ class ChatMessageBubble extends StatelessWidget {
               padding: EdgeInsets.only(right: 32, top: 3),
               child: Text('Sending…', style: TextStyle(color: AppColors.gray, fontSize: 10)),
             ),
+          // Opens and closes smoothly instead of pushing the thread in a jump.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            alignment: isMine ? Alignment.topRight : Alignment.topLeft,
+            child: showTime && _tapShowsTime
+                ? Padding(
+                    padding: EdgeInsets.only(left: isMine ? 0 : 32, right: isMine ? 32 : 0, top: 3),
+                    child: Text(
+                      messageSentLabel(message.sentAt),
+                      key: ValueKey('message-time-${message.id}'),
+                      style: const TextStyle(color: AppColors.gray, fontSize: 10),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
+      ),
+    );
+  }
+
+  // Faded until the server has it (ChatController.send).
+  Widget _faded(Widget bubble) => message.isPending ? Opacity(opacity: 0.6, child: bubble) : bubble;
+
+  // A tap on a text or offer line shows or hides when it was sent. Buttons
+  // inside an offer card still take their own taps first.
+  Widget _tappable(Widget bubble) {
+    if (!_tapShowsTime) return bubble;
+    return Semantics(
+      hint: showTime ? 'Hide the time sent' : 'Show the time sent',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onToggleTime,
+        child: bubble,
       ),
     );
   }

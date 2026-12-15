@@ -49,6 +49,9 @@ export interface ProductListing extends ProductDetails {
     seller_name: string;
     location_label: string;
     region_label: string;
+    // The seller's province, for comparing prices near them. Empty in NCR,
+    // whose addresses have none; null without an address.
+    province_label: string | null;
     latitude: number | null;
     longitude: number | null;
     images: string[];
@@ -83,6 +86,7 @@ export const listingQuery = `
     SELECT p.*, u.first_name || ' ' || u.last_name AS seller_name, u.profile_photo_key AS seller_photo,
            COALESCE(a.city_municipality, 'Philippines') AS location_label,
            COALESCE(a.region, 'NCR') AS region_label,
+           a.province AS province_label,
            CASE WHEN ${hasFarmPoint} THEN a.latitude ELSE pc.latitude END AS latitude,
            CASE WHEN ${hasFarmPoint} THEN a.longitude ELSE pc.longitude END AS longitude,
            ARRAY(SELECT pi.image_key FROM product_images pi WHERE pi.product_id = p.product_id ORDER BY pi.display_order) AS images,
@@ -140,6 +144,7 @@ export function mapListing(row: Record<string, unknown>): ProductListing {
         seller_name: String(row.seller_name),
         location_label: String(row.location_label),
         region_label: String(row.region_label),
+        province_label: typeof row.province_label === 'string' ? row.province_label : null,
         latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
         longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
         // Empty when the seller wrote none; the app shows its own fallback.

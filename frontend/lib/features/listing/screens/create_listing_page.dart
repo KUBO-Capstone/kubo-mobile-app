@@ -964,7 +964,7 @@ class _MarketHint extends StatelessWidget {
           Expanded(
             child: Text(
               'Market avg for ${reference.name}: PHP $price/${reference.unit} nationwide'
-              '${reference.source == marketSourceDa ? ' (DA Bantay Presyo)' : ''}',
+              '${isMarketData(reference.source) ? ' (${marketSourceLabel(reference.source)})' : ''}',
               style: const TextStyle(color: AppColors.black, fontSize: 12, height: 1.35),
             ),
           ),

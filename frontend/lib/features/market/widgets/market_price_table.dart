@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/data/market_service.dart';
 
 /// `PHP 1,323` style, no decimals for whole numbers, two otherwise.
 String formatPeso(double value) {
@@ -16,13 +17,17 @@ String formatPeso(double value) {
   return parts.length > 1 ? '$buffer.${parts[1]}' : buffer.toString();
 }
 
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /// `Sep 16, 2026` for the "as of" labels. DA publishes daily, so the day
 /// matters.
-String formatDate(DateTime? date) {
-  if (date == null) return '—';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${months[date.month - 1]} ${date.day}, ${date.year}';
-}
+String formatDate(DateTime? date) => date == null ? '—' : '${_months[date.month - 1]} ${date.day}, ${date.year}';
+
+/// `Nov 2026`, for OpenSTAT's monthly averages.
+String formatMonth(DateTime? date) => date == null ? '—' : '${_months[date.month - 1]} ${date.year}';
+
+/// [date] as precisely as [source] publishes it.
+String formatAsOf(DateTime? date, String? source) => source == marketSourcePsa ? formatMonth(date) : formatDate(date);
 
 /// The +/- column: green ▲ for a rise, red ▼ for a drop, grey dash when
 /// there is no previous snapshot to compare with.
@@ -184,7 +189,8 @@ class MarketTableRow extends StatelessWidget {
             ),
             Expanded(
               flex: _flexes[4],
-              child: Center(child: PriceTrendLabel(changePct: changePct)),
+              // Shrinks a long one (+120.5%) rather than overflowing.
+              child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: PriceTrendLabel(changePct: changePct))),
             ),
           ],
         ),

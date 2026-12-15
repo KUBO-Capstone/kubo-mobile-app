@@ -6,11 +6,13 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
+import '../providers/market_product_controller.dart';
 import 'market_price_table.dart';
+import 'market_view_pill.dart';
 
-/// Map view of a product's area prices (PPA 4–6): a region dropdown, one
-/// pin per province/city with data, and the selected area's summary card
-/// overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
+/// Map view of a product's area prices (PPA 4–6): a region dropdown with a
+/// Cities / Markets switch beside it, one pin per place with a price, and the
+/// selected place's summary card overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
 class MarketPriceMap extends StatefulWidget {
   const MarketPriceMap({
     super.key,
@@ -18,9 +20,12 @@ class MarketPriceMap extends StatefulWidget {
     required this.regionNames,
     required this.selectedRegionName,
     required this.selectedArea,
+    required this.layer,
+    required this.onLayerChanged,
     required this.onRegionChanged,
     required this.onAreaSelected,
     required this.infoCard,
+    this.note,
   });
 
   /// Areas currently plotted (already narrowed to the selected region).
@@ -28,8 +33,13 @@ class MarketPriceMap extends StatefulWidget {
   final List<String> regionNames;
   final String? selectedRegionName;
   final MarketAreaPrice? selectedArea;
+  final MarketMapLayer layer;
+  final ValueChanged<MarketMapLayer> onLayerChanged;
   final ValueChanged<String?> onRegionChanged;
   final ValueChanged<MarketAreaPrice> onAreaSelected;
+
+  /// One line over the top of the map, when the pins are not what was asked.
+  final String? note;
 
   /// Card drawn over the bottom of the map for [selectedArea].
   final Widget? infoCard;
@@ -58,7 +68,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
   }
 
   String _signature(List<MarketAreaPrice> areas) =>
-      areas.map((a) => '${a.region}|${a.provinceCity}').join(',');
+      areas.map((a) => '${a.region}|${a.level.name}|${a.provinceCity}').join(',');
 
   List<LatLng> get _points => [
         for (final area in widget.areas)
@@ -74,7 +84,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
       return;
     }
     _mapController.fitCamera(
-      CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.fromLTRB(40, 60, 40, 200), maxZoom: 11),
+      CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.fromLTRB(40, 60, 90, 200), maxZoom: 11),
     );
   }
 
@@ -86,10 +96,23 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: _RegionDropdown(
-            regionNames: widget.regionNames,
-            selected: widget.selectedRegionName,
-            onChanged: widget.onRegionChanged,
+          child: Row(
+            children: [
+              Expanded(
+                child: _RegionDropdown(
+                  regionNames: widget.regionNames,
+                  selected: widget.selectedRegionName,
+                  onChanged: widget.onRegionChanged,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _LayerSwitch(
+                layer: widget.layer,
+                // All Regions has one pin per region, whichever is picked.
+                enabled: widget.selectedRegionName != null,
+                onChanged: widget.onLayerChanged,
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -117,7 +140,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                             initialCameraFit: points.length > 1
                                 ? CameraFit.coordinates(
                                     coordinates: points,
-                                    padding: const EdgeInsets.fromLTRB(40, 60, 40, 200),
+                                    padding: const EdgeInsets.fromLTRB(40, 60, 90, 200),
                                     maxZoom: 11,
                                   )
                                 : null,
@@ -140,7 +163,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                                 circles: [
                                   CircleMarker(
                                     point: LatLng(widget.selectedArea!.latitude!, widget.selectedArea!.longitude!),
-                                    radius: widget.selectedArea!.isRegion ? 6000 : 1500,
+                                    radius: widget.selectedArea!.level == MarketAreaLevel.market ? 1500 : 6000,
                                     useRadiusInMeter: true,
                                     color: AppColors.green.withValues(alpha: 0.15),
                                     borderColor: AppColors.green,
@@ -179,6 +202,24 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                     top: 10,
                     right: 10,
                     child: KuboMapZoomControls(controller: _mapController),
+                  ),
+                if (widget.note != null)
+                  Positioned(
+                    top: 10,
+                    left: 12,
+                    right: 64,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(widget.note!, style: const TextStyle(color: AppColors.black, fontSize: 11)),
+                      ),
+                    ),
                   ),
                 if (widget.infoCard != null)
                   Positioned(
@@ -224,6 +265,36 @@ class _PricePin extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Cities | Markets: what a region's pins are.
+class _LayerSwitch extends StatelessWidget {
+  const _LayerSwitch({required this.layer, required this.enabled, required this.onChanged});
+
+  final MarketMapLayer layer;
+  final bool enabled;
+  final ValueChanged<MarketMapLayer> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (option, label) in const [(MarketMapLayer.cities, 'Cities'), (MarketMapLayer.markets, 'Markets')]) ...[
+            if (option != MarketMapLayer.values.first) const SizedBox(width: 6),
+            MarketViewPill(
+              key: ValueKey('map-layer-${option.name}'),
+              label: label,
+              selected: option == layer,
+              onTap: enabled ? () => onChanged(option) : null,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

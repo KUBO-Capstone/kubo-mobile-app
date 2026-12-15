@@ -10,8 +10,8 @@ import '../widgets/market_summary_card.dart';
 import '../widgets/region_markets_sheet.dart';
 import '../widgets/market_view_pill.dart';
 
-/// One product's price per area (PPA 3–6): a summary card and a region /
-/// province table in Dashboard view, or pins with a region picker in Map view.
+/// One product's price per area (PPA 3–6): a summary card and a region
+/// table in Dashboard view, or pins with a region picker in Map view.
 class MarketProductPage extends StatefulWidget {
   const MarketProductPage({super.key, required this.productId, required this.productName});
 
@@ -28,6 +28,10 @@ class MarketProductPage extends StatefulWidget {
 
 class _MarketProductPageState extends State<MarketProductPage> {
   late final MarketProductController _controller;
+
+  /// The map's price card is minimized. Kept while other pins are picked:
+  /// it was minimized to see the map, and that has not changed.
+  bool _mapCardCollapsed = false;
 
   @override
   void initState() {
@@ -127,6 +131,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
   }
 
   Widget _buildDashboard(MarketProductDetail product) {
+    // A region OpenSTAT has no figure for shows DA's, marked.
+    bool isFilledIn(MarketAreaPrice area) => product.isMonthly && !area.isMonthly;
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
@@ -143,13 +149,13 @@ class _MarketProductPageState extends State<MarketProductPage> {
             padding: EdgeInsets.all(24),
             child: Text('No area prices recorded yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
           ),
-        // One row per region: the average across its monitored markets, and
-        // how many markets that is. Tapping the count lists those markets.
+        // One row per region: its price, and how many markets DA monitors
+        // there. Tapping the count lists those markets.
         for (final area in product.areas)
           MarketTableRow(
-            leading: area.region,
-            secondary: '${area.sampleSize} ${area.sampleSize == 1 ? 'market' : 'markets'}',
-            onSecondaryTap: () => showRegionMarketsSheet(context, product: product, region: area),
+            leading: isFilledIn(area) ? '${area.region} *' : area.region,
+            secondary: area.sampleSize == 0 ? '—' : '${area.sampleSize} ${area.sampleSize == 1 ? 'market' : 'markets'}',
+            onSecondaryTap: area.sampleSize == 0 ? null : () => showRegionMarketsSheet(context, product: product, region: area),
             price: area.avgPrice,
             unit: area.unit,
             changePct: area.changePct,
@@ -158,8 +164,12 @@ class _MarketProductPageState extends State<MarketProductPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              '+/- compares with the same region a week earlier. Regions record on different days; '
-              'each row shows its own latest date on the map.',
+              product.isMonthly
+                  ? 'Prices are PSA OpenSTAT monthly ${product.priceType} averages; +/- compares with the month before. '
+                      'Markets are from DA Bantay Presyo, with their own daily prices.'
+                      '${product.areas.any(isFilledIn) ? '\n* No OpenSTAT price for this region: the average of its DA markets, +/- vs a week earlier.' : ''}'
+                  : '+/- compares with the same region a week earlier. Regions record on different days; '
+                      'each row shows its own latest date on the map.',
               style: const TextStyle(color: AppColors.gray, fontSize: 10, height: 1.4),
             ),
           ),
@@ -174,9 +184,19 @@ class _MarketProductPageState extends State<MarketProductPage> {
       regionNames: product.regionNames,
       selectedRegionName: _controller.selectedRegionName,
       selectedArea: selected,
+      layer: _controller.mapLayer,
+      note: _controller.mapNote,
       onRegionChanged: _controller.selectRegion,
+      onLayerChanged: _controller.showLayer,
       onAreaSelected: _controller.selectArea,
-      infoCard: selected == null ? null : MarketSummaryCard(product: product, area: selected),
+      infoCard: selected == null
+          ? null
+          : MarketSummaryCard(
+              product: product,
+              area: selected,
+              collapsed: _mapCardCollapsed,
+              onCollapsedChanged: (collapsed) => setState(() => _mapCardCollapsed = collapsed),
+            ),
     );
   }
 }

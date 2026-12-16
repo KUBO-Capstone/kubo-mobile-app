@@ -3,7 +3,7 @@
 //
 // The service is a fake HTTP server on this machine. The client is tested
 // with short limits, then the real /api/market routes on top of it. Nothing
-// here reaches Postgres: MarketModel is replaced where a route could call it.
+// here reaches Postgres.
 import { after, afterEach, before, beforeEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -216,25 +216,15 @@ describe("market service client", () => {
 describe("/api/market routes", () => {
     let api: Server;
     let apiUrl: string;
-    let MarketModel: typeof import("#models/market.model").MarketModel;
-    let modelCalls: string[];
 
     before(async () => {
-        // The model opens its pool on import but only connects on a query.
+        // The routes import the Postgres pool, which only connects on a query.
         Object.assign(process.env, { PGHOST: "127.0.0.1", PGPORT: "1", PGDATABASE: "none", PGUSER: "none", PGPASSWORD: "none", PGSSLMODE: "disable" });
-        ({ MarketModel } = await import("#models/market.model"));
         const { default: routes } = await import("#routes/market.routes");
         api = createServer(express().use("/api/market", routes));
         apiUrl = await listen(api);
     });
     after(() => close(api));
-
-    beforeEach(() => {
-        modelCalls = [];
-        mock.method(MarketModel, "listProducts", async () => { modelCalls.push("listProducts"); return []; });
-        mock.method(MarketModel, "findProduct", async () => { modelCalls.push("findProduct"); return undefined; });
-        mock.method(MarketModel, "findReference", async () => { modelCalls.push("findReference"); return undefined; });
-    });
 
     const get = async (path: string) => {
         const response = await fetch(`${apiUrl}/api/market${path}`);
@@ -255,7 +245,6 @@ describe("/api/market routes", () => {
             { url: "/v1/products/4", key: KEY },
             { url: "/v1/reference?crop=tomato&region=NCR", key: KEY },
         ]);
-        assert.deepEqual(modelCalls, []);
     });
 
     test("scope=all asks for OpenSTAT too, and the reference for the seller's city and province", async () => {
@@ -331,26 +320,17 @@ describe("/api/market routes", () => {
         assert.deepEqual(calls, []);
     });
 
-    test("without the service, no markets are known", async () => {
-        delete process.env.MARKET_SERVICE_URL;
-        assert.deepEqual(await get("/markets?region=NCR"), { status: 200, body: { success: true, data: [] } });
-        assert.equal((await get("/markets/mkt%3A130000000%3Apaco-market")).status, 404);
-        assert.deepEqual(calls, []);
-        assert.deepEqual(modelCalls, []);
-    });
-
     test("pass a 404 through", async () => {
         reply = (_req, res) => json(res, 404, NO_PRICE);
         assert.deepEqual(await get("/reference?crop=abaca"), { status: 404, body: NO_PRICE });
     });
 
-    test("turn a 401 into a 503 and never fall back to MarketModel", async () => {
+    test("turn a 401 into a 503", async () => {
         reply = (_req, res) => json(res, 401, { success: false, message: "Unauthorized", code: "unauthorized" });
         for (const path of ["/products?q=401", "/products/401", "/reference?crop=401"]) {
             assert.deepEqual(await get(path), { status: 503, body: LOADING });
         }
         assert.equal(logged.length, 3);
-        assert.deepEqual(modelCalls, []);
     });
 
     test("refuse bad input without calling the service", async () => {
@@ -359,17 +339,15 @@ describe("/api/market routes", () => {
         assert.equal((await get("/products/abc")).status, 404);
         assert.equal((await get("/products/..%2Fadmin")).status, 404);
         assert.deepEqual(calls, []);
-        assert.deepEqual(modelCalls, []);
     });
 
-    test("use MarketModel when MARKET_SERVICE_URL is not set", async () => {
+    test("without MARKET_SERVICE_URL there are no prices, not placeholder ones", async () => {
+        const unavailable = { status: 503, body: { success: false, message: "Market prices are not available right now." } };
         for (const unset of [() => { delete process.env.MARKET_SERVICE_URL; }, () => { process.env.MARKET_SERVICE_URL = ""; }]) {
             unset();
-            modelCalls = [];
-            assert.deepEqual(await get("/products"), { status: 200, body: { success: true, data: [] } });
-            assert.equal((await get("/products/7")).status, 404);
-            assert.equal((await get("/reference?crop=rice")).status, 404);
-            assert.deepEqual(modelCalls, ["listProducts", "findProduct", "findReference"]);
+            for (const path of ["/products", "/products/7", "/reference?crop=rice", "/markets?region=NCR", "/markets/mkt%3A130000000%3Apaco-market"]) {
+                assert.deepEqual(await get(path), unavailable, path);
+            }
         }
         assert.deepEqual(calls, []);
     });

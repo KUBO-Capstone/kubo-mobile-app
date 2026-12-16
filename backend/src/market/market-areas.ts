@@ -1,10 +1,6 @@
-// Where to put Market Watch pins. DA only gives market NAMES, so coordinates
-// are maintained here by hand.
-//
-// Coordinates are approximate (the market's neighbourhood, good to a few
-// hundred metres) - enough to place a pin on a city map, not for navigation.
-// Markets not listed here still import; they just get no pin and the map
-// falls back to the region's centroid pin.
+// Where the regions and NCR's markets are. DA only gives market NAMES, so cities and
+// coordinates are kept here by hand. Coordinates are approximate (the
+// market's neighbourhood, good to a few hundred metres).
 
 export interface MarketArea {
     city: string;
@@ -12,8 +8,8 @@ export interface MarketArea {
     longitude: number;
 }
 
-// Region centroid used for the 'region' aggregate row (regional capital or
-// the region's economic centre).
+// The middle of each region (its capital or economic centre) and its official
+// name, by short label. Used by services/geocoding.service.ts.
 export const REGION_CENTROIDS: Record<string, { latitude: number; longitude: number }> = {
     'Region I': { latitude: 16.6159, longitude: 120.3166 },      // San Fernando, La Union
     'Region II': { latitude: 17.6132, longitude: 121.7270 },     // Tuguegarao
@@ -34,9 +30,28 @@ export const REGION_CENTROIDS: Record<string, { latitude: number; longitude: num
     'BARMM': { latitude: 7.2236, longitude: 124.2464 },          // Cotabato City
 };
 
+export const REGION_NAMES: Record<string, string> = {
+    'Region I': 'Ilocos Region',
+    'Region II': 'Cagayan Valley',
+    'Region III': 'Central Luzon',
+    'Region IV-A': 'CALABARZON',
+    'Region IV-B': 'MIMAROPA',
+    'Region V': 'Bicol Region',
+    'Region VI': 'Western Visayas',
+    'Region VII': 'Central Visayas',
+    'Region VIII': 'Eastern Visayas',
+    'Region IX': 'Zamboanga Peninsula',
+    'Region X': 'Northern Mindanao',
+    'Region XI': 'Davao Region',
+    'Region XII': 'SOCCSKSARGEN',
+    'Region XIII': 'Caraga',
+    'NCR': 'National Capital Region',
+    'CAR': 'Cordillera Administrative Region',
+    'BARMM': 'Bangsamoro Autonomous Region in Muslim Mindanao',
+};
+
 // Keyed by the market name exactly as DA's header prints it (upper case).
-// NCR's 38 markets as of 2026-09; other regions have none yet and fall back
-// to the region pin - add them here as they matter to the demo.
+// NCR's 38 markets as of 2026-09.
 export const MARKET_AREAS: Record<string, MarketArea> = {
     'COMMONWEALTH MARKET': { city: 'Quezon City', latitude: 14.6965, longitude: 121.0845 },
     'GUADALUPE PUBLIC MARKET': { city: 'Makati', latitude: 14.5662, longitude: 121.0460 },
@@ -84,7 +99,7 @@ export const MARKET_AREAS: Record<string, MarketArea> = {
 const MARKET_AREAS_REGION = 'NCR';
 
 // Where a market is, from its region (short label, 'NCR') and its name as DA
-// prints it or as either backend stores it (displayMarketName's title case).
+// prints it or as the price service sends it (title case).
 // Undefined when the market is not listed above.
 export function marketArea(region: string, name: string): MarketArea | undefined {
     return region === MARKET_AREAS_REGION ? MARKET_AREAS[name.toUpperCase()] : undefined;
@@ -93,15 +108,4 @@ export function marketArea(region: string, name: string): MarketArea | undefined
 // The city a market is in, or null when not known. DA itself never says.
 export function marketCity(region: string, name: string): string | null {
     return marketArea(region, name)?.city ?? null;
-}
-
-// Title-cases DA's shouting header ("MUTYA NG PASIG MEGA MARKET" ->
-// "Mutya ng Pasig Mega Market") for display; the lookup above stays upper.
-export function displayMarketName(raw: string): string {
-    const small = new Set(['ng', 'of', 'de', 'sa', 'at', 'the']);
-    return raw
-        .toLowerCase()
-        .split(' ')
-        .map((word, i) => (i > 0 && small.has(word) ? word : word.replace(/(^|[(\-'])([a-z])/g, (_, p, c) => p + c.toUpperCase())))
-        .join(' ');
 }

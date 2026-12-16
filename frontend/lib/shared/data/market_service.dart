@@ -4,19 +4,18 @@ import '../../core/constants/api_config.dart';
 import 'api_request.dart';
 import 'ph_addresses.dart';
 
-/// Where a price comes from, as the server names it. Anything else is the
-/// illustrative seed of Kubo's own tables.
+/// Where a price comes from, as the server names it.
 const String marketSourceDa = 'da-bantay-presyo';
 const String marketSourcePsa = 'psa-openstat';
 
-/// Whether [source] is a real one rather than the illustrative seed.
+/// Whether [source] is one of the two above.
 bool isMarketData(String? source) => source == marketSourcePsa || source == marketSourceDa;
 
 /// Human label for a price's source.
 String marketSourceLabel(String? source) => switch (source) {
       marketSourcePsa => 'PSA OpenSTAT',
       marketSourceDa => 'DA Bantay Presyo',
-      _ => 'Illustrative seed data',
+      _ => 'Unknown',
     };
 
 /// "Source: Department of Agriculture, Bantay Presyo" when the server sends
@@ -464,6 +463,10 @@ class MarketProductDetail extends MarketProductSummary {
   /// Markets of [regionName], at that region's latest date.
   List<MarketAreaPrice> marketsIn(String regionName) =>
       markets.where((m) => m.regionName == regionName).toList(growable: false);
+
+  /// The dearest and cheapest markets today. Null when DA prices none.
+  MarketAreaPrice? get highestMarket => markets.isEmpty ? null : markets.reduce((a, b) => b.avgPrice > a.avgPrice ? b : a);
+  MarketAreaPrice? get lowestMarket => markets.isEmpty ? null : markets.reduce((a, b) => b.avgPrice < a.avgPrice ? b : a);
 
   /// Cities and provinces of [regionName].
   List<MarketAreaPrice> placesIn(String regionName) =>

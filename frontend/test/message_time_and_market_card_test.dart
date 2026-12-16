@@ -195,6 +195,36 @@ void main() {
       expect(asOf.top, greaterThan(title.bottom), reason: 'not up by the title any more');
     });
 
+    testWidgets('the dashboard card names the markets with the highest and lowest price', (tester) async {
+      Map<String, Object?> place(String type, String name, double low, double high) => {
+            'region': 'Region III',
+            'region_name': 'Central Luzon',
+            'area_type': type,
+            'province_city': name,
+            'avg_price': type == 'region' ? 48.3 : low,
+            'lowest_price': low,
+            'highest_price': high,
+            'sample_size': type == 'region' ? 2 : 1,
+            'as_of': '2026-12-11',
+            'source': 'da-bantay-presyo',
+          };
+      final rice = MarketProductDetail.fromJson({
+        'market_product_id': 2,
+        'name': 'Rice (well-milled)',
+        'unit_measurement': 'kg',
+        'source': 'da-bantay-presyo',
+        'nationwide_avg': 50.82,
+        'series': [
+          {'source': 'psa-openstat', 'price_type': 'retail', 'dataset': '0042M4ARN01', 'national_avg': 55.61, 'as_of': '2026-11-01'},
+        ],
+        'areas': [place('region', '', 33, 58)],
+        'markets': [place('market', 'Gerona Public Market', 33, 33), place('market', 'Hagonoy Public Market', 58, 58)],
+      });
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: MarketSummaryCard(product: rice))));
+      expect(find.text('Lowest Price: ₱33/kg (Gerona Public Market, Region III, DA Bantay Presyo)', findRichText: true), findsOneWidget);
+      expect(find.text('Highest Price: ₱58/kg (Hagonoy Public Market, Region III, DA Bantay Presyo)', findRichText: true), findsOneWidget);
+    });
+
     testWidgets('the dashboard card cannot be minimized', (tester) async {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: MarketSummaryCard(product: product))));
       expect(find.byKey(const Key('market-summary-toggle')), findsNothing);

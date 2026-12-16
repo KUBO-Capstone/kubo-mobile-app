@@ -424,7 +424,7 @@ notifications         (the bell feed in the app)
   is_read          boolean      NN =false
   created_at       timestamptz  NN =now()
 
-market_products       (Market Watch commodities; filled by scripts, not by users)
+market_products       (no longer used: prices come from kubo-market-price)
 ---------------
   market_product_id  integer        PK
   name               varchar(100)   NN unique
@@ -435,7 +435,7 @@ market_products       (Market Watch commodities; filled by scripts, not by users
   crop_keywords      text           NN words used to match Kubo listings
   external_key       varchar(100)   null unique, 'da:<category>:<commodity>' for DA data
 
-market_prices         (Market Watch prices)
+market_prices         (no longer used: prices come from kubo-market-price)
 -------------
   market_price_id    integer        PK
   market_product_id  integer        NN FK -> market_products.market_product_id (CASCADE)

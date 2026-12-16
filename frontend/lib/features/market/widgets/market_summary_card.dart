@@ -35,6 +35,15 @@ class MarketSummaryCard extends StatelessWidget {
 
   String _peso(double? value) => value == null ? '—' : '₱${formatPeso(value)}/${product.unit}';
 
+  /// The country's highest or lowest price and the market it is at, so it can
+  /// be found in the region's list. Without markets, the [fallback] across
+  /// the regions.
+  Widget _extreme(String which, MarketAreaPrice? market, double? fallback) {
+    if (market == null) return _Line(label: product.isMonthly ? '$which Regional Avg.' : '$which Price', value: _peso(fallback));
+    final source = market.source == product.source ? '' : ', ${marketSourceLabel(market.source)}';
+    return _Line(label: '$which Price', value: '${_peso(market.avgPrice)} (${market.provinceCity}, ${market.region}$source)');
+  }
+
   @override
   Widget build(BuildContext context) {
     final area = this.area;
@@ -42,8 +51,6 @@ class MarketSummaryCard extends StatelessWidget {
     // OpenSTAT gives one price per area, and so does a single DA market; with
     // several there is a highest and a lowest.
     final isOnePrice = area != null && (area.isMonthly || area.sampleSize <= 1);
-    final highest = area?.highestPrice ?? product.highestPrice;
-    final lowest = area?.lowestPrice ?? product.lowestPrice;
     final source = area?.source ?? product.source;
     final onCollapsedChanged = this.onCollapsedChanged;
     final collapsible = onCollapsedChanged != null;
@@ -91,9 +98,12 @@ class MarketSummaryCard extends StatelessWidget {
             },
             value: _peso(area.avgPrice),
           ),
-        if (!isOnePrice) ...[
-          _Line(label: area == null && product.isMonthly ? 'Highest Regional Avg.' : 'Highest Price', value: _peso(highest)),
-          _Line(label: area == null && product.isMonthly ? 'Lowest Regional Avg.' : 'Lowest Price', value: _peso(lowest)),
+        if (area == null) ...[
+          _extreme('Highest', product.highestMarket, product.highestPrice),
+          _extreme('Lowest', product.lowestMarket, product.lowestPrice),
+        ] else if (!isOnePrice) ...[
+          _Line(label: 'Highest Price', value: _peso(area.highestPrice)),
+          _Line(label: 'Lowest Price', value: _peso(area.lowestPrice)),
         ],
         if (area != null && area.level != MarketAreaLevel.market && !area.isMonthly) _Line(label: 'Markets Covered', value: '${area.sampleSize}'),
         const SizedBox(height: 6),
@@ -113,7 +123,7 @@ class MarketSummaryCard extends StatelessWidget {
         Row(
           children: [
             Icon(
-              isMarketData(source) ? Icons.verified_outlined : Icons.science_outlined,
+              isMarketData(source) ? Icons.verified_outlined : Icons.help_outline,
               size: 12,
               color: AppColors.gray,
             ),

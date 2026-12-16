@@ -163,9 +163,7 @@ class _MarketPageState extends State<MarketPage> {
   }
 }
 
-/// Where the numbers come from and what +/- compares. Until an import has run
-/// everything is the illustrative seed, and the tab should say so rather than
-/// pass it off.
+/// Where the numbers come from and what +/- compares.
 class _SourceNote extends StatelessWidget {
   const _SourceNote({required this.openStatAsOf, required this.daAsOf});
 
@@ -181,13 +179,13 @@ class _SourceNote extends StatelessWidget {
             '${daAsOf == null ? '' : ' Where it has no retail price: $da.'}'
         : live
             ? 'Prices from $da.'
-            : 'Illustrative prices — no market price import has run yet.';
+            : 'No market prices yet.';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(live ? Icons.verified_outlined : Icons.science_outlined, size: 13, color: AppColors.gray),
+          Icon(live ? Icons.verified_outlined : Icons.info_outline, size: 13, color: AppColors.gray),
           const SizedBox(width: 6),
           Expanded(
             child: Text(text, style: const TextStyle(color: AppColors.gray, fontSize: 10, height: 1.4)),

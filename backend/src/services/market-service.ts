@@ -1,6 +1,6 @@
 // Client for kubo-market-price, the separate service Market Watch prices come
-// from (GET /v1/*). Used by controllers/market.controller.ts when
-// MARKET_SERVICE_URL is set; the app never calls the service itself.
+// from (GET /v1/*). Used by controllers/market.controller.ts; the app never
+// calls the service itself.
 //
 // The service runs on Render's free plan, which can take about a minute to
 // wake, while the app gives up after 15 s. So a caller waits WAIT_MS at most,
@@ -29,10 +29,16 @@ const unavailable = (): MarketAnswer => ({
     body: { success: false, message: 'Market prices are loading. Please try again in a minute.' },
 });
 
+// MARKET_SERVICE_URL is missing, so trying again will not help.
+const notConfigured = (): MarketAnswer => ({
+    status: 503,
+    body: { success: false, message: 'Market prices are not available right now.' },
+});
+
 const serviceUrl = (): string => (process.env.MARKET_SERVICE_URL ?? '').trim().replace(/\/+$/, '');
 
-/** Whether market prices come from the service rather than MarketModel. */
-export const usesMarketService = (): boolean => serviceUrl() !== '';
+/** Whether MARKET_SERVICE_URL is set. Without it there are no market prices. */
+export const hasMarketService = (): boolean => serviceUrl() !== '';
 
 // Never the error's message: fetch quotes a malformed header value in it,
 // which here would be the key.
@@ -114,6 +120,7 @@ export function createMarketService({
     };
 
     const get = async (route: string, query: Record<string, string | undefined> = {}): Promise<MarketAnswer> => {
+        if (!hasMarketService()) return notConfigured();
         const params = new URLSearchParams();
         for (const [name, value] of Object.entries(query)) if (value) params.set(name, value);
         const path = params.size > 0 ? `${route}?${params}` : route;

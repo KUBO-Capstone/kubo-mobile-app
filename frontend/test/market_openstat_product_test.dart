@@ -151,8 +151,9 @@ void main() {
     testWidgets('the dashboard has no classification, and marks the region DA fills in', (tester) async {
       await open(tester);
       expect(find.textContaining('Classification', findRichText: true), findsNothing);
-      expect(find.textContaining('Fruit Vegetables', findRichText: true), findsOneWidget);
-      expect(find.text('as of Nov 2026'), findsOneWidget);
+      expect(find.text('Retail · PSA OpenSTAT, Nov 2026'), findsOneWidget);
+      // No search box: the title already names the product.
+      expect(find.byIcon(Icons.search), findsNothing);
       expect(find.text('111.93'), findsOneWidget);
       expect(find.text('BARMM *'), findsOneWidget);
       expect(find.text('—'), findsWidgets);
@@ -178,7 +179,7 @@ void main() {
       // Opens on NCR.
       expect(map().selectedRegionName, _ncr);
       expect(map().areas.map((a) => a.provinceCity), ['Manila', 'Pasay']);
-      expect(find.textContaining('City Avg. Price', findRichText: true), findsOneWidget);
+      expect(find.text('City average'), findsOneWidget);
 
       void pickRegion(String? name) => tester.widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>)).onChanged!(name);
       pickRegion(_r3);

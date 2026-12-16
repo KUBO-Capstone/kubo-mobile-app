@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/core/constants/app_colors.dart';
 import 'package:frontend/core/utils/formatters.dart';
 import 'package:frontend/features/chat/widgets/chat_message_bubble.dart';
 import 'package:frontend/features/market/widgets/market_summary_card.dart';
@@ -171,28 +172,25 @@ void main() {
 
     testWidgets('minimizes to the place and the product, and opens again', (tester) async {
       await pumpMapCard(tester);
-      expect(find.textContaining('Highest Price', findRichText: true), findsOneWidget);
+      expect(find.text('Highest'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('market-summary-toggle')));
       await tester.pumpAndSettle();
       expect(find.text('Cagayan Valley'), findsOneWidget);
       expect(find.textContaining('Rice, Imported Premium', findRichText: true), findsOneWidget);
-      expect(find.textContaining('Highest Price', findRichText: true), findsNothing);
-      expect(find.textContaining('Source:'), findsNothing);
+      expect(find.text('Highest'), findsNothing);
+      expect(find.textContaining('DA Bantay Presyo'), findsNothing);
 
       await tester.tap(find.byKey(const Key('market-summary-toggle')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Highest Price', findRichText: true), findsOneWidget);
+      expect(find.text('Highest'), findsOneWidget);
     });
 
-    testWidgets('the date sits at the bottom, across from the source', (tester) async {
+    testWidgets('the source and date sit at the bottom, under the prices', (tester) async {
       await pumpMapCard(tester);
-      final source = tester.getRect(find.textContaining('Source:'));
-      final asOf = tester.getRect(find.textContaining('as of'));
-      final title = tester.getRect(find.text('Cagayan Valley'));
-      expect(asOf.center.dy, closeTo(source.center.dy, 1), reason: 'same row');
-      expect(asOf.left, greaterThan(source.right), reason: 'on the right');
-      expect(asOf.top, greaterThan(title.bottom), reason: 'not up by the title any more');
+      final caption = tester.getRect(find.text('Retail · DA Bantay Presyo, Dec 10, 2026 · 3 markets'));
+      expect(caption.top, greaterThan(tester.getRect(find.text('Highest')).bottom));
+      expect(caption.top, greaterThan(tester.getRect(find.textContaining('Nationwide average')).top));
     });
 
     testWidgets('the dashboard card names the markets with the highest and lowest price', (tester) async {
@@ -221,14 +219,21 @@ void main() {
         'markets': [place('market', 'Gerona Public Market', 33, 33), place('market', 'Hagonoy Public Market', 58, 58)],
       });
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: MarketSummaryCard(product: rice))));
-      expect(find.text('Lowest Price: ₱33/kg (Gerona Public Market, Region III, DA Bantay Presyo)', findRichText: true), findsOneWidget);
-      expect(find.text('Highest Price: ₱58/kg (Hagonoy Public Market, Region III, DA Bantay Presyo)', findRichText: true), findsOneWidget);
+      expect(find.text('₱33'), findsOneWidget);
+      expect(find.text('Gerona Public Market\nRegion III'), findsOneWidget);
+      expect(find.text('₱58'), findsOneWidget);
+      expect(find.text('Hagonoy Public Market\nRegion III'), findsOneWidget);
+      // The average is OpenSTAT's, the two markets are DA's.
+      expect(find.text('Retail · PSA OpenSTAT, Nov 2026'), findsOneWidget);
+      expect(find.textContaining('market prices from DA Bantay Presyo'), findsOneWidget);
+      expect(tester.widget<Icon>(find.byIcon(Icons.arrow_drop_down)).color, AppColors.green);
+      expect(tester.widget<Icon>(find.byIcon(Icons.arrow_drop_up)).color, Colors.redAccent);
     });
 
     testWidgets('the dashboard card cannot be minimized', (tester) async {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: MarketSummaryCard(product: product))));
       expect(find.byKey(const Key('market-summary-toggle')), findsNothing);
-      expect(find.textContaining('Highest Price', findRichText: true), findsOneWidget);
+      expect(find.text('Highest'), findsOneWidget);
     });
   });
 }

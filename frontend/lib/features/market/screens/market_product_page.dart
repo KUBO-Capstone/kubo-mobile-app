@@ -76,25 +76,20 @@ class _MarketProductPageState extends State<MarketProductPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Row(
                     children: [
-                      // The wireframe keeps the search box here with the
-                      // product name in it; tapping it goes back to search.
                       Expanded(
-                        child: _SearchEcho(
-                          text: product?.name ?? widget.productName,
-                          onTap: () => Navigator.of(context).pop(),
+                        child: MarketViewPill(
+                          label: 'Dashboard',
+                          selected: !isMap,
+                          onTap: () => _controller.showView(MarketDetailView.dashboard),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      MarketViewPill(
-                        label: 'Dashboard',
-                        selected: !isMap,
-                        onTap: () => _controller.showView(MarketDetailView.dashboard),
-                      ),
-                      const SizedBox(width: 6),
-                      MarketViewPill(
-                        label: 'Map',
-                        selected: isMap,
-                        onTap: () => _controller.showView(MarketDetailView.map),
+                      Expanded(
+                        child: MarketViewPill(
+                          label: 'Map',
+                          selected: isMap,
+                          onTap: () => _controller.showView(MarketDetailView.map),
+                        ),
                       ),
                     ],
                   ),
@@ -195,45 +190,6 @@ class _MarketProductPageState extends State<MarketProductPage> {
               collapsed: _mapCardCollapsed,
               onCollapsedChanged: (collapsed) => setState(() => _mapCardCollapsed = collapsed),
             ),
-    );
-  }
-}
-
-/// Read-only search box echoing the product name, as in PPA 3–6.
-class _SearchEcho extends StatelessWidget {
-  const _SearchEcho({required this.text, required this.onTap});
-
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Ink(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.softBackground,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, size: 18, color: AppColors.gray),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.black, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

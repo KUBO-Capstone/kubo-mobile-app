@@ -26,6 +26,7 @@ class MarketViewPill extends StatelessWidget {
           ),
           child: Text(
             label,
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: selected ? AppColors.white : AppColors.black,
               fontSize: 11,

@@ -4,13 +4,13 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
 import 'market_price_table.dart';
 
-/// The green gradient card from PPA 3–6: the area's price, highest / lowest,
-/// nationwide and SRP for a product, either nationwide (dashboard) or for one
-/// area (map).
+/// A product's price in one large number, with the lowest and highest under
+/// it: nationwide on the dashboard, or for one [area] on the map.
 ///
-/// Over the map it can be minimized to its title and the product, so the
-/// pins behind it show: pass [onCollapsedChanged] and keep [collapsed] in
-/// the caller, which then keeps the choice while other pins are picked.
+/// On the dashboard it sits straight on the page. Over the map it is a white
+/// card that can be minimized to its title and the product, so the pins
+/// behind it show: pass [onCollapsedChanged] and keep [collapsed] in the
+/// caller, which then keeps the choice while other pins are picked.
 class MarketSummaryCard extends StatelessWidget {
   const MarketSummaryCard({
     super.key,
@@ -33,28 +33,59 @@ class MarketSummaryCard extends StatelessWidget {
   /// cannot be minimized (the dashboard).
   final ValueChanged<bool>? onCollapsedChanged;
 
-  String _peso(double? value) => value == null ? '—' : '₱${formatPeso(value)}/${product.unit}';
+  static const _small = TextStyle(color: AppColors.gray, fontSize: 11, height: 1.45);
 
-  /// The country's highest or lowest price and the market it is at, so it can
-  /// be found in the region's list. Without markets, the [fallback] across
-  /// the regions.
-  Widget _extreme(String which, MarketAreaPrice? market, double? fallback) {
-    if (market == null) return _Line(label: product.isMonthly ? '$which Regional Avg.' : '$which Price', value: _peso(fallback));
-    final source = market.source == product.source ? '' : ', ${marketSourceLabel(market.source)}';
-    return _Line(label: '$which Price', value: '${_peso(market.avgPrice)} (${market.provinceCity}, ${market.region}$source)');
-  }
+  String _peso(double? value) => value == null ? '—' : '₱${formatPeso(value)}';
 
   @override
   Widget build(BuildContext context) {
     final area = this.area;
-    final title = area == null ? product.name : area.title;
-    // OpenSTAT gives one price per area, and so does a single DA market; with
-    // several there is a highest and a lowest.
-    final isOnePrice = area != null && (area.isMonthly || area.sampleSize <= 1);
-    final source = area?.source ?? product.source;
+    return area == null ? _buildNationwide() : _buildArea(area);
+  }
+
+  Widget _buildNationwide() {
+    final lowest = product.lowestMarket;
+    final highest = product.highestMarket;
+    final hasMarkets = lowest != null && highest != null;
+    // Without DA markets, the range is across the regions.
+    final suffix = product.isMonthly && !hasMarkets ? ' regional average' : '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Nationwide average', style: _small),
+          _BigPrice(price: _peso(product.nationwideAvg), unit: product.unit, changePct: product.changePct, size: 34),
+          Text(_caption(product.source, product.asOf), style: _small),
+          if (product.dtiSrp != null) Text('DTI SRP ${_peso(product.dtiSrp)}/${product.unit}', style: _small),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 12),
+          _range(
+            lowLabel: 'Lowest$suffix',
+            low: lowest?.avgPrice ?? product.lowestPrice,
+            lowAt: lowest,
+            highLabel: 'Highest$suffix',
+            high: highest?.avgPrice ?? product.highestPrice,
+            highAt: highest,
+          ),
+          if (hasMarkets && lowest.source != product.source)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Lowest and highest are market prices from ${marketSourceLabel(lowest.source)}.', style: _small),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArea(MarketAreaPrice area) {
     final onCollapsedChanged = this.onCollapsedChanged;
     final collapsible = onCollapsedChanged != null;
     final isCollapsed = collapsible && collapsed;
+    // OpenSTAT gives one price per area, and so does a single DA market; with
+    // several there is a highest and a lowest.
+    final isOnePrice = area.isMonthly || area.sampleSize <= 1;
 
     final Widget header = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,14 +94,9 @@ class MarketSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(color: AppColors.black, fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-              if (area != null) ...[
-                const SizedBox(height: 4),
-                _Line(label: 'Product', value: product.name),
-              ],
+              Text(area.title, style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(product.name, style: _small),
             ],
           ),
         ),
@@ -87,77 +113,46 @@ class MarketSummaryCard extends StatelessWidget {
     final Widget details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 8),
-        if (area != null)
-          _Line(
-            label: switch (area.level) {
-              MarketAreaLevel.region => 'Regional Avg. Price',
-              MarketAreaLevel.province => 'Provincial Avg. Price',
-              MarketAreaLevel.city => 'City Avg. Price',
-              MarketAreaLevel.market => 'Price at This Market',
-            },
-            value: _peso(area.avgPrice),
-          ),
-        if (area == null) ...[
-          _extreme('Highest', product.highestMarket, product.highestPrice),
-          _extreme('Lowest', product.lowestMarket, product.lowestPrice),
-        ] else if (!isOnePrice) ...[
-          _Line(label: 'Highest Price', value: _peso(area.highestPrice)),
-          _Line(label: 'Lowest Price', value: _peso(area.lowestPrice)),
-        ],
-        if (area != null && area.level != MarketAreaLevel.market && !area.isMonthly) _Line(label: 'Markets Covered', value: '${area.sampleSize}'),
-        const SizedBox(height: 6),
-        _Line(
-          label: 'Nationwide Avg. Price',
-          // Named when the card's own price is from somewhere else.
-          value: area == null || area.source == product.source
-              ? _peso(product.nationwideAvg)
-              : '${_peso(product.nationwideAvg)} (${marketSourceLabel(product.source)}, ${formatAsOf(product.asOf, product.source)})',
+        const SizedBox(height: 10),
+        Text(
+          switch (area.level) {
+            MarketAreaLevel.region => 'Regional average',
+            MarketAreaLevel.province => 'Provincial average',
+            MarketAreaLevel.city => 'City average',
+            MarketAreaLevel.market => 'Price at this market',
+          },
+          style: _small,
         ),
-        _Line(label: 'DTI SRP', value: product.dtiSrp == null ? 'Not covered' : _peso(product.dtiSrp)),
-        const SizedBox(height: 6),
-        _Line(label: 'Group', value: product.group.label),
-        _Line(label: 'Price Type', value: product.priceTypeLabel),
-        const SizedBox(height: 6),
-        // Where the numbers come from, and how recent they are.
-        Row(
-          children: [
-            Icon(
-              isMarketData(source) ? Icons.verified_outlined : Icons.help_outline,
-              size: 12,
-              color: AppColors.gray,
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(
-                'Source: ${marketSourceLabel(source)}',
-                style: const TextStyle(color: AppColors.gray, fontSize: 10),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'as of ${formatAsOf(area?.asOf ?? product.asOf, source)}',
-              style: const TextStyle(color: AppColors.gray, fontSize: 10),
-            ),
-          ],
+        _BigPrice(price: _peso(area.avgPrice), unit: product.unit, changePct: area.changePct, size: 28),
+        if (!isOnePrice) ...[
+          const SizedBox(height: 8),
+          _range(lowLabel: 'Lowest', low: area.lowestPrice, highLabel: 'Highest', high: area.highestPrice),
+        ],
+        const SizedBox(height: 10),
+        const Divider(height: 1, color: AppColors.border),
+        const SizedBox(height: 8),
+        Text(
+          'Nationwide average ${_peso(product.nationwideAvg)}/${product.unit}'
+          // Named when the card's own price is from somewhere else.
+          '${area.source == product.source ? '' : ' (${marketSourceLabel(product.source)}, ${formatAsOf(product.asOf, product.source)})'}',
+          style: _small,
+        ),
+        Text(
+          '${_caption(area.source, area.asOf ?? product.asOf)}${isOnePrice ? '' : ' · ${area.sampleSize} markets'}',
+          style: _small,
         ),
       ],
     );
 
     // Material and Ink rather than a Container: the header's tap ripple is
-    // drawn over the gradient instead of hidden under it.
+    // drawn over the white instead of hidden under it.
     return Material(
       type: MaterialType.transparency,
       child: Ink(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
+          color: AppColors.white,
           borderRadius: BorderRadius.circular(12),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.white, Color(0xFFDCEFE3)],
-          ),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
@@ -189,27 +184,90 @@ class MarketSummaryCard extends StatelessWidget {
       ),
     );
   }
+
+  /// "Retail · PSA OpenSTAT, Nov 2026": what the large price is, whose it is
+  /// and how recent.
+  String _caption(String? source, DateTime? asOf) =>
+      [product.priceTypeLabel, '${marketSourceLabel(source)}, ${formatAsOf(asOf, source)}'].where((part) => part.isNotEmpty).join(' · ');
+
+  Widget _range({
+    required String lowLabel,
+    required double? low,
+    required String highLabel,
+    required double? high,
+    MarketAreaPrice? lowAt,
+    MarketAreaPrice? highAt,
+  }) =>
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: _RangeEnd(label: lowLabel, price: _peso(low), at: lowAt, icon: Icons.arrow_drop_down, color: AppColors.green)),
+          const SizedBox(width: 16),
+          Expanded(child: _RangeEnd(label: highLabel, price: _peso(high), at: highAt, icon: Icons.arrow_drop_up, color: Colors.redAccent)),
+        ],
+      );
 }
 
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value});
+/// "₱81.30 /kg" in large type, then the change. The change goes to the next
+/// line where both do not fit.
+class _BigPrice extends StatelessWidget {
+  const _BigPrice({required this.price, required this.unit, required this.changePct, required this.size});
 
-  final String label;
-  final String value;
+  final String price;
+  final String unit;
+  final double? changePct;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: RichText(
-        text: TextSpan(
-          style: const TextStyle(color: AppColors.black, fontSize: 11, height: 1.35),
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: price,
+            style: TextStyle(color: AppColors.black, fontSize: size, height: 1.25, fontWeight: FontWeight.w700),
+            children: [
+              TextSpan(text: ' /$unit', style: const TextStyle(color: AppColors.gray, fontSize: 14, fontWeight: FontWeight.w400)),
+            ],
+          ),
+        ),
+        if (changePct != null) PriceTrendLabel(changePct: changePct, fontSize: 12),
+      ],
+    );
+  }
+}
+
+/// The lowest or highest price, its arrow, and the market it is at.
+class _RangeEnd extends StatelessWidget {
+  const _RangeEnd({required this.label, required this.price, required this.icon, required this.color, this.at});
+
+  final String label;
+  final String price;
+  final IconData icon;
+  final Color color;
+
+  /// Null when the price is not one market's.
+  final MarketAreaPrice? at;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = this.at;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: MarketSummaryCard._small),
+        Row(
           children: [
-            TextSpan(text: '$label: ', style: const TextStyle(color: AppColors.gray)),
-            TextSpan(text: value, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Flexible(
+              child: Text(price, style: const TextStyle(color: AppColors.black, fontSize: 17, height: 1.4, fontWeight: FontWeight.w700)),
+            ),
+            Icon(icon, size: 20, color: color),
           ],
         ),
-      ),
+        if (at != null) Text('${at.provinceCity}\n${at.region}', style: MarketSummaryCard._small),
+      ],
     );
   }
 }

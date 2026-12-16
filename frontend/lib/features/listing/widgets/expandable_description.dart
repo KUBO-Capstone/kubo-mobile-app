@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// The listing's "About This Listing" text. A long one first shows
 /// [collapsedLines] lines, the last fading out, with "Read more" under it;
@@ -81,7 +82,7 @@ class _ExpandableDescriptionState extends State<ExpandableDescription> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _expanded ? 'Show less' : 'Read more',
+                        _expanded ? tr('Show less') : tr('Read more'),
                         style: const TextStyle(color: AppColors.green, fontSize: 14, fontWeight: FontWeight.w700),
                       ),
                       Icon(

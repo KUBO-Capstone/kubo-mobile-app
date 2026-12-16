@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -92,7 +93,7 @@ class _DraftThumb extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Listing $number',
+      label: tr('Listing {number}', {'number': number}),
       child: KuboPressable(
         onTap: onTap,
         child: Column(
@@ -175,11 +176,16 @@ class _AddDraftTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: AppColors.black, width: 1.4),
             ),
-            child: const Column(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.add, color: AppColors.black),
-                Text('Add', style: TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600)),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr('Add'), style: TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ),
               ],
             ),
           ),

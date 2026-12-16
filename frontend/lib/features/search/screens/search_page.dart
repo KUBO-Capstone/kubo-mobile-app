@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_search_field.dart';
@@ -101,7 +102,7 @@ class _SearchPageState extends State<SearchPage> {
     if (index == null) return;
     showUndoSnackBar(
       context,
-      message: 'Removed "$query" from recent searches',
+      message: tr('Removed "{query}" from recent searches', {'query': query}),
       onUndo: () => _controller.restoreRecentSearch(query, index),
     );
   }
@@ -131,7 +132,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: KuboSearchField(
                       controller: _searchController,
                       focusNode: _searchFocus,
-                      hintText: 'Search produce, towns or sellers',
+                      hintText: tr('Search produce, towns or sellers'),
                       onSubmitted: (_) => _submitSearch(),
                       onClear: () => _searchController.clear(),
                     ),
@@ -181,8 +182,8 @@ class _SearchPageState extends State<SearchPage> {
         children: [
           SearchSuggestionTile(
             icon: Icons.search,
-            text: 'Search for "$typed"',
-            semanticLabel: 'Search for $typed',
+            text: tr('Search for "{typed}"', {'typed': typed}),
+            semanticLabel: tr('Search for {typed}', {'typed': typed}),
             onTap: _submitSearch,
           ),
           for (final search in recent)
@@ -203,9 +204,9 @@ class _SearchPageState extends State<SearchPage> {
               typed: typed,
               note: switch (suggestion.type) {
                 SuggestionType.listing =>
-                  suggestion.listingCount > 1 ? '${suggestion.listingCount} listings' : null,
-                SuggestionType.place => 'Town',
-                SuggestionType.seller => 'Seller',
+                  suggestion.listingCount > 1 ? tr('{listingCount} listings', {'listingCount': suggestion.listingCount}) : null,
+                SuggestionType.place => tr('Town'),
+                SuggestionType.seller => tr('Seller'),
               },
               onTap: () => _searchAndOpen(suggestion.text),
             ),
@@ -224,7 +225,7 @@ class _SearchPageState extends State<SearchPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               KuboSectionHeader(
-                title: 'Recent Searches',
+                title: tr('Recent Searches'),
                 actionLabel: _controller.shouldShowRecentSearchToggle
                     ? _controller.recentSearchToggleLabel
                     : null,
@@ -234,10 +235,10 @@ class _SearchPageState extends State<SearchPage> {
               ),
               const SizedBox(height: 12),
               if (!_controller.hasRecentSearches)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: Text(
-                    'Your recent searches will appear here once you search for something.',
+                    tr('Your recent searches will appear here once you search for something.'),
                     style: TextStyle(
                       color: AppColors.gray,
                       fontSize: 14,
@@ -261,7 +262,7 @@ class _SearchPageState extends State<SearchPage> {
                   ],
                 ),
               const SizedBox(height: 10),
-              const KuboSectionHeader(title: 'Search Suggestions'),
+              KuboSectionHeader(title: tr('Search Suggestions')),
               const SizedBox(height: 12),
             ],
           ),
@@ -288,15 +289,15 @@ class _SearchPageState extends State<SearchPage> {
             children: [
               Text(
                 _controller.popularFailed
-                    ? 'Could not load suggestions. Check your connection and try again.'
-                    : 'Suggestions will appear here once growers post listings.',
+                    ? tr('Could not load suggestions. Check your connection and try again.')
+                    : tr('Suggestions will appear here once growers post listings.'),
                 style: const TextStyle(color: AppColors.gray, fontSize: 14, height: 1.45),
               ),
               if (_controller.popularFailed)
                 TextButton(
                   onPressed: _controller.loadPopular,
                   style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                  child: const Text('Try Again'),
+                  child: Text(tr('Try Again')),
                 ),
             ],
           ),
@@ -330,18 +331,18 @@ class _KeepTypingHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.fromLTRB(24, 32, 24, 0),
       child: Column(
         children: [
           Text(
-            'Keep typing to search',
+            tr('Keep typing to search'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           SizedBox(height: 6),
           Text(
-            'Enter at least ${SearchPageController.minQueryLength} characters to begin search.',
+            tr('Enter at least {minQueryLength} characters to begin search.', {'minQueryLength': SearchPageController.minQueryLength}),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.gray, fontSize: 14, height: 1.4),
           ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/constants/app_colors.dart';
 import 'core/utils/focused_field_scroller.dart';
@@ -24,8 +25,10 @@ import 'features/saved/screens/saved_listings_page.dart';
 import 'features/search/screens/search_page.dart';
 import 'features/shell/providers/app_shell_controller.dart';
 import 'features/shell/screens/app_shell.dart';
+import 'l10n/l10n.dart';
 import 'shared/data/api_request.dart';
 import 'shared/data/chat_socket.dart';
+import 'shared/data/push_notifications.dart';
 import 'shared/widgets/kubo_top_banner.dart';
 
 /// Status and navigation bar look for the app's white screens. Pages with an
@@ -72,6 +75,8 @@ ThemeData kuboTheme() {
     // of covering them.
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      // Clear of the "+" circle, which stands out of the bottom bar.
+      insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, 30),
       backgroundColor: AppColors.black,
       contentTextStyle: const TextStyle(color: AppColors.white, fontSize: 14),
       actionTextColor: AppColors.greenLight,
@@ -120,6 +125,7 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldMessengerState> _messengerKey = GlobalKey<ScaffoldMessengerState>();
   late final StreamSubscription<void> _sessionExpired;
   late final StreamSubscription<Map<String, dynamic>> _notifications;
+  late final StreamSubscription<Map<String, dynamic>> _pushTaps;
 
   /// Keeps the field being typed into in view on every form (see the class).
   final FocusedFieldScroller _focusedFieldScroller = FocusedFieldScroller();
@@ -134,6 +140,8 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     // after login when nobody is signed in.
     NotificationRouter.navigatorKey = _navigatorKey;
     NotificationRouter.loginRouteName = LoginPage.routeName;
+    _pushTaps = PushNotifications.taps.listen(_openPush);
+    AppLanguageController.instance.addListener(_handleLanguageChanged);
     _focusedFieldScroller.attach();
     // A restored session is shown at once; this swaps in the server's copy.
     if (AuthService.currentUser != null) AuthService.refreshSession();
@@ -144,8 +152,25 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _sessionExpired.cancel();
     _notifications.cancel();
+    _pushTaps.cancel();
+    AppLanguageController.instance.removeListener(_handleLanguageChanged);
     _focusedFieldScroller.detach();
     super.dispose();
+  }
+
+  // Every text on every open page and tab, then the server, so this phone's
+  // notifications follow.
+  void _handleLanguageChanged() {
+    setState(() {});
+    rebuildEverything(context as Element);
+    PushNotifications.sync();
+  }
+
+  // A notification tapped outside the app: the same screen its banner or
+  // its row in the list would open.
+  void _openPush(Map<String, dynamic> data) {
+    final target = NotificationTarget.fromPush(data);
+    if (target != null) NotificationRouter.open(target);
   }
 
   // A notification that arrives while the app is open drops down as a
@@ -159,20 +184,21 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     // looking one up from the navigator's context would find nothing.
     final overlay = _navigatorKey.currentState?.overlay;
     final title = payload['title']?.toString() ?? '';
+    final text = payload['message']?.toString() ?? '';
     final shownTo = AuthService.currentUserId;
     if (overlay == null || title.isEmpty || shownTo == null) return;
     final type = target?.type;
     KuboTopBanner.showOn(
       overlay,
-      title: title,
-      message: payload['message']?.toString() ?? '',
+      title: tr(title),
+      message: title == 'New Message' ? text : trEvent(text),
       icon: switch (type) {
         NotificationTargetType.offer => Icons.local_offer_outlined,
         NotificationTargetType.order => Icons.receipt_long_outlined,
         NotificationTargetType.review => Icons.star_outline,
         _ => Icons.chat_bubble_outline,
       },
-      actionLabel: target == null ? null : 'View',
+      actionLabel: target == null ? null : tr('View'),
       // Only for the account it was shown to: logout takes the banner
       // down, and this covers a tap that lands while it is going.
       onAction: target == null
@@ -199,7 +225,7 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     _navigatorKey.currentState?.pushNamedAndRemoveUntil(LoginPage.routeName, (_) => false);
     _messengerKey.currentState
       ?..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Your session has expired. Please log in again.')));
+      ..showSnackBar(SnackBar(content: Text(tr('Your session has expired. Please log in again.'))));
   }
 
   /// Named route map that keeps the app shell and feature screens wired together.
@@ -212,6 +238,9 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       title: 'Kubo',
       theme: kuboTheme(),
+      locale: AppLanguageController.instance.value.locale,
+      supportedLocales: [for (final language in AppLanguage.values) language.locale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _systemBars,
         child: child ?? const SizedBox.shrink(),

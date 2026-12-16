@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_image.dart';
 
@@ -29,14 +30,14 @@ Future<SyntheticListingRecord?> showMessageListingPicker(
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text(
-                'Message $sellerName about',
+                tr('Message {sellerName} about', {'sellerName': sellerName}),
                 style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
-                'Pick a listing to start the chat on.',
+                tr('Pick a listing to start the chat on.'),
                 style: TextStyle(color: AppColors.gray, fontSize: 13),
               ),
             ),

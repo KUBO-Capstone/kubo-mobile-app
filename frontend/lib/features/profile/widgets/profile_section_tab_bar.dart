@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../providers/profile_page_controller.dart';
 
 /// Tab row used to switch between the profile sections.
@@ -34,29 +35,29 @@ class ProfileSectionTabBar extends StatelessWidget {
       child: Row(
         children: [
           _ProfileTabButton(
-            label: 'Listings',
+            label: tr('Listings'),
             selected: selectedSection == ProfileSection.listings,
             onTap: () => onSectionSelected(ProfileSection.listings),
           ),
           _ProfileTabButton(
-            label: 'Reviews',
+            label: tr('Reviews'),
             selected: selectedSection == ProfileSection.reviews,
             onTap: () => onSectionSelected(ProfileSection.reviews),
           ),
           _ProfileTabButton(
-            label: 'About',
+            label: tr('About'),
             selected: selectedSection == ProfileSection.about,
             onTap: () => onSectionSelected(ProfileSection.about),
           ),
           if (showSavedTab)
             _ProfileTabButton(
-              label: 'Saved',
+              label: tr('Saved'),
               selected: selectedSection == ProfileSection.saved,
               onTap: () => onSectionSelected(ProfileSection.saved),
             ),
           if (showOrdersTab)
             _ProfileTabButton(
-              label: 'Orders',
+              label: tr('Orders'),
               selected: selectedSection == ProfileSection.orders,
               onTap: () => onSectionSelected(ProfileSection.orders),
             ),

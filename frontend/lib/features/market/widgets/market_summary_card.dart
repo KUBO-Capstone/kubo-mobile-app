@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import 'market_price_table.dart';
 
@@ -48,31 +49,31 @@ class MarketSummaryCard extends StatelessWidget {
     final highest = product.highestMarket;
     final hasMarkets = lowest != null && highest != null;
     // Without DA markets, the range is across the regions.
-    final suffix = product.isMonthly && !hasMarkets ? ' regional average' : '';
+    final suffix = product.isMonthly && !hasMarkets ? tr(' regional average') : '';
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Nationwide average', style: _small),
+          Text(tr('Nationwide average'), style: _small),
           _BigPrice(price: _peso(product.nationwideAvg), unit: product.unit, changePct: product.changePct, size: 34),
           Text(_caption(product.source, product.asOf), style: _small),
-          if (product.dtiSrp != null) Text('DTI SRP ${_peso(product.dtiSrp)}/${product.unit}', style: _small),
+          if (product.dtiSrp != null) Text(tr('DTI SRP {dtiSrp}/{unit}', {'dtiSrp': _peso(product.dtiSrp), 'unit': product.unit}), style: _small),
           const SizedBox(height: 14),
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 12),
           _range(
-            lowLabel: 'Lowest$suffix',
+            lowLabel: tr('Lowest{suffix}', {'suffix': suffix}),
             low: lowest?.avgPrice ?? product.lowestPrice,
             lowAt: lowest,
-            highLabel: 'Highest$suffix',
+            highLabel: tr('Highest{suffix}', {'suffix': suffix}),
             high: highest?.avgPrice ?? product.highestPrice,
             highAt: highest,
           ),
           if (hasMarkets && lowest.source != product.source)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('Lowest and highest are market prices from ${marketSourceLabel(lowest.source)}.', style: _small),
+              child: Text(tr('Lowest and highest are market prices from {source}.', {'source': marketSourceLabel(lowest.source)}), style: _small),
             ),
         ],
       ),
@@ -116,29 +117,27 @@ class MarketSummaryCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           switch (area.level) {
-            MarketAreaLevel.region => 'Regional average',
-            MarketAreaLevel.province => 'Provincial average',
-            MarketAreaLevel.city => 'City average',
-            MarketAreaLevel.market => 'Price at this market',
+            MarketAreaLevel.region => tr('Regional average'),
+            MarketAreaLevel.province => tr('Provincial average'),
+            MarketAreaLevel.city => tr('City average'),
+            MarketAreaLevel.market => tr('Price at this market'),
           },
           style: _small,
         ),
         _BigPrice(price: _peso(area.avgPrice), unit: product.unit, changePct: area.changePct, size: 28),
         if (!isOnePrice) ...[
           const SizedBox(height: 8),
-          _range(lowLabel: 'Lowest', low: area.lowestPrice, highLabel: 'Highest', high: area.highestPrice),
+          _range(lowLabel: tr('Lowest'), low: area.lowestPrice, highLabel: tr('Highest'), high: area.highestPrice),
         ],
         const SizedBox(height: 10),
         const Divider(height: 1, color: AppColors.border),
         const SizedBox(height: 8),
         Text(
-          'Nationwide average ${_peso(product.nationwideAvg)}/${product.unit}'
-          // Named when the card's own price is from somewhere else.
-          '${area.source == product.source ? '' : ' (${marketSourceLabel(product.source)}, ${formatAsOf(product.asOf, product.source)})'}',
+          tr('Nationwide average {nationwideAvg}/{unit}' '{source}', {'nationwideAvg': _peso(product.nationwideAvg), 'unit': product.unit, 'source': area.source == product.source ? '' : ' (${marketSourceLabel(product.source)}, ${formatAsOf(product.asOf, product.source)})'}),
           style: _small,
         ),
         Text(
-          '${_caption(area.source, area.asOf ?? product.asOf)}${isOnePrice ? '' : ' · ${area.sampleSize} markets'}',
+          '${_caption(area.source, area.asOf ?? product.asOf)}${isOnePrice ? '' : tr(' · {sampleSize} markets', {'sampleSize': area.sampleSize})}',
           style: _small,
         ),
       ],
@@ -162,7 +161,7 @@ class MarketSummaryCard extends StatelessWidget {
               Semantics(
                 button: true,
                 expanded: !isCollapsed,
-                hint: isCollapsed ? 'Show price details' : 'Minimize to see the map',
+                hint: isCollapsed ? tr('Show price details') : tr('Minimize to see the map'),
                 child: InkWell(
                   key: const Key('market-summary-toggle'),
                   borderRadius: BorderRadius.circular(8),

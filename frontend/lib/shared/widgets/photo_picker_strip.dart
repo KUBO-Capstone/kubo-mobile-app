@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 import 'kubo_video.dart';
 
 enum _PickKind { photo, video }
@@ -32,26 +33,26 @@ Future<List<File>?> pickPhotos(
         children: [
           ListTile(
             leading: const Icon(Icons.camera_alt_outlined),
-            title: const Text('Take a Photo'),
+            title: Text(tr('Take a Photo')),
             onTap: () => Navigator.of(sheetContext).pop((ImageSource.camera, _PickKind.photo)),
           ),
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose Photos'),
-            subtitle: Text('Up to $remaining more'),
+            title: Text(tr('Choose Photos')),
+            subtitle: Text(tr('Up to {remaining} more', {'remaining': remaining})),
             onTap: () => Navigator.of(sheetContext).pop((ImageSource.gallery, _PickKind.photo)),
           ),
           if (allowVideo) ...[
             ListTile(
               leading: const Icon(Icons.videocam_outlined),
-              title: const Text('Record a Video'),
-              subtitle: const Text('Up to 10 MB, about a minute of video'),
+              title: Text(tr('Record a Video')),
+              subtitle: Text(tr('Up to 10 MB, about a minute of video')),
               onTap: () => Navigator.of(sheetContext).pop((ImageSource.camera, _PickKind.video)),
             ),
             ListTile(
               leading: const Icon(Icons.video_library_outlined),
-              title: const Text('Choose a Video'),
-              subtitle: const Text('Up to 10 MB, about a minute of video'),
+              title: Text(tr('Choose a Video')),
+              subtitle: Text(tr('Up to 10 MB, about a minute of video')),
               onTap: () => Navigator.of(sheetContext).pop((ImageSource.gallery, _PickKind.video)),
             ),
           ],
@@ -69,12 +70,12 @@ Future<List<File>?> pickPhotos(
       final file = File(video.path);
       final tooLarge = await videoTooLargeMessage(file);
       if (tooLarge != null) {
-        messenger.showSnackBar(SnackBar(content: Text('$tooLarge Try a shorter clip.')));
+        messenger.showSnackBar(SnackBar(content: Text(tr('{tooLarge} Try a shorter clip.', {'tooLarge': tooLarge}))));
         return null;
       }
       return [file];
     } on PlatformException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.message ?? 'Could not open your videos.')));
+      messenger.showSnackBar(SnackBar(content: Text(error.message ?? tr('Could not open your videos.'))));
       return null;
     }
   }
@@ -90,14 +91,14 @@ Future<List<File>?> pickPhotos(
       picked = single == null ? const <XFile>[] : [single];
     }
   } on PlatformException catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(error.message ?? 'Could not open your photos.')));
+    messenger.showSnackBar(SnackBar(content: Text(error.message ?? tr('Could not open your photos.'))));
     return null;
   }
   // Some platforms ignore the limit.
   final accepted = picked.take(remaining).map((file) => File(file.path)).toList();
   if (accepted.length < picked.length) {
     messenger.showSnackBar(SnackBar(
-      content: Text('Only the first ${accepted.length} were added. You can add up to $max photos.'),
+      content: Text(tr('Only the first {accepted} were added. You can add up to {max} photos.', {'accepted': accepted.length, 'max': max})),
     ));
   }
   return accepted;
@@ -136,7 +137,7 @@ class PhotoPickerStrip extends StatelessWidget {
           children: [
             // Wraps rather than overflows with a long title or large text.
             Expanded(
-              child: Text(title, style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700)),
+              child: Text(tr(title), style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: 8),
             Text('${photos.length}/$max', style: const TextStyle(color: AppColors.gray, fontSize: 12)),
@@ -170,7 +171,7 @@ class PhotoPickerStrip extends StatelessWidget {
                             height: _tile,
                             fit: BoxFit.cover,
                             cacheWidth: decodeWidth,
-                            semanticLabel: 'Photo ${i + 1}',
+                            semanticLabel: tr('Photo {i}', {'i': i + 1}),
                           ),
                         ),
                       Positioned(
@@ -184,7 +185,7 @@ class PhotoPickerStrip extends StatelessWidget {
                             onTap: onRemove == null ? null : () => onRemove!(i),
                             child: Semantics(
                               button: true,
-                              label: 'Remove photo ${i + 1}',
+                              label: tr('Remove photo {i}', {'i': i + 1}),
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
                                 child: Icon(Icons.close, size: 14, color: AppColors.white),
@@ -213,14 +214,14 @@ class PhotoPickerStrip extends StatelessWidget {
                       alignment: Alignment.center,
                       // The tile is as large as a photo; large text shrinks
                       // to fit in it.
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.add_a_photo_outlined, size: 24, color: AppColors.gray),
                             SizedBox(height: 4),
-                            Text('+ Add Photo', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(tr('+ Add Photo'), style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),

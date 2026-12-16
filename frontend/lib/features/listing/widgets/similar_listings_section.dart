@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
@@ -113,19 +114,19 @@ class _SimilarListingsSectionState extends State<SimilarListingsSection> {
           padding: const EdgeInsets.only(left: 20, right: 8),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Similar Produce',
+                  tr('Similar Produce'),
                   style: TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
               TextButton(
                 onPressed: _seeAll,
                 style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('See all', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(tr('See all'), style: TextStyle(fontWeight: FontWeight.w700)),
                     Icon(Icons.chevron_right_rounded, size: 20),
                   ],
                 ),

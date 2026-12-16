@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/review_service.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../widgets/rating_summary_card.dart';
@@ -59,7 +60,7 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
         setState(() => _error = message);
       } else {
         // A pull-to-refresh that failed keeps the reviews already shown.
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not refresh the reviews. $message')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not refresh the reviews. {message}', {'message': message}))));
       }
     }
   }
@@ -75,7 +76,7 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
         centerTitle: true,
         leading: const KuboBackButton(),
         title: Text(
-          '${widget.cropName.toUpperCase()} REVIEWS',
+          tr('{name} REVIEWS', {'name': widget.cropName.toUpperCase()}),
           style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),
       ),
@@ -100,13 +101,13 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
         children: [
           Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
           const SizedBox(height: 12),
-          Center(child: TextButton(onPressed: _load, child: const Text('Try Again'))),
+          Center(child: TextButton(onPressed: _load, child: Text(tr('Try Again')))),
         ],
       );
     }
     final header = <Widget>[
       Text(
-        '${widget.sellerName}\'s ${widget.cropName}, as rated by buyers',
+        tr("{sellerName}'s {cropName}, as rated by buyers", {'sellerName': widget.sellerName, 'cropName': widget.cropName}),
         style: const TextStyle(color: AppColors.gray, fontSize: 13),
       ),
       const SizedBox(height: 12),
@@ -116,7 +117,7 @@ class _ProduceReviewsPageState extends State<ProduceReviewsPage> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Text(
-            'No reviews for ${widget.cropName} yet.',
+            tr('No reviews for {cropName} yet.', {'cropName': widget.cropName}),
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.gray, fontSize: 14),
           ),

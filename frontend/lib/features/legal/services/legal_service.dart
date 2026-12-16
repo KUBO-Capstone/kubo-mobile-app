@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_config.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/api_request.dart';
 
 /// The Terms of Service, Privacy Policy and account-deletion page. The
@@ -98,8 +99,8 @@ class LegalService {
       ),
     );
     if (response.statusCode == 409) {
-      throw const LegalVersionChangedException(
-        'The Terms or Privacy Policy were just updated. Please read them again, then tick the box to accept.',
+      throw LegalVersionChangedException(
+        tr('The Terms or Privacy Policy were just updated. Please read them again, then tick the box to accept.'),
       );
     }
     readData(response);

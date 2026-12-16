@@ -2,6 +2,7 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_photo_viewer.dart';
 
@@ -108,9 +109,9 @@ class _ListingImageCarouselState extends State<ListingImageCarousel> {
                 button: true,
                 label:
                     images.length > 1
-                        ? 'Photo ${i + 1} of ${images.length}'
-                        : 'Listing photo',
-                onTapHint: 'view full screen',
+                        ? tr('Photo {i} of {images}', {'i': i + 1, 'images': images.length})
+                        : tr('Listing photo'),
+                onTapHint: tr('view full screen'),
                 onTap: () => _openViewer(i),
                 excludeSemantics: true,
                 child: GestureDetector(
@@ -175,7 +176,7 @@ class _ListingImageCarouselState extends State<ListingImageCarousel> {
             left: 12,
             child: _OverlayButton(
               icon: Icons.arrow_back,
-              tooltip: 'Back',
+              tooltip: tr('Back'),
               onPressed: widget.onBackPressed,
             ),
           ),
@@ -186,7 +187,7 @@ class _ListingImageCarouselState extends State<ListingImageCarousel> {
             child: _OverlayButton(
               icon: widget.isFavorite ? Icons.favorite : Icons.favorite_border,
               color: widget.isFavorite ? AppColors.green : AppColors.black,
-              tooltip: widget.isFavorite ? 'Remove from saved' : 'Save listing',
+              tooltip: widget.isFavorite ? tr('Remove from saved') : tr('Save listing'),
               onPressed: widget.onFavoriteToggle!,
             ),
           ),

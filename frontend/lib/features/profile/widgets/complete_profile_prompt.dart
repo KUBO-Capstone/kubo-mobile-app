@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_top_banner.dart';
 import '../../login/services/auth_service.dart';
 import '../screens/edit_profile_page.dart';
@@ -18,9 +19,9 @@ bool ensureProfileComplete(BuildContext context, {required String toDo}) {
   KuboTopBanner.show(
     context,
     icon: Icons.person_outline,
-    title: 'Complete your profile first',
-    message: 'Add your ${missing.join(' and ')} to $toDo. Buyers and sellers need them to arrange the handover.',
-    actionLabel: 'Complete Profile',
+    title: tr('Complete your profile first'),
+    message: tr('Add your {and} to {toDo}. Buyers and sellers need them to arrange the handover.', {'and': missing.join(tr(' and ')), 'toDo': toDo}),
+    actionLabel: tr('Complete Profile'),
     onAction: () => _openEditProfile(navigator),
   );
   return false;

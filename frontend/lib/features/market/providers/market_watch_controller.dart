@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 
 /// State for the Market tab: the full product table, narrowed by the search
@@ -88,6 +89,7 @@ class MarketWatchController extends ChangeNotifier {
     final needle = query.toLowerCase();
     return product.name.toLowerCase().contains(needle) ||
         product.group.label.toLowerCase().contains(needle) ||
+        tr(product.group.label).toLowerCase().contains(needle) ||
         (product.category?.toLowerCase().contains(needle) ?? false) ||
         product.groups.any((g) => g.toLowerCase().contains(needle));
   }

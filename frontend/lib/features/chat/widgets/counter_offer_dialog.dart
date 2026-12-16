@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/amount_input.dart';
 import '../../../core/utils/focused_field_scroller.dart';
 import '../../../core/utils/offer_price_check.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -113,9 +114,9 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
 
   // Shown under each field as it is typed.
   String? get _priceError => amountInputError(_priceController.text,
-      what: 'a price per ${offer.unit}', maxDecimals: 2, required: _submitted);
+      what: tr('a price per {unit}', {'unit': offer.unit}), maxDecimals: 2, required: _submitted);
   String? get _quantityError => amountInputError(_quantityController.text,
-      what: 'a quantity', maxDecimals: 3, required: _submitted);
+      what: tr('a quantity'), maxDecimals: 3, required: _submitted);
 
   String? get _fulfillmentError {
     final value = _fulfillment;
@@ -153,7 +154,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
     final fulfillment = _fulfillment;
     final handoverChanged = fulfillment != null && fulfillment != offer.fulfillment;
     if (price == offer.offeredPrice && quantity == offer.offeredQuantity && !handoverChanged) {
-      setState(() => _error = 'Change the price, quantity or handover, or accept the offer instead.');
+      setState(() => _error = tr('Change the price, quantity or handover, or accept the offer instead.'));
       return;
     }
     Navigator.of(context).pop(CounterOffer(
@@ -193,14 +194,14 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Counter on ${offer.cropName}',
+                      tr('Counter on {cropName}', {'cropName': offer.cropName}),
                       style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 4),
-                    Text('On the table: $current', style: const TextStyle(color: AppColors.gray, fontSize: 13)),
+                    Text(tr('On the table: {current}', {'current': current}), style: const TextStyle(color: AppColors.gray, fontSize: 13)),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Your counter replaces this offer.',
+                    Text(
+                      tr('Your counter replaces this offer.'),
                       style: TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                     const SizedBox(height: 16),
@@ -211,7 +212,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() => _error = null),
                       decoration: InputDecoration(
-                        labelText: 'Price per ${offer.unit}',
+                        labelText: tr('Price per {unit}', {'unit': offer.unit}),
                         prefixText: 'PHP ',
                         errorText: _priceError,
                       ),
@@ -224,7 +225,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() => _error = null),
                       decoration: InputDecoration(
-                        labelText: 'Quantity',
+                        labelText: tr('Quantity'),
                         suffixText: offer.unit,
                         errorText: _quantityError,
                       ),
@@ -251,14 +252,14 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                           color: Colors.orange.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Row(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(Icons.local_gas_station_outlined, size: 16, color: AppColors.black),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Farther than you usually go. You can raise the price per unit to cover the extra transport.',
+                                tr('Farther than you usually go. You can raise the price per unit to cover the extra transport.'),
                                 style: TextStyle(color: AppColors.black, fontSize: 12, height: 1.35),
                               ),
                             ),
@@ -287,7 +288,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                           side: const BorderSide(color: AppColors.border),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: const Text('Cancel'),
+                        child: Text(tr('Cancel')),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -298,7 +299,7 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                           backgroundColor: AppColors.green,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: const Text('Send Counter', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: Text(tr('Send Counter'), style: TextStyle(fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],
@@ -343,10 +344,10 @@ class _DeclineReasonSheetState extends State<_DeclineReasonSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Decline this offer?', style: TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(tr('Decline this offer?'), style: TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text(
-              'Pick a reason. The buyer sees it in the chat, so they know what to change.',
+            Text(
+              tr('Pick a reason. The buyer sees it in the chat, so they know what to change.'),
               style: TextStyle(color: AppColors.gray, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -356,7 +357,7 @@ class _DeclineReasonSheetState extends State<_DeclineReasonSheet> {
               children: [
                 for (final reason in DeclineReason.values)
                   ChoiceChip(
-                    label: Text(reason.label),
+                    label: Text(tr(reason.label)),
                     selected: _reason == reason,
                     onSelected: (selected) => setState(() => _reason = selected ? reason : null),
                     showCheckmark: false,
@@ -382,7 +383,7 @@ class _DeclineReasonSheetState extends State<_DeclineReasonSheet> {
                       side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text('Keep Offer'),
+                    child: Text(tr('Keep Offer')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -393,7 +394,7 @@ class _DeclineReasonSheetState extends State<_DeclineReasonSheet> {
                       backgroundColor: Colors.redAccent,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text('Decline', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(tr('Decline'), style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// A password field with an eye button to show or hide what was typed.
 /// [decoration] is the page's usual field look; the button goes in its
@@ -47,7 +48,7 @@ class _KuboPasswordFieldState extends State<KuboPasswordField> {
       autofillHints: widget.autofillHints,
       decoration: widget.decoration.copyWith(
         suffixIcon: IconButton(
-          tooltip: _hidden ? 'Show password' : 'Hide password',
+          tooltip: _hidden ? tr('Show password') : tr('Hide password'),
           onPressed: () => setState(() => _hidden = !_hidden),
           icon: Icon(
             _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,

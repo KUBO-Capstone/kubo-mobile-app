@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/market_service.dart';
 import '../providers/market_product_controller.dart';
@@ -78,7 +79,7 @@ class _MarketProductPageState extends State<MarketProductPage> {
                     children: [
                       Expanded(
                         child: MarketViewPill(
-                          label: 'Dashboard',
+                          label: tr('Dashboard'),
                           selected: !isMap,
                           onTap: () => _controller.showView(MarketDetailView.dashboard),
                         ),
@@ -86,7 +87,7 @@ class _MarketProductPageState extends State<MarketProductPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: MarketViewPill(
-                          label: 'Map',
+                          label: tr('Map'),
                           selected: isMap,
                           onTap: () => _controller.showView(MarketDetailView.map),
                         ),
@@ -115,8 +116,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(error ?? 'No data for this product.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
-              TextButton(onPressed: _controller.load, child: const Text('Retry')),
+              Text(error ?? tr('No data for this product.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
+              TextButton(onPressed: _controller.load, child: Text(tr('Retry'))),
             ],
           ),
         ),
@@ -137,19 +138,19 @@ class _MarketProductPageState extends State<MarketProductPage> {
           child: MarketSummaryCard(product: product),
         ),
         const SizedBox(height: 8),
-        const MarketTableHeader(labels: ['Region', 'Markets', 'Avg. Price (Php)', 'Unit', '+/-']),
+        MarketTableHeader(labels: [tr('Region'), tr('Markets'), tr('Avg. Price (Php)'), tr('Unit'), '+/-']),
         const Divider(height: 1, color: AppColors.border),
         if (product.areas.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24),
-            child: Text('No area prices recorded yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
+            child: Text(tr('No area prices recorded yet.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
           ),
         // One row per region: its price, and how many markets DA monitors
         // there. Tapping the count lists those markets.
         for (final area in product.areas)
           MarketTableRow(
             leading: isFilledIn(area) ? '${area.region} *' : area.region,
-            secondary: area.sampleSize == 0 ? '—' : '${area.sampleSize} ${area.sampleSize == 1 ? 'market' : 'markets'}',
+            secondary: area.sampleSize == 0 ? '—' : '${area.sampleSize} ${area.sampleSize == 1 ? tr('market') : tr('markets')}',
             onSecondaryTap: area.sampleSize == 0 ? null : () => showRegionMarketsSheet(context, product: product, region: area),
             price: area.avgPrice,
             unit: area.unit,
@@ -160,11 +161,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
               product.isMonthly
-                  ? 'Prices are PSA OpenSTAT monthly ${product.priceType} averages; +/- compares with the month before. '
-                      'Markets are from DA Bantay Presyo, with their own daily prices.'
-                      '${product.areas.any(isFilledIn) ? '\n* No OpenSTAT price for this region: the average of its DA markets, +/- vs a week earlier.' : ''}'
-                  : '+/- compares with the same region a week earlier. Regions record on different days; '
-                      'each row shows its own latest date on the map.',
+                  ? tr('Prices are PSA OpenSTAT monthly {priceType} averages; +/- compares with the month before. ' 'Markets are from DA Bantay Presyo, with their own daily prices.' '{earlier}', {'priceType': tr(product.priceType), 'earlier': product.areas.any(isFilledIn) ? tr('\n* No OpenSTAT price for this region: the average of its DA markets, +/- vs a week earlier.') : ''})
+                  : tr('+/- compares with the same region a week earlier. Regions record on different days; ' 'each row shows its own latest date on the map.'),
               style: const TextStyle(color: AppColors.gray, fontSize: 10, height: 1.4),
             ),
           ),

@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/amount_input.dart';
 import '../../../core/utils/focused_field_scroller.dart';
 import '../../../core/utils/offer_price_check.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -32,23 +33,23 @@ Future<NegotiationRecord?> showMakeOfferDialog(
   // These are the cases the server would reject anyway; catching them here
   // keeps the form from opening on something that can never succeed.
   if (buyerId == null) {
-    messenger.showSnackBar(const SnackBar(content: Text('Log in to make an offer.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Log in to make an offer.'))));
     return Future.value(null);
   }
   if (listing.isSoldOut) {
-    messenger.showSnackBar(const SnackBar(content: Text('This listing is sold out.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('This listing is sold out.'))));
     return Future.value(null);
   }
   if (!listing.canReceiveOffers) {
-    messenger.showSnackBar(const SnackBar(content: Text('This listing cannot receive offers.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('This listing cannot receive offers.'))));
     return Future.value(null);
   }
   if (listing.sellerId == buyerId) {
-    messenger.showSnackBar(const SnackBar(content: Text('This is your own listing.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('This is your own listing.'))));
     return Future.value(null);
   }
   // An account made with Google has no contact number or address yet.
-  if (!ensureProfileComplete(context, toDo: 'make an offer')) {
+  if (!ensureProfileComplete(context, toDo: tr('make an offer'))) {
     return Future.value(null);
   }
 
@@ -91,7 +92,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   final _fulfillmentKey = GlobalKey();
 
   SyntheticListingRecord get listing => widget.listing;
-  String get unit => listing.unit ?? 'unit';
+  String get unit => listing.unit ?? tr('unit');
 
   @override
   void initState() {
@@ -145,7 +146,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   /// decimals, zero, or (after Make Offer) empty.
   String? get _priceError => amountInputError(
         _priceController.text,
-        what: 'your price per $unit',
+        what: tr('your price per {unit}', {'unit': unit}),
         maxDecimals: 2,
         required: _submitted,
       );
@@ -154,7 +155,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
   /// asking for more than the listing has left.
   String? get _quantityError => amountInputError(
         _quantityController.text,
-        what: 'a quantity',
+        what: tr('a quantity'),
         maxDecimals: 3,
         required: _submitted,
         max: listing.availableQuantity,
@@ -251,18 +252,18 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '${listing.sellerLabel} listed ${listing.title} for $asking',
+                      tr('{sellerLabel} listed {title} for {asking}', {'sellerLabel': listing.sellerLabel, 'title': listing.title, 'asking': asking}),
                       style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w700, height: 1.4),
                     ),
                     const SizedBox(height: 8),
                     const Divider(color: AppColors.border, thickness: 1),
                     const SizedBox(height: 12),
-                    _Label('Your price per $unit'),
+                    _Label(tr('Your price per {unit}', {'unit': unit})),
                     const SizedBox(height: 8),
                     _OfferField(
                       key: _priceKey,
                       controller: _priceController,
-                      hint: 'Enter your offer',
+                      hint: tr('Enter your offer'),
                       suffix: 'PHP',
                       autofocus: true,
                       enabled: !_submitting,
@@ -273,14 +274,14 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                     const SizedBox(height: 14),
                     _Label(
                       listing.availableQuantity == null
-                          ? 'Quantity'
-                          : 'Quantity (${_trim(listing.availableQuantity!)} $unit available)',
+                          ? tr('Quantity')
+                          : tr('Quantity ({availableQuantity} {unit} available)', {'availableQuantity': _trim(listing.availableQuantity!), 'unit': unit}),
                     ),
                     const SizedBox(height: 8),
                     _OfferField(
                       key: _quantityKey,
                       controller: _quantityController,
-                      hint: 'How much',
+                      hint: tr('How much'),
                       suffix: unit,
                       enabled: !_submitting,
                       errorText: _quantityError,
@@ -294,10 +295,10 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Could not load the seller's pickup and delivery options. $_reachError",
+                            tr("Could not load the seller's pickup and delivery options. {reachError}", {'reachError': _reachError}),
                             style: TextStyle(color: _submitted ? Colors.redAccent : AppColors.gray, fontSize: 12),
                           ),
-                          TextButton(onPressed: _loadReach, child: const Text('Try Again')),
+                          TextButton(onPressed: _loadReach, child: Text(tr('Try Again'))),
                         ],
                       )
                     else
@@ -343,7 +344,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
                           )
-                        : const Text('Make Offer', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        : Text(tr('Make Offer'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),

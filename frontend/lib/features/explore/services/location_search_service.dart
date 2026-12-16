@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../l10n/l10n.dart';
 import '../models/location_result.dart';
 
 /// Place search backed by OpenStreetMap's Nominatim, the geocoding counterpart
@@ -45,7 +46,7 @@ class LocationSearchService {
         .timeout(const Duration(seconds: 15));
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Location search failed (${response.statusCode})');
+      throw Exception(tr('Location search failed ({statusCode})', {'statusCode': response.statusCode}));
     }
 
     final decoded = jsonDecode(response.body);

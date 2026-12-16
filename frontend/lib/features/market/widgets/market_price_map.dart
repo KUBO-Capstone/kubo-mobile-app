@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -111,8 +112,8 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                           color: AppColors.softBackground,
                           alignment: Alignment.center,
                           padding: const EdgeInsets.all(24),
-                          child: const Text(
-                            'No mapped prices for this region yet.',
+                          child: Text(
+                            tr('No mapped prices for this region yet.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.gray, fontSize: 14),
                           ),
@@ -175,8 +176,8 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                                     ),
                               ],
                             ),
-                            const RichAttributionWidget(
-                              attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+                            RichAttributionWidget(
+                              attributions: [TextSourceAttribution(tr('OpenStreetMap contributors'))],
                             ),
                           ],
                         ),
@@ -280,11 +281,11 @@ class _RegionDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.gray),
           style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('All Regions')),
+            DropdownMenuItem<String?>(value: null, child: Text(tr('All Regions'))),
             for (final name in regionNames) DropdownMenuItem<String?>(value: name, child: Text(name)),
           ],
           selectedItemBuilder: (context) => [
-            for (final label in ['All Regions', ...regionNames])
+            for (final label in [tr('All Regions'), ...regionNames])
               Row(
                 children: [
                   const Icon(Icons.location_on_outlined, size: 16, color: AppColors.black),

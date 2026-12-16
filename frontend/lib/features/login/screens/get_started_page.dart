@@ -4,6 +4,7 @@ import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_format.dart';
 import '../../../core/utils/password_policy.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_password_checklist.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
@@ -125,8 +126,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
 
   String? get _confirmError {
     if (!_submitted) return null;
-    if (_confirmPasswordController.text.isEmpty) return 'Type your password again.';
-    if (_confirmPasswordController.text != _passwordController.text) return 'The passwords do not match.';
+    if (_confirmPasswordController.text.isEmpty) return tr('Type your password again.');
+    if (_confirmPasswordController.text != _passwordController.text) return tr('The passwords do not match.');
     return null;
   }
 
@@ -161,7 +162,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
         city == null ||
         zipCode.isEmpty ||
         (!(_controller.isNcr) && province == null)) {
-      _showMessage('Please complete all account and address fields');
+      _showMessage(tr('Please complete all account and address fields'));
       return;
     }
 
@@ -243,8 +244,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Let\'s get you started',
+                        Text(
+                          tr('Let\'s get you started'),
                           style: TextStyle(
                             color: AppColors.black,
                             fontSize: 28,
@@ -253,8 +254,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'I just wanna know you better, know you better, know you better now',
+                        Text(
+                          tr('I just wanna know you better, know you better, know you better now'),
                           style: TextStyle(
                             color: AppColors.gray,
                             fontSize: 13,
@@ -263,7 +264,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         ),
                         const SizedBox(height: 20),
                         LoginFieldSection(
-                          label: 'First Name',
+                          label: tr('First Name'),
                           child: TextFormField(
                             controller: _usernameController,
                             onChanged: _controller.setUsername,
@@ -273,13 +274,13 @@ class _GetStartedPageState extends State<GetStartedPage> {
                               FocusScope.of(context).nextFocus();
                             },
                             decoration: _underlineDecoration(
-                              hintText: 'Write your first name here',
+                              hintText: tr('Write your first name here'),
                             ),
                           ),
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
-                          label: 'Last Name',
+                          label: tr('Last Name'),
                           child: TextFormField(
                             controller: _lastNameController,
                             textCapitalization: TextCapitalization.words,
@@ -288,13 +289,13 @@ class _GetStartedPageState extends State<GetStartedPage> {
                               FocusScope.of(context).nextFocus();
                             },
                             decoration: _underlineDecoration(
-                              hintText: 'Write your last name here',
+                              hintText: tr('Write your last name here'),
                             ),
                           ),
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
-                          label: 'Email',
+                          label: tr('Email'),
                           child: TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
@@ -306,14 +307,14 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         const SizedBox(height: 22),
                         LoginFieldSection(
                           key: _passwordKey,
-                          label: 'Password',
+                          label: tr('Password'),
                           child: KuboPasswordField(
                             controller: _passwordController,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.newPassword],
                             onChanged: (_) => setState(() {}),
                             decoration: _underlineDecoration(
-                              hintText: 'Choose a password',
+                              hintText: tr('Choose a password'),
                             ).copyWith(errorText: _passwordError),
                           ),
                         ),
@@ -322,20 +323,20 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         KuboPasswordChecklist(controller: _passwordController, showErrors: _submitted),
                         const SizedBox(height: 22),
                         LoginFieldSection(
-                          label: 'Confirm Password',
+                          label: tr('Confirm Password'),
                           child: KuboPasswordField(
                             controller: _confirmPasswordController,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.newPassword],
                             onChanged: (_) => setState(() {}),
                             decoration: _underlineDecoration(
-                              hintText: 'Type the same password again',
+                              hintText: tr('Type the same password again'),
                             ).copyWith(errorText: _confirmError),
                           ),
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
-                          label: 'Contact Number',
+                          label: tr('Contact Number'),
                           child: TextFormField(
                             controller: _contactNumberController,
                             keyboardType: TextInputType.phone,
@@ -346,7 +347,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
-                          label: 'Region',
+                          label: tr('Region'),
                           child: DropdownButtonFormField<Region>(
                             key: ValueKey(_controller.selectedRegion?.id),
                             value: _controller.selectedRegion,
@@ -360,7 +361,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                                 .toList(growable: false),
                             onChanged: _controller.setRegion,
                             decoration: _filledDecoration(
-                              hintText: 'Select your region',
+                              hintText: tr('Select your region'),
                             ),
                             icon: const Icon(Icons.keyboard_arrow_down_rounded),
                             menuMaxHeight: 320,
@@ -370,7 +371,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         const SizedBox(height: 18),
                         if (!_controller.isNcr)
                           LoginFieldSection(
-                            label: 'Province',
+                            label: tr('Province'),
                             child: DropdownButtonFormField<Province>(
                               key: ValueKey(_controller.selectedProvince?.id),
                               value: _controller.selectedProvince,
@@ -389,8 +390,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
                               decoration: _filledDecoration(
                                 hintText:
                                     _controller.selectedRegion == null
-                                        ? 'Select a region first'
-                                        : 'Select your province',
+                                        ? tr('Select a region first')
+                                        : tr('Select your province'),
                               ),
                               icon: const Icon(
                                 Icons.keyboard_arrow_down_rounded,
@@ -401,7 +402,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                           ),
                         if (!_controller.isNcr) const SizedBox(height: 18),
                         LoginFieldSection(
-                          label: 'City',
+                          label: tr('City'),
                           child: DropdownButtonFormField<Municipality>(
                             key: ValueKey(
                               '${_controller.selectedRegion?.id}:${_controller.selectedProvince?.id}',
@@ -425,11 +426,11 @@ class _GetStartedPageState extends State<GetStartedPage> {
                             decoration: _filledDecoration(
                               hintText:
                                   _controller.selectedRegion == null
-                                      ? 'Select a region first'
+                                      ? tr('Select a region first')
                                       : (!_controller.isNcr &&
                                           _controller.selectedProvince == null)
-                                      ? 'Select a province first'
-                                      : 'Select your city',
+                                      ? tr('Select a province first')
+                                      : tr('Select your city'),
                             ),
                             icon: const Icon(Icons.keyboard_arrow_down_rounded),
                             menuMaxHeight: 320,
@@ -438,13 +439,13 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         ),
                         const SizedBox(height: 18),
                         LoginFieldSection(
-                          label: 'ZIP Code',
+                          label: tr('ZIP Code'),
                           child: TextFormField(
                             controller: _zipCodeController,
                             keyboardType: TextInputType.number,
                             maxLength: 4,
                             decoration: _underlineDecoration(
-                              hintText: 'e.g. 1000',
+                              hintText: tr('e.g. 1000'),
                             ).copyWith(counterText: ''),
                           ),
                         ),
@@ -452,7 +453,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         LegalAgreementCheckbox(
                           value: _acceptedTerms,
                           errorText: _submitted && !_acceptedTerms
-                              ? 'Please agree to the Terms of Service and Privacy Policy to create an account.'
+                              ? tr('Please agree to the Terms of Service and Privacy Policy to create an account.')
                               : null,
                           onChanged: (value) => setState(() => _acceptedTerms = value),
                         ),
@@ -470,8 +471,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
                               ),
                             ),
                             onPressed: _isSubmitting ? null : _createAccount,
-                            child: const Text(
-                              'Create Account',
+                            child: Text(
+                              tr('Create Account'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,

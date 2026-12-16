@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// Hero image block used on the login and account-creation screens.
 class KuboHeroImage extends StatelessWidget {
@@ -25,11 +26,11 @@ class KuboHeroImage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
-                children: const [
+                children: [
                   Icon(Icons.cabin_rounded, size: 72, color: AppColors.green),
                   SizedBox(height: 12),
                   Text(
-                    'Add the Kubo illustration to\nassets/images/kubo_house.jpg',
+                    tr('Add the Kubo illustration to\nassets/images/kubo_house.jpg'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.gray,

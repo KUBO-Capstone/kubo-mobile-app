@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// What is wrong with an amount typed into a price or quantity field, or
 /// null when it is fine. Shown under the field as it is typed, so a typo
 /// ("3 5", "1.2532", "2,5") turns the field red instead of only blocking
@@ -16,23 +18,23 @@ String? amountInputError(
   String? unit,
 }) {
   final value = text.trim();
-  if (value.isEmpty) return required ? 'Enter $what.' : null;
-  if (RegExp(r'\s').hasMatch(value)) return 'Remove the space.';
-  if (value.contains(',')) return 'Use a dot for decimals, e.g. 2.5.';
+  if (value.isEmpty) return required ? tr('Enter {what}.', {'what': what}) : null;
+  if (RegExp(r'\s').hasMatch(value)) return tr('Remove the space.');
+  if (value.contains(',')) return tr('Use a dot for decimals, e.g. 2.5.');
   if (!RegExp(r'^\d*\.?\d*$').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
-    return 'Numbers only, e.g. 2 or 2.5.';
+    return tr('Numbers only, e.g. 2 or 2.5.');
   }
   final dot = value.indexOf('.');
   final decimals = dot < 0 ? 0 : value.length - dot - 1;
   if (decimals > maxDecimals) {
     return maxDecimals == 0
-        ? 'Whole numbers only.'
-        : 'Up to $maxDecimals decimal place${maxDecimals == 1 ? '' : 's'}.';
+        ? tr('Whole numbers only.')
+        : tr('Up to {maxDecimals} decimal place{s}.', {'maxDecimals': maxDecimals, 's': maxDecimals == 1 ? '' : 's'});
   }
   final amount = double.parse(value);
-  if (amount <= 0) return 'Must be more than 0.';
+  if (amount <= 0) return tr('Must be more than 0.');
   if (max != null && amount > max) {
-    return 'Only ${formatAmountInput(max)}${unit == null ? '' : ' $unit'} available';
+    return tr('Only {max}{unit} available', {'max': formatAmountInput(max), 'unit': unit == null ? '' : ' $unit'});
   }
   return null;
 }

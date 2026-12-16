@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// The back chevron for the top-left corner of every screen that is not a
 /// tab. It goes back the same way the Android back button and the iOS
@@ -18,7 +19,7 @@ class KuboBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Back',
+      tooltip: tr('Back'),
       icon: Icon(Icons.arrow_back_ios_new, size: 18, color: color),
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );

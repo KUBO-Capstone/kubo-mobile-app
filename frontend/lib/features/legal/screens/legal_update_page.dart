@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../login/services/auth_service.dart';
 import '../../login/widgets/log_out_flow.dart';
 import '../../orders/providers/orders_controller.dart';
@@ -53,7 +54,7 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
 
   Future<void> _accept() async {
     if (!_agreed) {
-      setState(() => _error = 'Tick the box to continue, or log out.');
+      setState(() => _error = tr('Tick the box to continue, or log out.'));
       return;
     }
     setState(() {
@@ -98,16 +99,14 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
             children: [
               const Icon(Icons.verified_user_outlined, color: AppColors.green, size: 48),
               const SizedBox(height: 16),
-              const Text(
-                'Our Terms and Privacy Policy',
+              Text(
+                tr('Our Terms and Privacy Policy'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.black),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Before you continue, please read and accept Kubo\'s Terms of Service and Privacy Policy. '
-                'They explain the rules for buying and selling on Kubo, what information we collect, '
-                'who can see it, and the rights you have over it.',
+              Text(
+                tr('Before you continue, please read and accept Kubo\'s Terms of Service and Privacy Policy. ' 'They explain the rules for buying and selling on Kubo, what information we collect, ' 'who can see it, and the rights you have over it.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.gray, fontSize: 14, height: 1.45),
               ),
@@ -132,7 +131,7 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
                 onPressed: _saving ? null : _accept,
                 child: _saving
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                    : const Text('Accept and Continue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    : Text(tr('Accept and Continue'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               ),
               const SizedBox(height: 8),
               TextButton(
@@ -140,18 +139,18 @@ class _LegalUpdatePageState extends State<LegalUpdatePage> {
                 onPressed: _saving
                     ? null
                     : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _OrdersInProgressPage())),
-                child: const Text('Finish Orders in Progress', style: TextStyle(color: AppColors.green)),
+                child: Text(tr('Finish Orders in Progress'), style: TextStyle(color: AppColors.green)),
               ),
               TextButton(
                 onPressed: _saving ? null : () => endSessionAndShowLogin(Navigator.of(context, rootNavigator: true)),
-                child: const Text('Log Out', style: TextStyle(color: AppColors.gray)),
+                child: Text(tr('Log Out'), style: TextStyle(color: AppColors.gray)),
               ),
               // Erasure is a right of its own (Data Privacy Act): nobody has
               // to accept new terms to be able to leave.
               TextButton(
                 key: const Key('legal-update-delete'),
                 onPressed: _saving ? null : () => confirmAndDeleteAccount(context),
-                child: Text('Delete My Account Instead', style: TextStyle(color: Colors.red.shade700)),
+                child: Text(tr('Delete My Account Instead'), style: TextStyle(color: Colors.red.shade700)),
               ),
             ],
           ),
@@ -196,7 +195,7 @@ class _OrdersInProgressPageState extends State<_OrdersInProgressPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Orders in Progress')),
+      appBar: AppBar(title: Text(tr('Orders in Progress'))),
       body: ListenableBuilder(
         listenable: _orders,
         builder: (context, _) {
@@ -213,14 +212,14 @@ class _OrdersInProgressPageState extends State<_OrdersInProgressPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(_orders.errorMessage!, textAlign: TextAlign.center),
-                    TextButton(onPressed: _orders.load, child: const Text('Try Again')),
+                    TextButton(onPressed: _orders.load, child: Text(tr('Try Again'))),
                   ],
                 ),
               ),
             );
           }
           if (open.isEmpty || userId == null) {
-            return const Center(child: Text('You have no orders in progress.'));
+            return Center(child: Text(tr('You have no orders in progress.')));
           }
           return RefreshIndicator(
             onRefresh: _orders.load,

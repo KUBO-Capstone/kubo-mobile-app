@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../legal/screens/legal_document_page.dart';
 import '../../legal/services/legal_service.dart';
@@ -26,7 +27,7 @@ Future<void> confirmAndDeleteAccount(BuildContext context, {ProfileService? serv
   if (hasPassword is! bool) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Could not check your account. Check your connection and try again.')));
+      ..showSnackBar(SnackBar(content: Text(tr('Could not check your account. Check your connection and try again.'))));
     return;
   }
   final deleted = await showDialog<bool>(
@@ -38,7 +39,7 @@ Future<void> confirmAndDeleteAccount(BuildContext context, {ProfileService? serv
   endSessionAndShowLogin(navigator);
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('Your account has been deleted.')));
+    ..showSnackBar(SnackBar(content: Text(tr('Your account has been deleted.'))));
 }
 
 class _DeleteAccountDialog extends StatefulWidget {
@@ -96,23 +97,20 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     return PopScope(
       canPop: !_deleting,
       child: AlertDialog(
-        title: const Text('Delete your account?'),
+        title: Text(tr('Delete your account?')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'This cannot be undone. Your name, email, contact number, password, photo, addresses and '
-                'followers are deleted, and your listings are taken down.\n\n'
-                'Orders, reviews and the chat messages you sent stay for the other people involved, '
-                'shown as "Deleted User".',
+              Text(
+                tr('This cannot be undone. Your name, email, contact number, password, photo, addresses and ' 'followers are deleted, and your listings are taken down.\n\n' 'Orders, reviews and the chat messages you sent stay for the other people involved, ' 'shown as "Deleted User".'),
                 style: TextStyle(fontSize: 13, height: 1.4),
               ),
               TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: _deleting ? null : () => LegalDocumentPage.open(context, LegalDoc.accountDeletion),
-                child: const Text('What is deleted and what stays'),
+                child: Text(tr('What is deleted and what stays')),
               ),
               const SizedBox(height: 4),
               TextField(
@@ -122,7 +120,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                 autofocus: true,
                 enabled: !_deleting,
                 decoration: InputDecoration(
-                  labelText: widget.hasPassword ? 'Your password' : 'Type DELETE to confirm',
+                  labelText: widget.hasPassword ? tr('Your password') : tr('Type DELETE to confirm'),
                   errorText: _error,
                   errorMaxLines: 3,
                 ),
@@ -134,7 +132,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         actions: [
           TextButton(
             onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             key: const Key('delete-account-confirm'),
@@ -142,7 +140,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             style: TextButton.styleFrom(foregroundColor: red),
             child: _deleting
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Delete Account'),
+                : Text(tr('Delete Account')),
           ),
         ],
       ),

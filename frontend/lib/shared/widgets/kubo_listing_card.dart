@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/listing/screens/listing_page.dart';
 import '../../features/shell/providers/app_shell_controller.dart';
+import '../../l10n/l10n.dart';
 import '../data/synthetic_records.dart';
 import 'kubo_page_route.dart';
 import 'kubo_image.dart';
@@ -90,8 +91,8 @@ class KuboListingCard extends StatelessWidget {
                           color: AppColors.black,
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text(
-                          'Sold Out',
+                        child: Text(
+                          tr('Sold Out'),
                           style: TextStyle(
                             color: AppColors.white,
                             fontSize: 10,

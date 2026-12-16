@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../providers/notification_provider.dart';
 
@@ -19,8 +20,8 @@ class NotificationDetailPage extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'NOTIFICATION DETAILS',
+        title: Text(
+          tr('NOTIFICATION DETAILS'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 14,
@@ -32,19 +33,19 @@ class NotificationDetailPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
         children: [
-          _section('Notification', [
-            _detailRow('Title', notification.title),
-            _detailRow('Message', notification.message),
-            _detailRow('Date', '${notification.date}, ${notification.time}'),
+          _section(tr('Notification'), [
+            _detailRow(tr('Title'), tr(notification.title)),
+            _detailRow(tr('Message'), notification.shownMessage),
+            _detailRow(tr('Date'), '${notification.date}, ${notification.time}'),
           ]),
           const SizedBox(height: 12),
-          _section('People', [
-            _detailRow('Sender', notification.sender?.name ?? 'Deleted user'),
+          _section(tr('People'), [
+            _detailRow(tr('Sender'), notification.sender?.name ?? tr('Deleted user')),
             if (notification.sender?.email.isNotEmpty ?? false)
-              _detailRow('Sender email', notification.sender!.email),
-            _detailRow('Recipient', notification.recipient.name),
+              _detailRow(tr('Sender email'), notification.sender!.email),
+            _detailRow(tr('Recipient'), notification.recipient.name),
             if (notification.recipient.email.isNotEmpty)
-              _detailRow('Recipient email', notification.recipient.email),
+              _detailRow(tr('Recipient email'), notification.recipient.email),
           ]),
           if (product != null) ...[
             const SizedBox(height: 12),
@@ -74,10 +75,10 @@ class NotificationDetailPage extends StatelessWidget {
               children: [
                 Text(product.name, style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                _detailRow('Category', product.category),
-                _detailRow('Price', 'PHP ${product.price.toStringAsFixed(2)} / ${product.unit}'),
-                _detailRow('Available', '${product.quantity} ${product.unit}'),
-                _detailRow('Status', product.status),
+                _detailRow(tr('Category'), product.category),
+                _detailRow(tr('Price'), 'PHP ${product.price.toStringAsFixed(2)} / ${product.unit}'),
+                _detailRow(tr('Available'), '${product.quantity} ${product.unit}'),
+                _detailRow(tr('Status'), product.status),
               ],
             ),
           ),

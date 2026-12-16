@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../widgets/market_price_table.dart';
@@ -93,8 +94,8 @@ class _MarketDetailPageState extends State<MarketDetailPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error ?? 'No data for this market.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
-              TextButton(onPressed: _load, child: const Text('Retry')),
+              Text(_error ?? tr('No data for this market.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
+              TextButton(onPressed: _load, child: Text(tr('Retry'))),
             ],
           ),
         ),
@@ -120,7 +121,7 @@ class _MarketDetailPageState extends State<MarketDetailPage> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      "Couldn't refresh: $_error",
+                      tr("Couldn't refresh: {error}", {'error': _error}),
                       style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                     ),
                   ),
@@ -132,16 +133,16 @@ class _MarketDetailPageState extends State<MarketDetailPage> {
             child: _MarketHeader(market: market),
           ),
           if (market.commodities.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'DA no longer lists prices for this market.',
+                tr('DA no longer lists prices for this market.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.gray),
               ),
             )
           else ...[
-            const MarketTableHeader(labels: ['Commodity', 'Region Avg.', 'Price (Php)', 'Unit', 'vs Region']),
+            MarketTableHeader(labels: [tr('Commodity'), tr('Region Avg.'), tr('Price (Php)'), tr('Unit'), tr('vs Region')]),
             const Divider(height: 1, color: AppColors.border),
             for (final section in sections) ...[
               _SectionHeading(name: section.key, count: section.value.length),
@@ -161,10 +162,10 @@ class _MarketDetailPageState extends State<MarketDetailPage> {
                           ),
                 ),
             ],
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Text(
-                "vs Region compares this market's price with its region's average on the same day.",
+                tr("vs Region compares this market's price with its region's average on the same day."),
                 style: TextStyle(color: AppColors.gray, fontSize: 10, height: 1.4),
               ),
             ),
@@ -216,23 +217,22 @@ class _MarketHeader extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  [location ?? 'Location unknown', if (market.regionName.isNotEmpty) market.regionName].join(' · '),
+                  [location ?? tr('Location unknown'), if (market.regionName.isNotEmpty) market.regionName].join(' · '),
                   style: const TextStyle(color: AppColors.black, fontSize: 12),
                 ),
               ),
             ],
           ),
           if (location != null && market.isLocationApproximate)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 18, top: 2),
-              child: Text('Approximate location', style: TextStyle(color: AppColors.gray, fontSize: 10)),
+              child: Text(tr('Approximate location'), style: TextStyle(color: AppColors.gray, fontSize: 10)),
             ),
           const SizedBox(height: 6),
           Text(
             market.asOf == null
-                ? 'No current prices'
-                : 'As of ${formatDate(market.asOf)} · ${market.commodities.length} '
-                    '${market.commodities.length == 1 ? 'commodity' : 'commodities'}',
+                ? tr('No current prices')
+                : tr('As of {asOf} · {commodities} ' '{commodities2}', {'asOf': formatDate(market.asOf), 'commodities': market.commodities.length, 'commodities2': market.commodities.length == 1 ? tr('commodity') : tr('commodities')}),
             style: const TextStyle(color: AppColors.gray, fontSize: 12),
           ),
           const SizedBox(height: 6),

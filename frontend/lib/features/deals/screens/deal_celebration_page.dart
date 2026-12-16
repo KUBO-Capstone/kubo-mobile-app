@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../l10n/l10n.dart';
 import '../../chat/widgets/counter_offer_dialog.dart' show formatAmount;
 import '../widgets/confetti_burst.dart';
 
@@ -55,13 +56,13 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
     final seller = widget.isSeller;
     final total = widget.price * widget.quantity;
     final name = widget.counterpartyName;
-    final headline = 'You just closed a deal!';
-    final subline = seller ? '$name received the produce.' : 'You received your order from $name.';
+    final headline = tr('You just closed a deal!');
+    final subline = seller ? tr('{name} received the produce.', {'name': name}) : tr('You received your order from {name}.', {'name': name});
     final nextStep = widget.canReview
         ? (seller
-            ? 'How was dealing with $name? Your review helps other growers.'
-            : 'How was the produce? Your review helps other buyers, and photos of the quality and packaging help most.')
-        : 'Thanks for trading on Kubo.';
+            ? tr('How was dealing with {name}? Your review helps other growers.', {'name': name})
+            : tr('How was the produce? Your review helps other buyers, and photos of the quality and packaging help most.'))
+        : tr('Thanks for trading on Kubo.');
 
     return Scaffold(
       backgroundColor: AppColors.white,
@@ -73,7 +74,7 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
-                    tooltip: 'Close',
+                    tooltip: tr('Close'),
                     icon: const Icon(Icons.close, color: AppColors.black),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -93,11 +94,11 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
                                   seller ? AppAssets.bowingBearGif : AppAssets.congratsCowGif,
                                   height: 210,
                                   gaplessPlayback: true,
-                                  semanticLabel: seller ? 'A bear taking a thankful bow' : 'A cartoon cow cheering "Congrats"',
+                                  semanticLabel: seller ? tr('A bear taking a thankful bow') : tr('A cartoon cow cheering "Congrats"'),
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'Congratulations!',
+                                Text(
+                                  tr('Congratulations!'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: AppColors.green, fontSize: 30, fontWeight: FontWeight.w900),
                                 ),
@@ -117,7 +118,7 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
                                   child: Column(
                                     children: [
                                       Text(
-                                        seller ? 'Deal Amount' : 'Your Total',
+                                        seller ? tr('Deal Amount') : tr('Your Total'),
                                         style: const TextStyle(color: AppColors.gray, fontSize: 13, fontWeight: FontWeight.w600),
                                       ),
                                       const SizedBox(height: 4),
@@ -171,7 +172,7 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           child: Text(
-                            widget.canReview ? 'Write a Review' : 'Done',
+                            widget.canReview ? tr('Write a Review') : tr('Done'),
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                           ),
                         ),
@@ -183,13 +184,13 @@ class _DealCelebrationPageState extends State<DealCelebrationPage> {
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(DealCelebrationAction.viewEarnings),
                           style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                          child: const Text('See Lifetime Earnings', style: TextStyle(fontWeight: FontWeight.w700)),
+                          child: Text(tr('See Lifetime Earnings'), style: TextStyle(fontWeight: FontWeight.w700)),
                         ),
                       if (widget.canReview)
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(),
                           style: TextButton.styleFrom(foregroundColor: AppColors.gray),
-                          child: const Text('Maybe Later', style: TextStyle(fontWeight: FontWeight.w700)),
+                          child: Text(tr('Maybe Later'), style: TextStyle(fontWeight: FontWeight.w700)),
                         ),
                     ],
                   ),

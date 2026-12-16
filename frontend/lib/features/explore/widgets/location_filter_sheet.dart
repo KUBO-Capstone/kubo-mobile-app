@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../models/location_result.dart';
 import '../services/location_search_service.dart';
 
@@ -106,7 +107,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
       setState(() {
         _results = results;
         _searching = false;
-        _error = results.isEmpty ? 'No places found for "$query".' : null;
+        _error = results.isEmpty ? tr('No places found for "{query}".', {'query': query}) : null;
       });
     } catch (error) {
       debugPrint('Location search failed: $error');
@@ -114,7 +115,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
       setState(() {
         _results = const <LocationResult>[];
         _searching = false;
-        _error = 'Could not search locations. Check your connection.';
+        _error = tr('Could not search locations. Check your connection.');
       });
     }
   }
@@ -147,9 +148,8 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        throw const _LocationFailure(
-          'Location services are turned off. Enable them in system settings, '
-          'then try again.',
+        throw _LocationFailure(
+          tr('Location services are turned off. Enable them in system settings, ' 'then try again.'),
         );
       }
 
@@ -158,15 +158,13 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied) {
-        throw const _LocationFailure(
-          'Location permission was denied. Allow it to use your position, or '
-          'search for a place instead.',
+        throw _LocationFailure(
+          tr('Location permission was denied. Allow it to use your position, or ' 'search for a place instead.'),
         );
       }
       if (permission == LocationPermission.deniedForever) {
-        throw const _LocationFailure(
-          'Location permission is permanently denied. Enable it for Kubo in '
-          'system settings, or search for a place instead.',
+        throw _LocationFailure(
+          tr('Location permission is permanently denied. Enable it for Kubo in ' 'system settings, or search for a place instead.'),
         );
       }
 
@@ -188,9 +186,8 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
       }
 
       if (position == null) {
-        throw const _LocationFailure(
-          'No GPS fix yet. Move somewhere with a clearer signal, or search for '
-          'a place instead. (On an emulator, set a location first.)',
+        throw _LocationFailure(
+          tr('No GPS fix yet. Move somewhere with a clearer signal, or search for ' 'a place instead. (On an emulator, set a location first.)'),
         );
       }
 
@@ -198,7 +195,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
       setState(() {
         _locating = false;
         _selected = LocationResult(
-          label: 'My Location',
+          label: tr('My Location'),
           latitude: position!.latitude,
           longitude: position.longitude,
         );
@@ -216,7 +213,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
       if (!mounted) return;
       setState(() {
         _locating = false;
-        _error = 'Could not get your location. Search for a place instead.';
+        _error = tr('Could not get your location. Search for a place instead.');
       });
     }
   }
@@ -239,9 +236,9 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Search Location',
+                        tr('Search Location'),
                         style: TextStyle(
                           color: AppColors.black,
                           fontSize: 18,
@@ -263,7 +260,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _runSearch(),
                   decoration: InputDecoration(
-                    hintText: 'City, municipality, or barangay',
+                    hintText: tr('City, municipality, or barangay'),
                     suffixIcon:
                         _searching
                             ? const Padding(
@@ -287,8 +284,8 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                   controller: _radiusController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Radius',
-                    hintText: 'Kilometres (1 - 400)',
+                    labelText: tr('Radius'),
+                    hintText: tr('Kilometres (1 - 400)'),
                     suffixText: 'km',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -329,11 +326,11 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                                 Icons.my_location,
                                 color: AppColors.green,
                               ),
-                      title: const Text('Use My Current Location'),
+                      title: Text(tr('Use My Current Location')),
                       onTap: _locating ? null : _useCurrentLocation,
                     ),
                     if (_results.isNotEmpty) ...[
-                      const _SheetSectionLabel('Results'),
+                      _SheetSectionLabel(tr('Results')),
                       for (final result in _results)
                         _LocationTile(
                           icon: Icons.location_on_outlined,
@@ -343,7 +340,7 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                         ),
                     ],
                     if (widget.recentLocations.isNotEmpty) ...[
-                      const _SheetSectionLabel('Recent Locations'),
+                      _SheetSectionLabel(tr('Recent Locations')),
                       for (final recent in widget.recentLocations)
                         _LocationTile(
                           icon: Icons.history,
@@ -376,9 +373,8 @@ class _LocationFilterSheetState extends State<LocationFilterSheet> {
                       ),
                       child: Text(
                         selected == null
-                            ? 'Pick a Location to Apply'
-                            : 'Apply - ${_radiusKm.toStringAsFixed(0)} km of '
-                                '${selected.label}',
+                            ? tr('Pick a Location to Apply')
+                            : tr('Apply - {amount} km of ' '{label}', {'amount': _radiusKm.toStringAsFixed(0), 'label': selected.label}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

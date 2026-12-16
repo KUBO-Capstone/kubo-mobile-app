@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import '../../features/login/services/auth_service.dart';
 
@@ -28,7 +29,7 @@ class FollowListEntry {
     final photo = json['profile_photo_url']?.toString();
     return FollowListEntry(
       userId: (json['user_id'] as num).toInt(),
-      displayName: name.isEmpty ? 'Kubo member' : name,
+      displayName: name.isEmpty ? tr('Kubo member') : name,
       photoUrl: photo == null || photo.isEmpty ? '' : resolveProfilePhotoUrl(photo),
       isFollowing: json['is_following'] == true,
     );

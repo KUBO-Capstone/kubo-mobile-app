@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
@@ -118,7 +119,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         title: Text(title),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Cancel'))),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: listingErrorColor),
@@ -135,7 +136,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   // Undo is refused, and says so.
   bool _canUndoNow() {
     if (!_saving) return true;
-    _showMessage("Can't undo while listings are posting.");
+    _showMessage(tr("Can't undo while listings are posting."));
     return false;
   }
 
@@ -146,7 +147,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final restore = draft.captureForUndo();
     setState(draft.clear);
     _showUndo(
-      message: 'Listing ${_index + 1} cleared',
+      message: tr('Listing {index} cleared', {'index': _index + 1}),
       onUndo: () {
         if (mounted && _drafts.contains(draft) && _canUndoNow()) setState(restore);
       },
@@ -169,7 +170,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     });
     var undone = false;
     _showUndo(
-      message: 'Listing ${index + 1} deleted',
+      message: tr('Listing {index} deleted', {'index': index + 1}),
       onUndo: () {
         if (!mounted) return;
         undone = true;
@@ -198,9 +199,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final unsaved = _drafts.where((draft) => !draft.isBlank).length;
     if (!_isEditing && unsaved > 0) {
       final discard = await _confirm(
-        title: unsaved == 1 ? 'Discard this listing?' : 'Discard $unsaved drafts?',
-        message: 'What you entered has not been posted yet.',
-        action: 'Discard',
+        title: unsaved == 1 ? tr('Discard this listing?') : tr('Discard {unsaved} drafts?', {'unsaved': unsaved}),
+        message: tr('What you entered has not been posted yet.'),
+        action: tr('Discard'),
       );
       if (!discard) return;
     }
@@ -215,7 +216,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final draft = _draft;
     final remaining = draft.remainingPhotoSlots;
     if (remaining <= 0) {
-      _showMessage('A listing can have up to $maxListingPhotos photos.');
+      _showMessage(tr('A listing can have up to {maxListingPhotos} photos.', {'maxListingPhotos': maxListingPhotos}));
       return;
     }
     final source = await showModalBottomSheet<ImageSource>(
@@ -227,13 +228,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from Gallery'),
-              subtitle: Text('Up to $remaining more'),
+              title: Text(tr('Choose from Gallery')),
+              subtitle: Text(tr('Up to {remaining} more', {'remaining': remaining})),
               onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Take a Photo'),
+              title: Text(tr('Take a Photo')),
               onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
             ),
           ],
@@ -254,7 +255,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         picked = single == null ? const <XFile>[] : [single];
       }
     } on PlatformException catch (error) {
-      if (mounted) _showMessage(error.message ?? 'Could not open your photos.');
+      if (mounted) _showMessage(error.message ?? tr('Could not open your photos.'));
       return;
     }
     if (picked.isEmpty || !mounted) return;
@@ -262,7 +263,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final accepted = picked.take(draft.remainingPhotoSlots).toList();
     setState(() => draft.photos.addAll(accepted.map((file) => ListingPhoto.local(File(file.path)))));
     if (accepted.length < picked.length) {
-      _showMessage('Only the first ${accepted.length} photos were added. A listing can have up to $maxListingPhotos.');
+      _showMessage(tr('Only the first {accepted} photos were added. A listing can have up to {maxListingPhotos}.', {'accepted': accepted.length, 'maxListingPhotos': maxListingPhotos}));
     }
   }
 
@@ -278,13 +279,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
             if (index > 0)
               ListTile(
                 leading: const Icon(Icons.star_outline),
-                title: const Text('Make Cover Photo'),
-                subtitle: const Text('Buyers see this one first'),
+                title: Text(tr('Make Cover Photo')),
+                subtitle: Text(tr('Buyers see this one first')),
                 onTap: () => Navigator.of(sheetContext).pop('cover'),
               ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: listingErrorColor),
-              title: const Text('Remove Photo', style: TextStyle(color: listingErrorColor)),
+              title: Text(tr('Remove Photo'), style: TextStyle(color: listingErrorColor)),
               onTap: () => Navigator.of(sheetContext).pop('remove'),
             ),
           ],
@@ -299,11 +300,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
     });
     if (action != 'remove') return;
     _showUndo(
-      message: 'Photo removed',
+      message: tr('Photo removed'),
       onUndo: () {
         if (!mounted || !_drafts.contains(draft) || !_canUndoNow()) return;
         if (draft.remainingPhotoSlots <= 0) {
-          _showMessage('The photo was not put back: a listing can have up to $maxListingPhotos photos.');
+          _showMessage(tr('The photo was not put back: a listing can have up to {maxListingPhotos} photos.', {'maxListingPhotos': maxListingPhotos}));
           return;
         }
         setState(() => draft.photos.insert(index.clamp(0, draft.photos.length), photo));
@@ -342,7 +343,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       initialDate: current != null && !current.isBefore(first) && !current.isAfter(last) ? current : today,
       firstDate: first,
       lastDate: last,
-      helpText: draft.isPreorder ? 'Expected Harvest Date' : 'Harvest Date',
+      helpText: draft.isPreorder ? tr('Expected Harvest Date') : tr('Harvest Date'),
     );
     if (picked != null && mounted) setState(() => draft.harvestDate = picked);
   }
@@ -390,16 +391,16 @@ class _CreateListingPageState extends State<CreateListingPage> {
   Future<SyntheticListingRecord> _save(ListingDraft draft) async {
     final pending = draft.photos.where((photo) => photo.needsUpload).toList();
     if (pending.isNotEmpty) {
-      setState(() => _savingLabel = 'Uploading photos...');
+      setState(() => _savingLabel = tr('Uploading photos...'));
       final paths = await _service.uploadImages(pending.map((photo) => photo.file!).toList());
       if (paths.length != pending.length) {
-        throw Exception('Some photos could not be uploaded. Please use JPG, PNG, or WebP photos.');
+        throw Exception(tr('Some photos could not be uploaded. Please use JPG, PNG, or WebP photos.'));
       }
       for (var i = 0; i < pending.length; i++) {
         pending[i].serverPath = paths[i];
       }
     }
-    if (mounted) setState(() => _savingLabel = _isEditing ? 'Saving...' : 'Posting...');
+    if (mounted) setState(() => _savingLabel = _isEditing ? tr('Saving...') : tr('Posting...'));
     final submission = draft.toSubmission(draft.photos.map((photo) => photo.serverPath!).toList());
     final existing = widget.existing;
     return existing == null
@@ -413,7 +414,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   bool _ensureSignedIn() {
     if (AuthService.currentUserId != null) return true;
-    _showMessage('Please log in before ${_isEditing ? 'editing' : 'creating'} a listing.');
+    _showMessage(tr('Please log in before {creating} a listing.', {'creating': _isEditing ? tr('editing') : tr('creating')}));
     return false;
   }
 
@@ -422,7 +423,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final draft = _draft;
     if (_errorsFor(draft).isNotEmpty) {
       setState(() => draft.showErrors = true);
-      _showMessage('Please complete the details marked in red.');
+      _showMessage(tr('Please complete the details marked in red.'));
       return;
     }
     if (!_ensureSignedIn()) return;
@@ -433,12 +434,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
       _lastSaved = saved;
       if (_isEditing || _drafts.length == 1) {
         // Edits are confirmed by whoever opened the form.
-        if (!_isEditing) _showMessage('"${saved.title}" is now listed.');
+        if (!_isEditing) _showMessage(tr('"{title}" is now listed.', {'title': saved.title}));
         Navigator.of(context).pop(saved);
         return;
       }
       setState(() => _removeDraftAt(_drafts.indexOf(draft)));
-      _showMessage('"${saved.title}" is listed. ${_drafts.length} draft${_drafts.length == 1 ? '' : 's'} left.');
+      _showMessage(tr('"{title}" is listed. {drafts} draft{s} left.', {'title': saved.title, 'drafts': _drafts.length, 's': _drafts.length == 1 ? '' : 's'}));
       _lookUpReference(immediately: true);
     } catch (error) {
       if (mounted) _showMessage(_errorText(error));
@@ -461,8 +462,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
         _index = invalid.first;
       });
       _showMessage(invalid.length == 1
-          ? 'Listing ${invalid.first + 1} needs a few more details.'
-          : '${invalid.length} listings need a few more details.');
+          ? tr('Listing {first} needs a few more details.', {'first': invalid.first + 1})
+          : tr('{invalid} listings need a few more details.', {'invalid': invalid.length}));
       return;
     }
     if (!_ensureSignedIn()) return;
@@ -483,7 +484,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         if (_drafts.length > 1) setState(() => _removeDraftAt(_drafts.indexOf(draft)));
       }
       if (!mounted) return;
-      final postedLabel = 'Posted $posted listing${posted == 1 ? '' : 's'}.';
+      final postedLabel = tr('Posted {posted} listing{s}.', {'posted': posted, 's': posted == 1 ? '' : 's'});
       // A deleted draft put back with Undo while these were posting was not
       // in the batch. Leaving now would lose it, so the page stays on it.
       final restored = _drafts.where((draft) => !batch.contains(draft)).length;
@@ -495,7 +496,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           }
           _index = 0;
         });
-        _showMessage('$postedLabel $restored draft${restored == 1 ? '' : 's'} left.');
+        _showMessage(tr('{postedLabel} {restored} draft{s} left.', {'postedLabel': postedLabel, 'restored': restored, 's': restored == 1 ? '' : 's'}));
         return;
       }
       _showMessage(postedLabel);
@@ -503,7 +504,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     } catch (error) {
       // The draft that failed is selected and stays; earlier ones are posted.
       if (mounted) {
-        _showMessage(posted == 0 ? _errorText(error) : 'Posted $posted of $total. ${_errorText(error)}');
+        _showMessage(posted == 0 ? _errorText(error) : tr('Posted {posted} of {total}. {error}', {'posted': posted, 'total': total, 'error': _errorText(error)}));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -566,7 +567,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           elevation: 0,
           leading: const KuboBackButton(),
           title: Text(
-            _isEditing ? 'EDIT LISTING' : 'SELL YOUR PRODUCE',
+            _isEditing ? tr('EDIT LISTING') : tr('SELL YOUR PRODUCE'),
             style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
           ),
           centerTitle: true,
@@ -578,7 +579,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Post all (${_drafts.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(tr('Post all ({drafts})', {'drafts': _drafts.length}), style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Icon(Icons.chevron_right, size: 20),
                   ],
                 ),
@@ -628,7 +629,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       children: [
         Expanded(
           child: Text(
-            _isEditing ? 'Update your produce' : 'Listing ${_index + 1}',
+            _isEditing ? tr('Update your produce') : tr('Listing {index}', {'index': _index + 1}),
             style: const TextStyle(color: AppColors.black, fontSize: 24, fontWeight: FontWeight.w800),
           ),
         ),
@@ -636,11 +637,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
           TextButton(
             onPressed: _clearDraft,
             style: TextButton.styleFrom(foregroundColor: AppColors.green),
-            child: const Text('Clear Details', style: TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(tr('Clear Details'), style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         if (!_isEditing && _drafts.length > 1)
           IconButton(
-            tooltip: 'Delete this draft',
+            tooltip: tr('Delete this draft'),
             onPressed: _deleteDraft,
             icon: const Icon(Icons.delete_outline, color: AppColors.black),
           ),
@@ -660,8 +661,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
       const SizedBox(height: 8),
       Text(
         draft.photos.isEmpty
-            ? 'Add clear photos of your harvest. The first one is the cover.'
-            : 'Tap to edit photos. Long-press and drag to reorder. ${draft.photos.length}/$maxListingPhotos',
+            ? tr('Add clear photos of your harvest. The first one is the cover.')
+            : tr('Tap to edit photos. Long-press and drag to reorder. {photos}/{maxListingPhotos}', {'photos': draft.photos.length, 'maxListingPhotos': maxListingPhotos}),
         style: const TextStyle(color: AppColors.gray, fontSize: 12),
       ),
       ListingFieldError(errors[DraftField.photos]),
@@ -670,14 +671,14 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   List<Widget> _buildDetails(ListingDraft draft, Map<DraftField, String> errors) {
     return [
-      const ListingFieldLabel('Category'),
+      ListingFieldLabel(tr('Category')),
       ListingPickerField(
-        placeholder: 'Select a category',
-        value: draft.category == null ? null : ListingOptions.labelOf(ListingOptions.categories, draft.category),
+        placeholder: tr('Select a category'),
+        value: draft.category == null ? null : tr(ListingOptions.labelOf(ListingOptions.categories, draft.category)),
         icon: ListingOptions.categories.where((option) => option.value == draft.category).firstOrNull?.icon,
         hasError: errors.containsKey(DraftField.category),
         onTap: () => _pickOption(
-          title: 'Category',
+          title: tr('Category'),
           options: ListingOptions.categories,
           selected: draft.category,
           apply: (value) => draft.category = value,
@@ -685,13 +686,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
       ListingFieldError(errors[DraftField.category]),
       const SizedBox(height: 18),
-      const ListingFieldLabel('Listing Title'),
+      ListingFieldLabel(tr('Listing Title')),
       TextField(
         controller: draft.title,
         maxLength: 100,
         textCapitalization: TextCapitalization.sentences,
         decoration: listingInputDecoration(
-          hint: 'e.g. Lakatan bananas, Baguio strawberries',
+          hint: tr('e.g. Lakatan bananas, Baguio strawberries'),
           hasError: errors.containsKey(DraftField.title),
         ),
         onChanged: (_) {
@@ -701,24 +702,24 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
       ListingFieldError(errors[DraftField.title]),
       const SizedBox(height: 18),
-      const ListingFieldLabel('Quality'),
+      ListingFieldLabel(tr('Quality')),
       ListingPickerField(
-        placeholder: 'Select quality',
-        value: ListingOptions.labelOf(ListingOptions.qualityGrades, draft.qualityGrade),
+        placeholder: tr('Select quality'),
+        value: tr(ListingOptions.labelOf(ListingOptions.qualityGrades, draft.qualityGrade)),
         onTap: () => _pickOption(
-          title: 'Quality',
+          title: tr('Quality'),
           options: ListingOptions.qualityGrades,
           selected: draft.qualityGrade,
           apply: (value) => draft.qualityGrade = value,
         ),
       ),
       const SizedBox(height: 18),
-      const ListingFieldLabel('Farming Method'),
+      ListingFieldLabel(tr('Farming Method')),
       ListingPickerField(
-        placeholder: 'Select farming method',
-        value: ListingOptions.labelOf(ListingOptions.farmingMethods, draft.farmingMethod),
+        placeholder: tr('Select farming method'),
+        value: tr(ListingOptions.labelOf(ListingOptions.farmingMethods, draft.farmingMethod)),
         onTap: () => _pickOption(
-          title: 'Farming Method',
+          title: tr('Farming Method'),
           options: ListingOptions.farmingMethods,
           selected: draft.farmingMethod,
           apply: (value) => draft.farmingMethod = value,
@@ -729,8 +730,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   List<Widget> _buildDescription(ListingDraft draft) {
     return [
-      const ListingFieldLabel('Description', optional: true),
-      const Text('Choose a template', style: TextStyle(color: AppColors.gray, fontSize: 12)),
+      ListingFieldLabel(tr('Description'), optional: true),
+      Text(tr('Choose a template'), style: TextStyle(color: AppColors.gray, fontSize: 12)),
       const SizedBox(height: 8),
       SizedBox(
         height: kuboChipRowHeight(context, 13, normal: 40),
@@ -741,7 +742,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           itemBuilder: (_, index) {
             final template = DescriptionTemplate.values[index];
             return ListingChoicePill(
-              label: template.label,
+              label: tr(template.label),
               selected: draft.template == template,
               onTap: () => setState(() => draft.applyTemplate(template)),
             );
@@ -756,7 +757,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         maxLength: 2000,
         textCapitalization: TextCapitalization.sentences,
         decoration: listingInputDecoration(
-          hint: 'Variety, size, taste, how it was stored, and anything buyers should know.',
+          hint: tr('Variety, size, taste, how it was stored, and anything buyers should know.'),
         ),
         onChanged: (_) => setState(() {}),
       ),
@@ -767,7 +768,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final reference = _references[_referenceKey(draft)];
     final marketPrice = reference?.comparisonPrice;
     return [
-      const ListingFieldLabel('Price'),
+      ListingFieldLabel(tr('Price')),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -777,7 +778,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
               decoration: listingInputDecoration(
-                hint: 'Price of your listing',
+                hint: tr('Price of your listing'),
                 prefix: 'PHP',
                 hasError: errors.containsKey(DraftField.price),
               ),
@@ -788,10 +789,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
           SizedBox(
             width: 120,
             child: ListingPickerField(
-              placeholder: 'Unit',
-              value: 'per ${draft.unit}',
+              placeholder: tr('Unit'),
+              value: tr('per {unit}', {'unit': draft.unit}),
               onTap: () => _pickOption(
-                title: 'Sold per',
+                title: tr('Sold per'),
                 options: ListingOptions.units,
                 selected: draft.unit,
                 apply: (value) => draft.unit = value,
@@ -807,13 +808,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
         onUse: () => _useMarketPrice(reference, marketPrice),
       ),
       const SizedBox(height: 18),
-      const ListingFieldLabel('Available Quantity'),
+      ListingFieldLabel(tr('Available Quantity')),
       TextField(
         controller: draft.quantity,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}'))],
         decoration: listingInputDecoration(
-          hint: 'How much you have to sell',
+          hint: tr('How much you have to sell'),
           hasError: errors.containsKey(DraftField.quantity),
           suffix: Padding(
             padding: const EdgeInsets.only(right: 16),
@@ -833,18 +834,18 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final date = draft.harvestDate;
     return [
       ListingSwitchRow(
-        title: 'Pre-order',
-        subtitle: 'List now, ship to the buyer once it is harvested',
+        title: tr('Pre-order'),
+        subtitle: tr('List now, ship to the buyer once it is harvested'),
         value: draft.isPreorder,
         onChanged: (value) => setState(() => draft.setPreorder(value)),
       ),
       const SizedBox(height: 10),
-      ListingFieldLabel(draft.isPreorder ? 'Expected Harvest Date' : 'Harvest Date', optional: !draft.isPreorder),
+      ListingFieldLabel(draft.isPreorder ? tr('Expected Harvest Date') : tr('Harvest Date'), optional: !draft.isPreorder),
       Row(
         children: [
           Expanded(
             child: ListingPickerField(
-              placeholder: draft.isPreorder ? 'When will it be ready?' : 'When was it picked?',
+              placeholder: draft.isPreorder ? tr('When will it be ready?') : tr('When was it picked?'),
               value: date == null ? null : formatListingDate(date),
               icon: Icons.event_outlined,
               hasError: errors.containsKey(DraftField.harvestDate),
@@ -853,7 +854,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           ),
           if (date != null)
             IconButton(
-              tooltip: 'Clear date',
+              tooltip: tr('Clear date'),
               onPressed: () => setState(() => draft.harvestDate = null),
               icon: const Icon(Icons.close, color: AppColors.gray),
             ),
@@ -871,8 +872,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              const Expanded(
-                child: Text('Deal Method', style: TextStyle(color: AppColors.green, fontSize: 16, fontWeight: FontWeight.w800)),
+              Expanded(
+                child: Text(tr('Deal Method'), style: TextStyle(color: AppColors.green, fontSize: 16, fontWeight: FontWeight.w800)),
               ),
               Icon(_dealMethodExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: AppColors.green),
             ],
@@ -881,15 +882,15 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
       if (_dealMethodExpanded) ...[
         ListingSwitchRow(
-          title: 'Meet-up',
-          subtitle: 'Drop it off at a bagsakan center for the buyer to pick up',
+          title: tr('Meet-up'),
+          subtitle: tr('Drop it off at a bagsakan center for the buyer to pick up'),
           icon: Icons.warehouse_outlined,
           value: draft.allowsMeetup,
           onChanged: (value) => setState(() => draft.allowsMeetup = value),
         ),
         ListingSwitchRow(
-          title: 'Delivery',
-          subtitle: 'You book a courier and share the tracking number',
+          title: tr('Delivery'),
+          subtitle: tr('You book a courier and share the tracking number'),
           icon: Icons.local_shipping_outlined,
           value: draft.allowsDelivery,
           onChanged: (value) => setState(() => draft.allowsDelivery = value),
@@ -929,7 +930,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
                       ],
                     )
                   : Text(
-                      _isEditing ? 'Save Changes' : 'List It!',
+                      _isEditing ? tr('Save Changes') : tr('List It!'),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                     ),
             ),
@@ -964,15 +965,14 @@ class _MarketHint extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Market avg for ${reference.name}: PHP $price/${reference.unit} nationwide'
-              '${isMarketData(reference.source) ? ' (${marketSourceLabel(reference.source)})' : ''}',
+              tr('Market avg for {name}: PHP {price}/{unit} nationwide' '{source}', {'name': reference.name, 'price': price, 'unit': reference.unit, 'source': isMarketData(reference.source) ? ' (${marketSourceLabel(reference.source)})' : ''}),
               style: const TextStyle(color: AppColors.black, fontSize: 12, height: 1.35),
             ),
           ),
           TextButton(
             onPressed: onUse,
             style: TextButton.styleFrom(foregroundColor: AppColors.green),
-            child: const Text('Use', style: TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(tr('Use'), style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         ],
       ),

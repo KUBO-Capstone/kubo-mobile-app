@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -145,10 +146,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     try {
       await _controller.deleteForMe();
     } catch (error) {
-      _showError('Could not delete the chat. ${error.toString().replaceFirst('Exception: ', '')}');
+      _showError(tr('Could not delete the chat. {reason}', {'reason': error.toString().replaceFirst('Exception: ', '')}));
       return;
     }
-    messenger.showSnackBar(const SnackBar(content: Text('Chat deleted')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Chat deleted'))));
     if (!navigator.mounted || route == null || !route.isActive) return;
     if (route.isCurrent) {
       navigator.pop();
@@ -304,7 +305,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     // Accepting an offer with its handover agreed starts the order at once.
     if (action == NegotiationAction.accept && mounted && _controller.conversation?.orderId != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Offer accepted. Order #${_controller.conversation!.orderId} is in progress.')),
+        SnackBar(content: Text(tr('Offer accepted. Order #{orderId} is in progress.', {'orderId': _controller.conversation!.orderId}))),
       );
     }
   }
@@ -320,7 +321,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
     if (order == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Order #${order.id} placed.')),
+      SnackBar(content: Text(tr('Order #{id} placed.', {'id': order.id}))),
     );
     await _controller.refresh(silent: true);
   }
@@ -382,11 +383,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               if (thread != null)
                 KuboMoreMenu(
                   elevation: 0,
-                  tooltip: 'Chat options',
+                  tooltip: tr('Chat options'),
                   actions: [
                     KuboMenuAction(
                       icon: Icons.delete_outline_rounded,
-                      label: 'Delete chat',
+                      label: tr('Delete chat'),
                       isWarning: true,
                       onSelected: _deleteChat,
                     ),
@@ -443,7 +444,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             children: [
               Text(error, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
               const SizedBox(height: 12),
-              TextButton(onPressed: _controller.refresh, child: const Text('Retry')),
+              TextButton(onPressed: _controller.refresh, child: Text(tr('Retry'))),
             ],
           ),
         ),
@@ -468,10 +469,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         controller: _scroll,
         children: [
           counterparty,
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'No messages yet. Say hello or make an offer.',
+              tr('No messages yet. Say hello or make an offer.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.gray, fontSize: 13),
             ),

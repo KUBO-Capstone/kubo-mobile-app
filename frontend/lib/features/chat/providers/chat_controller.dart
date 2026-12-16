@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/utils/media_files.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/chat_socket.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -138,7 +139,7 @@ class ChatController extends ChangeNotifier {
   Future<void> refresh({bool silent = false}) async {
     final id = userId;
     if (id == null) {
-      errorMessage = 'Log in to view messages.';
+      errorMessage = tr('Log in to view messages.');
       isLoading = false;
       notifyListeners();
       return;
@@ -179,7 +180,7 @@ class ChatController extends ChangeNotifier {
   Future<String?> send(String text) async {
     final id = userId;
     final content = text.trim();
-    if (id == null) return 'Log in to send messages.';
+    if (id == null) return tr('Log in to send messages.');
     if (content.isEmpty) return null;
     final user = AuthService.currentUser;
     final pending = MessageRecord(
@@ -224,7 +225,7 @@ class ChatController extends ChangeNotifier {
 
   /// Uploads and sends a photo. Returns an error string to show, or null.
   Future<String?> sendPhoto(File file) async {
-    if (userId == null) return 'Log in to send messages.';
+    if (userId == null) return tr('Log in to send messages.');
     isSendingPhoto = true;
     uploadProgress = 0;
     uploadingVideo = isVideoSource(file.path);
@@ -291,7 +292,7 @@ class ChatController extends ChangeNotifier {
   // Every offer step writes a message server-side, so after the call the
   // thread is simply re-fetched rather than patched locally.
   Future<String?> _offerAction(Future<void> Function() call) async {
-    if (userId == null || conversation == null) return 'Log in to make offers.';
+    if (userId == null || conversation == null) return tr('Log in to make offers.');
     isOfferBusy = true;
     notifyListeners();
     try {

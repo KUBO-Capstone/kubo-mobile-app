@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_config.dart';
 import '../../core/utils/formatters.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 
 /// One listing in "Your top earning listings".
@@ -19,7 +20,7 @@ class TopEarningListing {
 
   factory TopEarningListing.fromJson(Map<String, dynamic> json) => TopEarningListing(
         productId: (json['product_id'] as num).toInt(),
-        cropName: json['crop_name']?.toString() ?? 'Listing',
+        cropName: json['crop_name']?.toString() ?? tr('Listing'),
         unit: json['unit_measurement']?.toString() ?? '',
         status: json['product_status']?.toString() ?? 'available',
         productImage: resolveMediaUrl(json['product_image']?.toString()),

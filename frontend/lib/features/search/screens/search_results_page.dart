@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/listing_service.dart';
@@ -133,12 +134,12 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       if (mounted && pulled && isLatest()) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Could not refresh. Check your connection and try again.')));
+          ..showSnackBar(SnackBar(content: Text(tr('Could not refresh. Check your connection and try again.'))));
       }
       if (isLatest() && !quiet) {
         setState(() {
           _listings = const <SyntheticListingRecord>[];
-          _loadError = 'Could not reach the Kubo server. Try again.';
+          _loadError = tr('Could not reach the Kubo server. Try again.');
           _isLoading = false;
         });
       }
@@ -284,14 +285,14 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                             children: [
                               KuboViewToggleButton(
                                 assetPath: AppIcons.listView,
-                                label: 'List View',
+                                label: tr('List View'),
                                 selected: _isListView,
                                 onTap: () => setState(() => _isListView = true),
                               ),
                               const SizedBox(width: 14),
                               KuboViewToggleButton(
                                 assetPath: AppIcons.locationDot,
-                                label: 'Map View',
+                                label: tr('Map View'),
                                 selected: !_isListView,
                                 onTap: () => setState(() => _isListView = false),
                               ),
@@ -327,8 +328,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                               color: AppColors.green,
                             ),
                             label: Text(
-                              'Within ${_radiusKm.toStringAsFixed(0)} km of '
-                              '${_focusLocation!.label}',
+                              tr('Within {amount} km of ' '{label}', {'amount': _radiusKm.toStringAsFixed(0), 'label': _focusLocation!.label}),
                               style: const TextStyle(
                                 color: AppColors.black,
                                 fontSize: 12,
@@ -347,7 +347,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                         Padding(
                           padding: const EdgeInsets.only(left: 16),
                           child: Text(
-                            'Results for "$_query"',
+                            tr('Results for "{query}"', {'query': _query}),
                             style: const TextStyle(
                               color: AppColors.black,
                               fontSize: 16,
@@ -376,8 +376,8 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                           Text(
                             _loadError ??
                                 (_focusLocation != null
-                                    ? 'No results within ${_radiusKm.toStringAsFixed(0)} km. Try a wider radius.'
-                                    : 'No listings match "$_query" yet. Try a shorter or different word.'),
+                                    ? tr('No results within {amount} km. Try a wider radius.', {'amount': _radiusKm.toStringAsFixed(0)})
+                                    : tr('No listings match "{query}" yet. Try a shorter or different word.', {'query': _query})),
                             style: const TextStyle(
                               color: AppColors.gray,
                               fontSize: 14,
@@ -388,7 +388,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                             TextButton(
                               onPressed: _loadListings,
                               style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                              child: const Text('Try Again'),
+                              child: Text(tr('Try Again')),
                             ),
                         ],
                       ),

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// Trust signals for the "Sold By" section of a listing (`seller_stats` on
 /// `GET /products/:id`): how long the seller has been on Kubo, how many
 /// deals they have seen through, and how quickly they usually answer an
@@ -31,14 +33,14 @@ class SellerStats {
   /// "Member since Nov 2026", or null.
   String? get memberSinceLabel {
     final since = memberSince;
-    return since == null ? null : 'Member since ${_months[since.month - 1]} ${since.year}';
+    return since == null ? null : tr('Member since {month} {year}', {'month': _months[since.month - 1], 'year': since.year});
   }
 
   /// "5 completed deals", "1 completed deal" or "No completed deals yet".
   String get completedDealsLabel => switch (completedDeals) {
-        0 => 'No completed deals yet',
-        1 => '1 completed deal',
-        _ => '$completedDeals completed deals',
+        0 => tr('No completed deals yet'),
+        1 => tr('1 completed deal'),
+        _ => tr('{completedDeals} completed deals', {'completedDeals': completedDeals}),
       };
 
   /// "Usually answers offers within an hour / 3 hours / 2 days". Null when
@@ -46,12 +48,11 @@ class SellerStats {
   String? get replyLabel {
     final minutes = typicalOfferReplyMinutes;
     if (minutes == null) return null;
-    const prefix = 'Usually answers offers within';
-    if (minutes <= 60) return '$prefix an hour';
+    if (minutes <= 60) return tr('Usually answers offers within an hour');
     final hours = (minutes / 60).ceil();
-    if (hours < 24) return '$prefix $hours hours';
+    if (hours < 24) return tr('Usually answers offers within {hours} hours', {'hours': hours});
     final days = (minutes / (60 * 24)).ceil();
     if (days > 7) return null;
-    return days == 1 ? '$prefix a day' : '$prefix $days days';
+    return days == 1 ? tr('Usually answers offers within a day') : tr('Usually answers offers within {days} days', {'days': days});
   }
 }

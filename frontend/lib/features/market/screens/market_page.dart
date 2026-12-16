@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
@@ -76,8 +77,8 @@ class _MarketPageState extends State<MarketPage> {
         // A plain page title. It used to be a green "Dashboard" pill beside the
         // search, which looked tappable and was not; green is kept for things
         // that do something.
-        title: const Text(
-          'MARKET DASHBOARD',
+        title: Text(
+          tr('MARKET DASHBOARD'),
           style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),
       ),
@@ -93,7 +94,7 @@ class _MarketPageState extends State<MarketPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                   child: KuboSearchField(
                     controller: _searchController,
-                    hintText: 'Search something/one product',
+                    hintText: tr('Search something/one product'),
                     onSubmitted: (_) {},
                     onClear: _searchController.clear,
                   ),
@@ -106,7 +107,7 @@ class _MarketPageState extends State<MarketPage> {
                   ),
                   const SizedBox(height: 6),
                 ],
-                const MarketTableHeader(labels: ['Commodity', 'Price Type', 'Avg. Price (Php)', 'Unit', '+/-']),
+                MarketTableHeader(labels: [tr('Commodity'), tr('Price Type'), tr('Avg. Price (Php)'), tr('Unit'), '+/-']),
                 const Divider(height: 1, color: AppColors.border),
                 Expanded(child: _buildTable()),
               ],
@@ -123,7 +124,7 @@ class _MarketPageState extends State<MarketPage> {
     }
     final error = _controller.errorMessage;
     if (error != null && !_controller.hasData) {
-      return _Message(text: error, actionLabel: 'Retry', onAction: _controller.load);
+      return _Message(text: error, actionLabel: tr('Retry'), onAction: _controller.load);
     }
     final groups = _controller.grouped;
     if (groups.isEmpty) {
@@ -133,7 +134,7 @@ class _MarketPageState extends State<MarketPage> {
       if (bars != null && !bars.value) {
         WidgetsBinding.instance.addPostFrameCallback((_) => bars.show());
       }
-      return const _Message(text: 'No market products match that search.');
+      return _Message(text: tr('No market products match that search.'));
     }
     return RefreshIndicator(
       key: _refreshKey,
@@ -151,7 +152,7 @@ class _MarketPageState extends State<MarketPage> {
           ),
           for (final group in groups)
             _ProductSection(
-              name: group.key.label,
+              name: tr(group.key.label),
               products: group.value,
               expanded: _controller.isExpanded(group.key),
               onToggle: _controller.canCollapse ? () => _controller.toggleExpanded(group.key) : null,
@@ -173,13 +174,12 @@ class _SourceNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = openStatAsOf != null || daAsOf != null;
-    final da = 'DA Bantay Presyo, ${formatDate(daAsOf)} (+/- vs a week earlier)';
+    final da = tr('DA Bantay Presyo, {daAsOf} (+/- vs a week earlier)', {'daAsOf': formatDate(daAsOf)});
     final text = openStatAsOf != null
-        ? 'Prices from PSA OpenSTAT, ${formatMonth(openStatAsOf)} average (+/- vs the month before).'
-            '${daAsOf == null ? '' : ' Where it has no retail price: $da.'}'
+        ? tr('Prices from PSA OpenSTAT, {openStatAsOf} average (+/- vs the month before).' '{da}', {'openStatAsOf': formatMonth(openStatAsOf), 'da': daAsOf == null ? '' : tr(' Where it has no retail price: {da}.', {'da': da})})
         : live
-            ? 'Prices from $da.'
-            : 'No market prices yet.';
+            ? tr('Prices from {da}.', {'da': da})
+            : tr('No market prices yet.');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Row(
@@ -249,7 +249,7 @@ class _ProductSection extends StatelessWidget {
             child: TextButton(
               onPressed: onToggle,
               child: Text(
-                expanded ? 'See Less' : 'See More',
+                expanded ? tr('See Less') : tr('See More'),
                 style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w600),
               ),
             ),
@@ -283,7 +283,7 @@ class _GroupChips extends StatelessWidget {
           final isSelected = option == selected;
           return ChoiceChip(
             label: Text(
-              option?.label ?? 'All',
+              option == null ? tr('All') : tr(option.label),
               style: TextStyle(
                 color: isSelected ? AppColors.white : AppColors.black,
                 fontSize: 11,

@@ -6,6 +6,8 @@ import { pendingMigrations } from "./database/migrate";
 import { pool } from "./database/pg";
 import { queuePlaceLookups } from "./services/geocoding.service";
 import { hasMarketService } from "./services/market-service";
+import { canSendMail } from "./services/mail.service";
+import { canPush } from "./services/push.service";
 import { checkAuthSecret } from "./utils/token";
 import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
@@ -28,6 +30,8 @@ async function start(): Promise<void> {
     if (!hasMarketService()) {
         console.warn('MARKET_SERVICE_URL is not set, so the Market tab has no prices. Set it and MARKET_SERVICE_KEY (see .env.example).');
     }
+    if (!canSendMail()) console.warn('BREVO_API_KEY and MAIL_FROM are not set, so Forgot password cannot send codes (see docs/email.md).');
+    if (!canPush()) console.warn('FIREBASE_SERVICE_ACCOUNT is not set, so there are no push notifications (see docs/firebase.md).');
     const pending = await pendingMigrations();
     if (pending.length > 0) {
         throw new Error(`Postgres ${process.env.PGDATABASE} is missing migrations ${pending.join(', ')}. Run: npm run db:migrate`);

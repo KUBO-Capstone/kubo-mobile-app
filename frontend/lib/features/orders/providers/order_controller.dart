@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/order_service.dart';
 import '../../login/services/auth_service.dart';
 import '../../shell/providers/app_shell_controller.dart';
@@ -31,7 +32,7 @@ class OrderController extends ChangeNotifier {
   Future<void> load() async {
     final id = userId;
     if (id == null) {
-      errorMessage = 'Log in to view orders.';
+      errorMessage = tr('Log in to view orders.');
       isLoading = false;
       notifyListeners();
       return;
@@ -57,7 +58,7 @@ class OrderController extends ChangeNotifier {
   /// Returns an error string to show, or null on success.
   Future<String?> respond(OrderAction action, {String? courierName, String? trackingNumber, List<String>? photos}) async {
     final id = userId;
-    if (id == null) return 'Log in to update orders.';
+    if (id == null) return tr('Log in to update orders.');
     isBusy = true;
     notifyListeners();
     try {

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../screens/legal_document_page.dart';
 import '../services/legal_service.dart';
 
@@ -67,11 +68,11 @@ class _LegalAgreementCheckboxState extends State<LegalAgreementCheckbox> {
                     TextSpan(
                       style: const TextStyle(color: AppColors.black, fontSize: 13, height: 1.4),
                       children: [
-                        const TextSpan(text: 'I am 18 or older and I agree to the '),
-                        TextSpan(text: 'Terms of Service', style: link, recognizer: _terms),
-                        const TextSpan(text: ' and the '),
-                        TextSpan(text: 'Privacy Policy', style: link, recognizer: _privacy),
-                        const TextSpan(text: ', including how Kubo uses my information.'),
+                        TextSpan(text: tr('I am 18 or older and I agree to the ')),
+                        TextSpan(text: tr('Terms of Service'), style: link, recognizer: _terms),
+                        TextSpan(text: tr(' and the ')),
+                        TextSpan(text: tr('Privacy Policy'), style: link, recognizer: _privacy),
+                        TextSpan(text: tr(', including how Kubo uses my information.')),
                       ],
                     ),
                   ),
@@ -121,10 +122,10 @@ class _NewAccountTermsSheetState extends State<_NewAccountTermsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Create your Kubo account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(tr('Create your Kubo account'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            const Text(
-              'There is no Kubo account for this Google account yet. Kubo will use your Google name and email to create one.',
+            Text(
+              tr('There is no Kubo account for this Google account yet. Kubo will use your Google name and email to create one.'),
               style: TextStyle(color: AppColors.gray, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 8),
@@ -139,9 +140,9 @@ class _NewAccountTermsSheetState extends State<_NewAccountTermsSheet> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: _agreed ? () => Navigator.of(context).pop(true) : null,
-              child: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(tr('Create Account'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
           ],
         ),
       ),

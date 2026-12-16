@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart' show messageSentLabel;
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
@@ -82,12 +83,12 @@ class ChatMessageBubble extends StatelessWidget {
                     ? _OfferBubble(
                         message: message,
                         closedLabel: switch (outcome) {
-                          OfferStepStatus.withdrawn => 'Withdrawn',
-                          OfferStepStatus.superseded => 'Replaced',
-                          OfferStepStatus.accepted => 'Accepted',
-                          OfferStepStatus.declined => 'Declined',
+                          OfferStepStatus.withdrawn => tr('Withdrawn'),
+                          OfferStepStatus.superseded => tr('Replaced'),
+                          OfferStepStatus.accepted => tr('Accepted'),
+                          OfferStepStatus.declined => tr('Declined'),
                           OfferStepStatus.active => null,
-                          null => superseded ? 'Replaced' : null,
+                          null => superseded ? tr('Replaced') : null,
                         },
                       )
                     : _TextBubble(message: message);
@@ -118,9 +119,9 @@ class ChatMessageBubble extends StatelessWidget {
             ],
           ),
           if (message.isPending)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(right: 32, top: 3),
-              child: Text('Sending…', style: TextStyle(color: AppColors.gray, fontSize: 10)),
+              child: Text(tr('Sending…'), style: TextStyle(color: AppColors.gray, fontSize: 10)),
             ),
           // Opens and closes smoothly instead of pushing the thread in a jump.
           AnimatedSize(
@@ -150,7 +151,7 @@ class ChatMessageBubble extends StatelessWidget {
   Widget _tappable(Widget bubble) {
     if (!_tapShowsTime) return bubble;
     return Semantics(
-      hint: showTime ? 'Hide the time sent' : 'Show the time sent',
+      hint: showTime ? tr('Hide the time sent') : tr('Show the time sent'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onToggleTime,
@@ -251,8 +252,8 @@ class _PhotoBubble extends StatelessWidget {
     final tag = KuboPhotoHeroTag(message.id, 0);
     return Semantics(
       button: true,
-      label: 'Photo from ${message.senderName}',
-      onTapHint: 'view full screen',
+      label: tr('Photo from {senderName}', {'senderName': message.senderName}),
+      onTapHint: tr('view full screen'),
       excludeSemantics: true,
       child: Material(
         color: AppColors.softBackground,
@@ -294,16 +295,16 @@ class _OfferBubble extends StatelessWidget {
     // A withdrawal is news, not a live offer: grey, like the card it closed.
     final accent = superseded || message.type == MessageType.withdrawn ? AppColors.gray : AppColors.green;
     final headline = switch (message.type) {
-      MessageType.offer => 'Offer',
-      MessageType.counter => 'Counter Offer',
-      MessageType.accepted => 'Offer Accepted',
-      MessageType.declined => 'Offer Declined',
-      MessageType.cancelled => 'Deal Cancelled',
-      MessageType.withdrawn => 'Offer Withdrawn',
+      MessageType.offer => tr('Offer'),
+      MessageType.counter => tr('Counter Offer'),
+      MessageType.accepted => tr('Offer Accepted'),
+      MessageType.declined => tr('Offer Declined'),
+      MessageType.cancelled => tr('Deal Cancelled'),
+      MessageType.withdrawn => tr('Offer Withdrawn'),
       MessageType.text || MessageType.order || MessageType.photo || MessageType.video => '',
     };
     final terms = price == null
-        ? message.content
+        ? trEvent(message.content)
         : 'PHP ${formatAmount(price)}${quantity == null ? '' : ' × ${formatAmount(quantity)}'}';
     final total = price != null && quantity != null ? price * quantity : null;
 
@@ -349,7 +350,7 @@ class _OfferBubble extends StatelessWidget {
             ),
             if (total != null)
               Text(
-                'Total PHP ${formatAmount(total)}',
+                tr('Total PHP {total}', {'total': formatAmount(total)}),
                 style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             if ((details ?? '').isNotEmpty)
@@ -361,7 +362,7 @@ class _OfferBubble extends StatelessWidget {
                     Icon(Icons.place_outlined, size: 12, color: accent),
                     const SizedBox(width: 3),
                     Flexible(
-                      child: Text(details!, style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600)),
+                      child: Text(trServer(details!), style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -370,7 +371,7 @@ class _OfferBubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Reason: ${reason.label}',
+                  tr('Reason: {label}', {'label': tr(reason.label)}),
                   style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -408,26 +409,26 @@ class _OrderBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.local_shipping_outlined, size: 13, color: AppColors.green),
                 SizedBox(width: 4),
                 Text(
-                  'Order Update',
+                  tr('Order Update'),
                   style: TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
             const SizedBox(height: 2),
             Text(
-              message.content,
+              trEvent(message.content),
               style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600, height: 1.35),
             ),
             if (onTap != null)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text('View Order', style: TextStyle(color: AppColors.gray, fontSize: 12)),
+                child: Text(tr('View Order'), style: TextStyle(color: AppColors.gray, fontSize: 12)),
               ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../../l10n/l10n.dart';
 import '../widgets/explore_section_page.dart';
 
 /// Bottom navigation strip that routes users to the main app sections.
@@ -35,46 +36,46 @@ class ExploreBottomNav extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _NavItem(
-            label: 'Home',
+            label: tr('Home'),
             assetPath: AppIcons.home,
             isActive: currentIndex == 0,
             onTap: () => onIndexSelected(0),
           ),
           _NavItem(
-            label: 'Search',
+            label: tr('Search'),
             assetPath: AppIcons.search,
             isActive: currentIndex == 1,
             onTap: () => _openSection(
               context,
-              'Search',
-              'Search tools and filters will be added here next.',
+              tr('Search'),
+              tr('Search tools and filters will be added here next.'),
             ),
           ),
           _CenterAction(
             onTap: () => _openSection(
               context,
-              'Create Listing',
-              'The listing creation flow will live here.',
+              tr('Create Listing'),
+              tr('The listing creation flow will live here.'),
             ),
           ),
           _NavItem(
-            label: 'Market',
+            label: tr('Market'),
             assetPath: AppIcons.chartLine,
             isActive: currentIndex == 3,
             onTap: () => _openSection(
               context,
-              'Insights',
-              'Performance and activity insights will appear here.',
+              tr('Insights'),
+              tr('Performance and activity insights will appear here.'),
             ),
           ),
           _NavItem(
-            label: 'Profile',
+            label: tr('Profile'),
             assetPath: AppIcons.user,
             isActive: currentIndex == 4,
             onTap: () => _openSection(
               context,
-              'Profile',
-              'Profile settings and account details will appear here.',
+              tr('Profile'),
+              tr('Profile settings and account details will appear here.'),
             ),
           ),
         ],

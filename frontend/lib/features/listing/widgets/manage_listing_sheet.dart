@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/synthetic_records.dart';
@@ -126,20 +127,19 @@ class _ManageListingSheetState extends State<_ManageListingSheet> {
         context: context,
         builder:
             (dialogContext) => AlertDialog(
-              title: const Text('Remove this listing?'),
+              title: Text(tr('Remove this listing?')),
               content: Text(
-                '"${listing.title}" will disappear from Kubo for buyers and '
-                'from your profile. Offers already made on it are kept.',
+                tr('"{title}" will disappear from Kubo for buyers and ' 'from your profile. Offers already made on it are kept.', {'title': listing.title}),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Keep It'),
+                  child: Text(tr('Keep It')),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                  child: const Text('Remove'),
+                  child: Text(tr('Remove')),
                 ),
               ],
             ),
@@ -179,14 +179,14 @@ class _ManageListingSheetState extends State<_ManageListingSheet> {
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.edit_outlined, color: AppColors.black),
-              title: const Text('Edit Listing'),
+              title: Text(tr('Edit Listing')),
               onTap: _edit,
             ),
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.local_shipping_outlined, color: AppColors.black),
-              title: const Text('Pickup & Delivery'),
-              subtitle: const Text('Optional: centers and couriers for this listing only'),
+              title: Text(tr('Pickup & Delivery')),
+              subtitle: Text(tr('Optional: centers and couriers for this listing only')),
               onTap: _editFulfillment,
             ),
             ListTile(
@@ -195,19 +195,19 @@ class _ManageListingSheetState extends State<_ManageListingSheet> {
                 soldOut ? Icons.restore_outlined : Icons.inventory_2_outlined,
                 color: AppColors.black,
               ),
-              title: Text(soldOut ? 'Mark as Available' : 'Mark as Sold Out'),
+              title: Text(soldOut ? tr('Mark as Available') : tr('Mark as Sold Out')),
               subtitle: Text(
                 soldOut
-                    ? 'Buyers can find it and make offers again.'
-                    : 'Stays on your profile; buyers can no longer offer on it.',
+                    ? tr('Buyers can find it and make offers again.')
+                    : tr('Stays on your profile; buyers can no longer offer on it.'),
               ),
               onTap: _toggleSoldOut,
             ),
             ListTile(
               enabled: !_busy,
               leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              title: const Text(
-                'Remove Listing',
+              title: Text(
+                tr('Remove Listing'),
                 style: TextStyle(color: Colors.redAccent),
               ),
               onTap: _remove,

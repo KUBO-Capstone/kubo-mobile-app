@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/data/push_notifications.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import '../../explore/screens/explore_page.dart';
+import '../../guide/screens/guide_page.dart';
 import '../../legal/screens/legal_update_page.dart';
 import '../../login/services/auth_service.dart';
 import '../../market/screens/market_page.dart';
@@ -78,8 +80,18 @@ class _AppShellState extends State<AppShell> {
 
   void _openPendingNotification() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) NotificationRouter.openPending(Navigator.of(context));
+      if (!mounted) return;
+      if (!NotificationRouter.openPending(Navigator.of(context))) _welcome();
     });
+  }
+
+  // The first time on this phone: how Kubo works, then whether it may send
+  // notifications. Neither over the Terms screen, which comes first, nor
+  // over the chat or order a notification just opened.
+  Future<void> _welcome() async {
+    if (AuthService.currentUserId == null || AuthService.mustAcceptLegal) return;
+    await GuidePage.showOnce(Navigator.of(context));
+    if (mounted) await PushNotifications.askOnce();
   }
 
   void _handleUserChanged() {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/review_service.dart';
 import '../../../shared/widgets/kubo_star_rating.dart';
 
@@ -32,7 +33,7 @@ class RatingSummaryCard extends StatelessWidget {
               KuboStarRating(rating: average, size: 16),
               const SizedBox(height: 4),
               Text(
-                '${summary.count} review${summary.count == 1 ? '' : 's'}',
+                tr('{count} review{s}', {'count': summary.count, 's': summary.count == 1 ? '' : 's'}),
                 style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             ],

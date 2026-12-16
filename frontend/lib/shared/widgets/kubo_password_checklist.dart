@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/password_policy.dart';
+import '../../l10n/l10n.dart';
 
 /// The password rules under a new-password field, each ticked green the
 /// moment what is typed meets it. Rebuilds with [controller].
@@ -20,12 +21,12 @@ class KuboPasswordChecklist extends StatelessWidget {
       builder: (context, value, _) {
         return Semantics(
           container: true,
-          label: 'Password requirements',
+          label: tr('Password requirements'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final rule in PasswordPolicy.rules)
-                _RuleLine(label: rule.label, met: rule.isMetBy(value.text), showError: showErrors),
+                _RuleLine(label: tr(rule.label, {'minLength': PasswordPolicy.minLength}), met: rule.isMetBy(value.text), showError: showErrors),
             ],
           ),
         );
@@ -53,7 +54,7 @@ class _RuleLine extends StatelessWidget {
       // Its own node, so a screen reader reads each rule and whether it is met.
       child: Semantics(
         container: true,
-        label: '$label, ${met ? 'done' : 'not yet'}',
+        label: '$label, ${met ? tr('done') : tr('not yet')}',
         excludeSemantics: true,
         child: Row(
           children: [

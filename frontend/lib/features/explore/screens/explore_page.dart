@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/listing_feed_cache.dart';
 import '../../../shared/data/listing_service.dart';
@@ -22,8 +23,10 @@ import '../../../shared/widgets/kubo_icon_action_button.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
 import '../../../shared/widgets/kubo_location_badge.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
+import '../../../shared/widgets/language_picker.dart';
 import '../../chat/providers/messages_controller.dart';
 import '../../chat/screens/messages_page.dart';
+import '../../guide/screens/guide_page.dart';
 import '../../login/widgets/log_out_flow.dart';
 import '../../notification/providers/notification_badge_controller.dart';
 import '../../notification/screens/notification_page.dart';
@@ -326,7 +329,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
     } catch (error) {
       debugPrint('Map listing fetch failed: $error');
       if (mounted && _allListings.isEmpty) {
-        setState(() => _mapLoadError = 'Could not reach the Kubo server. Pull down to try again.');
+        setState(() => _mapLoadError = tr('Could not reach the Kubo server. Pull down to try again.'));
       }
       return false;
     }
@@ -383,7 +386,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
         _isLoading = false;
         _loadingMore = false;
         if (_feed.isEmpty) {
-          _loadError = 'Could not reach the Kubo server. Pull down to try again.';
+          _loadError = tr('Could not reach the Kubo server. Pull down to try again.');
         }
       });
       return false;
@@ -469,7 +472,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Could not refresh. Check your connection and try again.')),
+          SnackBar(content: Text(tr('Could not refresh. Check your connection and try again.'))),
         );
     }
   }
@@ -631,7 +634,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           builder: (context) {
             return IconButton(
               onPressed: () => AppShellController.instance.openDrawer(context),
-              tooltip: 'Menu',
+              tooltip: tr('Menu'),
               splashRadius: 22,
               icon: const AppSvgIcon(
                 assetPath: AppIcons.barsMore,
@@ -647,7 +650,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
             animation: NotificationBadgeController.instance,
             builder: (context, _) => KuboIconActionButton(
               assetPath: AppIcons.bellNotification,
-              tooltip: 'Notifications',
+              tooltip: tr('Notifications'),
               badgeCount: NotificationBadgeController.instance.unreadCount,
               onTap: () async {
                 await Navigator.of(context).pushNamed(NotificationPage.routeName);
@@ -659,7 +662,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
           KuboIconActionButton(
             assetPath: AppIcons.heartSaved,
             iconSize: 25,
-            tooltip: 'Saved listings',
+            tooltip: tr('Saved listings'),
             onTap:
                 () => Navigator.of(context).pushNamed(SavedListingsPage.routeName),
           ),
@@ -668,7 +671,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
             animation: _messages,
             builder: (context, _) => KuboIconActionButton(
               assetPath: AppIcons.chat,
-              tooltip: 'Messages',
+              tooltip: tr('Messages'),
               badgeCount: _messages.unreadThreadCount,
               onTap: () async {
                 await Navigator.of(context).pushNamed(MessagesPage.routeName);
@@ -700,14 +703,14 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                         children: [
                           KuboViewToggleButton(
                             assetPath: AppIcons.listView,
-                            label: 'List View',
+                            label: tr('List View'),
                             selected: _viewMode == ExploreViewMode.list,
                             onTap: () => _switchView(ExploreViewMode.list),
                           ),
                           const SizedBox(width: 14),
                           KuboViewToggleButton(
                             assetPath: AppIcons.locationDot,
-                            label: 'Map View',
+                            label: tr('Map View'),
                             selected: _viewMode == ExploreViewMode.map,
                             onTap: () => _switchView(ExploreViewMode.map),
                           ),
@@ -827,7 +830,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
               final isSelected = region == _selectedRegionFilter;
               return ChoiceChip(
                 label: Text(
-                  region,
+                  tr(region),
                   style: TextStyle(
                     color: isSelected ? AppColors.white : AppColors.black,
                     fontSize: 12,
@@ -835,6 +838,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                   ),
                 ),
                 selected: isSelected,
+                showCheckmark: false,
                 selectedColor: AppColors.green,
                 backgroundColor: AppColors.white,
                 side: BorderSide(
@@ -867,8 +871,7 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                   color: AppColors.green,
                 ),
                 label: Text(
-                  'Within ${_radiusKm.toStringAsFixed(0)} km of '
-                  '${_focusLocation!.label}',
+                  tr('Within {amount} km of ' '{label}', {'amount': _radiusKm.toStringAsFixed(0), 'label': _focusLocation!.label}),
                   style: const TextStyle(
                     color: AppColors.black,
                     fontSize: 12,
@@ -924,8 +927,8 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
                     child: TextButton.icon(
                       onPressed: _loadMoreFeed,
                       icon: const Icon(Icons.refresh_rounded, color: AppColors.green),
-                      label: const Text(
-                        'Could not load more listings. Tap to retry',
+                      label: Text(
+                        tr('Could not load more listings. Tap to retry'),
                         style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -948,27 +951,27 @@ class _ExplorePageState extends State<ExplorePage> with SingleTickerProviderStat
     if (error != null) {
       return _FeedMessage(
         icon: Icons.cloud_off_outlined,
-        title: 'Could not load listings',
+        title: tr('Could not load listings'),
         message: error,
-        actionLabel: 'Try Again',
+        actionLabel: tr('Try Again'),
         onAction: () => _refreshKey.currentState?.show(),
       );
     }
     if (_hasActiveFilter) {
       return _FeedMessage(
-        title: 'Nothing here yet',
+        title: tr('Nothing here yet'),
         message: _focusLocation != null && _selectedRegionFilter == 'All'
-            ? 'No listings within ${_radiusKm.toStringAsFixed(0)} km of ${_focusLocation!.label}.'
-            : 'No listings available for this region yet.',
-        actionLabel: 'Show All Listings',
+            ? tr('No listings within {amount} km of {label}.', {'amount': _radiusKm.toStringAsFixed(0), 'label': _focusLocation!.label})
+            : tr('No listings available for this region yet.'),
+        actionLabel: tr('Show All Listings'),
         onAction: _clearFilters,
       );
     }
     return _FeedMessage(
       icon: Icons.storefront_outlined,
-      title: 'No listings yet',
-      message: 'Fresh harvests from local growers will show up here.',
-      actionLabel: 'Create a Listing',
+      title: tr('No listings yet'),
+      message: tr('Fresh harvests from local growers will show up here.'),
+      actionLabel: tr('Create a Listing'),
       onAction: () => AppShellController.instance.createListing(context),
     );
   }
@@ -1070,87 +1073,106 @@ class ExploreDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Drawer(
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            // Header and List Items
-            children: [
-              const SizedBox(
-                height: 50,
-                child: DrawerHeader(
-                  margin: EdgeInsets.zero,
-                  padding: EdgeInsets.zero,
-                  child: Align(
-                    alignment: Alignment.bottomLeft,
-                    child: Text(
-                      'Explore Menu',
-                      style: TextStyle(
-                        color: AppColors.black,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+        // As high as the screen, so Log Out sits at the bottom; scrolls when
+        // the screen is too short for every entry.
+        child: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  // Header and List Items
+                  children: [
+                    SizedBox(
+                      height: 50,
+                      child: DrawerHeader(
+                        margin: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            tr('Explore Menu'),
+                            style: TextStyle(
+                              color: AppColors.black,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+
+                    const SizedBox(
+                      height: 16,
+                    ), // gap before list items and header (Explore Menu)
+
+                    DrawerListTile(
+                      title: tr('Market'),
+                      iconPath: AppIcons.chartLine,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        AppShellController.instance.goTo(AppTab.market);
+                      },
+                    ),
+                    DrawerListTile(
+                      title: tr('Saved'),
+                      iconPath: AppIcons.heartSaved,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed(SavedListingsPage.routeName);
+                      },
+                    ),
+                    AnimatedBuilder(
+                      animation: NotificationBadgeController.instance,
+                      builder: (context, _) => DrawerListTile(
+                        title: tr('Notifications'),
+                        iconPath: AppIcons.bellNotification,
+                        badgeCount: NotificationBadgeController.instance.unreadCount,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.of(context).pushNamed(NotificationPage.routeName);
+                        },
+                      ),
+                    ),
+                    DrawerListTile(
+                      title: tr('Help and Guide'),
+                      iconPath: AppIcons.helpGuide,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(GuidePage.route());
+                      },
+                    ),
+                    DrawerListTile(
+                      title: tr('Language'),
+                      subtitle: AppLanguageController.instance.value.label,
+                      icon: Icons.translate,
+                      onTap: () => showLanguageSheet(context),
+                    ),
+                    DrawerListTile(
+                      title: tr('Report'),
+                      iconPath: AppIcons.flagReport,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed(ReportPage.routeName);
+                      },
+                    ),
+                    // Pinned to the bottom of the menu, away from everyday entries.
+                    const Spacer(),
+                    const Divider(color: AppColors.border),
+                    DrawerListTile(
+                      title: tr('Log Out'),
+                      icon: Icons.logout,
+                      destructive: true,
+                      // Asks over the open menu; logging out clears every screen,
+                      // and Cancel leaves the menu as it was.
+                      onTap: () => confirmAndLogOut(context),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(
-                height: 16,
-              ), // gap before list items and header (Explore Menu)
-
-              DrawerListTile(
-                title: 'Market',
-                iconPath: AppIcons.chartLine,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  AppShellController.instance.goTo(AppTab.market);
-                },
-              ),
-              DrawerListTile(
-                title: 'Saved',
-                iconPath: AppIcons.heartSaved,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).pushNamed(SavedListingsPage.routeName);
-                },
-              ),
-              AnimatedBuilder(
-                animation: NotificationBadgeController.instance,
-                builder: (context, _) => DrawerListTile(
-                  title: 'Notifications',
-                  iconPath: AppIcons.bellNotification,
-                  badgeCount: NotificationBadgeController.instance.unreadCount,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pushNamed(NotificationPage.routeName);
-                  },
-                ),
-              ),
-              const DrawerListTile(
-                title: 'Help and Guide',
-                iconPath: AppIcons.helpGuide,
-              ),
-              DrawerListTile(
-                title: 'Report',
-                iconPath: AppIcons.flagReport,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).pushNamed(ReportPage.routeName);
-                },
-              ),
-              // Pinned to the bottom of the menu, away from everyday entries.
-              const Spacer(),
-              const Divider(color: AppColors.border),
-              DrawerListTile(
-                title: 'Log Out',
-                icon: Icons.logout,
-                destructive: true,
-                // Asks over the open menu; logging out clears every screen,
-                // and Cancel leaves the menu as it was.
-                onTap: () => confirmAndLogOut(context),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

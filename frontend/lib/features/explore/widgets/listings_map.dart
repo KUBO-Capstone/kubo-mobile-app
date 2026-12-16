@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -243,7 +244,7 @@ class _ListingsMapState extends State<ListingsMap> {
         final first = pin.listings.first;
         final count = pin.listings.length;
         final sellers = pin.sellerCount;
-        final listingsLabel = '$count listing${count == 1 ? '' : 's'}';
+        final listingsLabel = tr('{count} listing{s}', {'count': count, 's': count == 1 ? '' : 's'});
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
@@ -264,7 +265,7 @@ class _ListingsMapState extends State<ListingsMap> {
                   // A town's pin can hold several sellers' listings.
                   sellers == 1
                       ? '${first.sellerLabel} - $listingsLabel'
-                      : '$listingsLabel from $sellers sellers',
+                      : tr('{listingsLabel} from {sellers} sellers', {'listingsLabel': listingsLabel, 'sellers': sellers}),
                   style: const TextStyle(color: AppColors.gray, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -391,7 +392,7 @@ class _ListingsMapState extends State<ListingsMap> {
 
   /// " in Region III", or empty while the unfiltered 'All' chip is selected.
   String get _regionSuffix =>
-      widget.regionLabel == 'All' ? '' : ' in ${widget.regionLabel}';
+      widget.regionLabel == 'All' ? '' : tr(' in {regionLabel}', {'regionLabel': widget.regionLabel});
 
   /// Empty-state copy that distinguishes a failed fetch from an empty region.
   String get _emptyMessage {
@@ -401,19 +402,18 @@ class _ListingsMapState extends State<ListingsMap> {
     // With a radius active the distance is almost always the reason nothing
     // matched, so name it instead of blaming the region.
     if (widget.focusLocation != null) {
-      final what = _isProducts ? 'produce' : 'bagsakan centers';
-      return 'No $what within ${widget.radiusKm.toStringAsFixed(0)} km of '
-          '${widget.focusLocation!.label}. Try a wider radius.';
+      final what = _isProducts ? tr('produce') : tr('bagsakan centers');
+      return tr('No {what} within {amount} km of ' '{label}. Try a wider radius.', {'what': what, 'amount': widget.radiusKm.toStringAsFixed(0), 'label': widget.focusLocation!.label});
     }
 
     if (_isProducts) {
       // Listings without a point are ones whose town is still being looked
       // up on the server; a refresh a little later picks them up.
       return widget.listings.isEmpty
-          ? 'No listings$_regionSuffix to show on the map yet.'
-          : 'These listings are not on the map yet. Pull down to refresh in a moment.';
+          ? tr('No listings{regionSuffix} to show on the map yet.', {'regionSuffix': _regionSuffix})
+          : tr('These listings are not on the map yet. Pull down to refresh in a moment.');
     }
-    return 'No bagsakan centers$_regionSuffix yet.';
+    return tr('No bagsakan centers{regionSuffix} yet.', {'regionSuffix': _regionSuffix});
   }
 
   @override
@@ -539,11 +539,11 @@ class _ListingsMapState extends State<ListingsMap> {
                                 ],
                               ),
                               // Bottom left: the buttons own the right edge.
-                              const RichAttributionWidget(
+                              RichAttributionWidget(
                                 alignment: AttributionAlignment.bottomLeft,
                                 attributions: [
                                   TextSourceAttribution(
-                                    'OpenStreetMap contributors',
+                                    tr('OpenStreetMap contributors'),
                                   ),
                                 ],
                               ),
@@ -589,14 +589,14 @@ class _ListingsMapState extends State<ListingsMap> {
                       children: [
                         KuboMapButton(
                           icon: Icons.inventory_2_outlined,
-                          tooltip: 'Show produce listings',
+                          tooltip: tr('Show produce listings'),
                           selected: isProducts,
                           onTap: () => onPinModeChanged(MapPinMode.products),
                         ),
                         const SizedBox(height: 8),
                         KuboMapButton(
                           icon: Icons.warehouse_outlined,
-                          tooltip: 'Show bagsakan centers',
+                          tooltip: tr('Show bagsakan centers'),
                           selected: !isProducts,
                           onTap: () => onPinModeChanged(MapPinMode.centers),
                         ),
@@ -616,7 +616,7 @@ class _ListingsMapState extends State<ListingsMap> {
                       if (!widget.minimized) ...[
                         KuboMapButton(
                           icon: Icons.center_focus_strong_outlined,
-                          tooltip: hasPins ? 'Show all pins' : 'Show the whole country',
+                          tooltip: hasPins ? tr('Show all pins') : tr('Show the whole country'),
                           onTap: _recenter,
                         ),
                         const SizedBox(height: 8),
@@ -628,7 +628,7 @@ class _ListingsMapState extends State<ListingsMap> {
                             widget.minimized
                                 ? Icons.open_in_full
                                 : Icons.close_fullscreen,
-                        tooltip: widget.minimized ? 'Expand map' : 'Minimize map',
+                        tooltip: widget.minimized ? tr('Expand map') : tr('Minimize map'),
                         onTap: widget.onToggleMinimized,
                       ),
                     ],
@@ -643,8 +643,7 @@ class _ListingsMapState extends State<ListingsMap> {
           Text(
             isProducts
                 ? _listingSummary(farmPins)
-                : '${centers.length} bagsakan center'
-                    '${centers.length == 1 ? '' : 's'}$_regionSuffix',
+                : tr('{centers} bagsakan center' '{s}{regionSuffix}', {'centers': centers.length, 's': centers.length == 1 ? '' : 's', 'regionSuffix': _regionSuffix}),
             style: const TextStyle(color: AppColors.gray, fontSize: 13),
           ),
         ],
@@ -657,11 +656,9 @@ class _ListingsMapState extends State<ListingsMap> {
     final plotted = pins.fold<int>(0, (sum, pin) => sum + pin.listings.length);
     final missing = widget.listings.length - plotted;
     if (missing > 0) {
-      return '$plotted of ${widget.listings.length} listings mapped, '
-          '$missing not on the map yet';
+      return tr('{plotted} of {listings} listings mapped, ' '{missing} not on the map yet', {'plotted': plotted, 'listings': widget.listings.length, 'missing': missing});
     }
-    return '$plotted listing${plotted == 1 ? '' : 's'} in '
-        '${pins.length} location${pins.length == 1 ? '' : 's'}';
+    return tr('{plotted} listing{s} in ' '{pins} location{s2}', {'plotted': plotted, 's': plotted == 1 ? '' : 's', 'pins': pins.length, 's2': pins.length == 1 ? '' : 's'});
   }
 }
 
@@ -764,7 +761,7 @@ class _FarmMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '$listingCount listing${listingCount == 1 ? '' : 's'} here',
+      label: tr('{listingCount} listing{s} here', {'listingCount': listingCount, 's': listingCount == 1 ? '' : 's'}),
       child: _MapPin(
         icon: Icons.inventory_2_outlined,
         color: AppColors.green,

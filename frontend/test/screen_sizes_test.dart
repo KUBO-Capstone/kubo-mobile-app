@@ -9,10 +9,12 @@ import 'package:frontend/features/chat/screens/messages_page.dart';
 import 'package:frontend/features/deals/screens/deal_celebration_page.dart';
 import 'package:frontend/features/earnings/screens/lifetime_earnings_page.dart';
 import 'package:frontend/features/explore/screens/explore_page.dart';
+import 'package:frontend/features/guide/screens/guide_page.dart';
 import 'package:frontend/features/listing/screens/create_listing_page.dart';
 import 'package:frontend/features/listing/screens/listing_page.dart';
 import 'package:frontend/features/login/screens/create_account_page.dart';
 import 'package:frontend/features/login/screens/email_login_page.dart';
+import 'package:frontend/features/login/screens/forgot_password_page.dart';
 import 'package:frontend/features/login/screens/get_started_page.dart';
 import 'package:frontend/features/login/screens/login_page.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
@@ -36,6 +38,7 @@ import 'package:frontend/features/saved/screens/saved_listings_page.dart';
 import 'package:frontend/features/search/screens/search_results_page.dart';
 import 'package:frontend/features/shell/providers/app_shell_controller.dart';
 import 'package:frontend/features/shell/screens/app_shell.dart';
+import 'package:frontend/l10n/l10n.dart';
 import 'package:frontend/shared/data/api_request.dart';
 import 'package:frontend/shared/data/negotiation_service.dart';
 import 'package:frontend/shared/data/order_service.dart';
@@ -50,14 +53,18 @@ import 'support/fake_api.dart';
 
 /// Logical sizes: a phone's inches say little. A 6.5" phone can be 360 wide
 /// and a 6.3" Pixel 9a 411.
-const _devices = <(String, Size, double)>[
-  ('small phone', Size(320, 568), 1),
-  ('360-wide phone', Size(360, 800), 1),
-  ('360-wide phone, large text', Size(360, 800), 1.3),
-  ('Pixel 9a', Size(411, 923), 1),
-  ('Pixel 9a, largest text', Size(411, 923), 2),
-  ('tablet', Size(800, 1280), 1),
-  ('phone on its side', Size(800, 360), 1),
+const _devices = <(String, Size, double, AppLanguage)>[
+  ('small phone', Size(320, 568), 1, AppLanguage.english),
+  ('360-wide phone', Size(360, 800), 1, AppLanguage.english),
+  ('360-wide phone, large text', Size(360, 800), 1.3, AppLanguage.english),
+  ('Pixel 9a', Size(411, 923), 1, AppLanguage.english),
+  ('Pixel 9a, largest text', Size(411, 923), 2, AppLanguage.english),
+  ('tablet', Size(800, 1280), 1, AppLanguage.english),
+  ('phone on its side', Size(800, 360), 1, AppLanguage.english),
+  // Filipino runs longer than English.
+  ('small phone in Filipino', Size(320, 568), 1, AppLanguage.filipino),
+  ('360-wide phone in Filipino, large text', Size(360, 800), 1.3, AppLanguage.filipino),
+  ('Pixel 9a in Filipino, largest text', Size(411, 923), 2, AppLanguage.filipino),
 ];
 
 Map<String, dynamic> _listing(int id) => {
@@ -239,6 +246,7 @@ final _fulfillment = {
 };
 
 final _routes = <String, FakeRoute>{
+  'POST /auth/password-reset': (_) => null,
   'GET /products': (_) => [for (var i = 1; i <= 8; i++) _listing(i)],
   for (var i = 1; i <= 8; i++) ...{
     'GET /products/$i': (_) => _listing(i),
@@ -324,32 +332,38 @@ final _offer = NegotiationRecord.fromJson({..._conversation(4, negotiation: 'acc
 final _screens = <(String, Widget Function(), _Act?)>[
   ('login', () => const LoginPage(), null),
   ('email login', () => const EmailLoginPage(), null),
+  ('forgot password', () => const ForgotPasswordPage(), null),
+  ('forgot password, code sent', () => const ForgotPasswordPage(email: 'maria.concepcion@example.com'), (t) => _tap(t, find.text(tr('Send Code')))),
+  ('guide', () => const GuidePage(), null),
+  ('guide, selling', () => const GuidePage(), (t) => _tap(t, find.text(tr('I want to sell')))),
+  ('guide, buying', () => const GuidePage(), (t) => _tap(t, find.text(tr('I want to buy')))),
+  ('explore menu', () => const AppShell(), (t) => _tap(t, find.byTooltip(tr('Menu')))),
   ('create account', () => const CreateAccountPage(), null),
   ('get started', () => const GetStartedPage(), null),
   ('home', () => const AppShell(), null),
   ('home, long place name', () => const ExplorePage(initialLocationLabel: 'San Jose del Monte City'), null),
   ('results, long place name', () => const SearchResultsPage(query: 'sitaw', initialLocationLabel: 'San Jose del Monte City'), null),
-  ('home map', () => const AppShell(), (t) => _tap(t, find.text('Map View'))),
-  ('home location filter', () => const AppShell(), (t) => _tap(t, find.text('All').first)),
+  ('home map', () => const AppShell(), (t) => _tap(t, find.text(tr('Map View')))),
+  ('home location filter', () => const AppShell(), (t) => _tap(t, find.text(tr('All')).first)),
   ('search', () => const AppShell(initialTab: AppTab.search), null),
   ('market', () => const AppShell(initialTab: AppTab.market), null),
   ('own profile', () => const AppShell(initialTab: AppTab.profile), null),
-  ('own profile orders', () => const ProfilePage(), (t) => _tap(t, find.text('Orders'))),
-  ('own profile about', () => const ProfilePage(), (t) => _tap(t, find.text('About'))),
+  ('own profile orders', () => const ProfilePage(), (t) => _tap(t, find.text(tr('Orders')))),
+  ('own profile about', () => const ProfilePage(), (t) => _tap(t, find.text(tr('About')))),
   ('seller profile', () => ProfilePage.forSeller(sellerId: 99, sellerName: 'Maria Concepcion Santos-Villanueva'), null),
   ('search results', () => const SearchResultsPage(query: 'sitaw'), null),
   ('saved', () => const SavedListingsPage(), null),
   ('listing', () => ListingPage(listing: _listingRecord), null),
   ('own listing', () => ListingPage(listing: _ownListing), null),
   ('make offer', () => ListingPage(listing: _listingRecord), (t) async {
-    await _tap(t, find.text('Make Offer'));
-    expect(find.text('Your price per kg'), findsOneWidget, reason: 'the offer form is open');
+    await _tap(t, find.text(tr('Make Offer')));
+    expect(find.text(tr('Your price per {unit}', {'unit': 'kg'})), findsOneWidget, reason: 'the offer form is open');
   }),
   ('create listing', () => const CreateListingPage(), null),
   ('edit listing', () => CreateListingPage(existing: _ownListing), null),
   ('commodity', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), null),
-  ('commodity map', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text('Map'))),
-  ('region markets', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text('97 markets'))),
+  ('commodity map', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text(tr('Map')))),
+  ('region markets', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text('97 ${tr('markets')}'))),
   ('one market', () => const MarketDetailPage(code: 'm1', marketName: 'Commonwealth Market'), null),
   ('messages', () => const MessagesPage(), null),
   ('chat', () => const ChatPage(conversationId: 4), null),
@@ -393,10 +407,11 @@ void main() {
   tearDown(() => AuthService.currentUser = null);
 
   const only = String.fromEnvironment('SCREEN');
-  for (final (device, size, textScale) in _devices) {
+  for (final (device, size, textScale, language) in _devices) {
     for (final (name, build, act) in _screens) {
       if (only.isNotEmpty && !name.contains(only)) continue;
       testWidgets('$name fits a $device', (tester) async {
+        AppLanguageController.instance.value = language;
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = textScale;

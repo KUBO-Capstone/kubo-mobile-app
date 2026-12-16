@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../l10n/l10n.dart';
 import '../providers/listing_page_controller.dart';
 import '../widgets/action_button.dart';
 import '../widgets/expandable_description.dart';
@@ -95,8 +96,8 @@ class _ListingPageState extends State<ListingPage> {
       SnackBar(
         content: Text(
           outcome.listing!.isSoldOut
-              ? 'Marked as sold out. Buyers can no longer make offers.'
-              : 'Listing updated.',
+              ? tr('Marked as sold out. Buyers can no longer make offers.')
+              : tr('Listing updated.'),
         ),
       ),
     );
@@ -128,13 +129,13 @@ class _ListingPageState extends State<ListingPage> {
     final productId = listing.productId;
     if (buyerId == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Log in to message the seller.')),
+        SnackBar(content: Text(tr('Log in to message the seller.'))),
       );
       return;
     }
     if (productId == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('This listing cannot be messaged.')),
+        SnackBar(content: Text(tr('This listing cannot be messaged.'))),
       );
       return;
     }
@@ -170,13 +171,13 @@ class _ListingPageState extends State<ListingPage> {
     return [
       KuboMenuAction(
         icon: Icons.share_outlined,
-        label: 'Share',
+        label: tr('Share'),
         onSelected: () => _share(listing),
       ),
       if (!isOwner)
         KuboMenuAction(
           icon: Icons.flag_outlined,
-          label: 'Report This Listing',
+          label: tr('Report This Listing'),
           isWarning: true,
           onSelected:
               () => ReportTargetPage.open(
@@ -189,11 +190,10 @@ class _ListingPageState extends State<ListingPage> {
 
   Future<void> _share(SyntheticListingRecord listing) async {
     final where =
-        listing.locationLabel.isEmpty ? '' : ' in ${listing.locationLabel}';
+        listing.locationLabel.isEmpty ? '' : tr(' in {locationLabel}', {'locationLabel': listing.locationLabel});
     await Share.share(
-      '${listing.title}, ${listing.price}$where.\n\n'
-      'See it on Kubo: https://kubo.app/listing/${listing.productId}',
-      subject: '${listing.title} on Kubo',
+      tr('{title}, {price}{where}.\n\n' 'See it on Kubo: https://kubo.app/listing/{productId}', {'title': listing.title, 'price': listing.price, 'where': where, 'productId': listing.productId}),
+      subject: tr('{title} on Kubo', {'title': listing.title}),
     );
   }
 
@@ -300,28 +300,28 @@ class _ListingPageState extends State<ListingPage> {
                                           runSpacing: 10,
                                           children: [
                                             if (listing.isSoldOut)
-                                              const ListingTag(
-                                                label: 'Sold Out',
+                                              ListingTag(
+                                                label: tr('Sold Out'),
                                               ),
                                             if (listing.isPreorder)
-                                              const ListingTag(
-                                                label: 'Pre-order',
+                                              ListingTag(
+                                                label: tr('Pre-order'),
                                               ),
                                             if (listing.qualityGrade != null)
                                               ListingTag(
-                                                label: ListingOptions.labelOf(
+                                                label: tr(ListingOptions.labelOf(
                                                   ListingOptions.qualityGrades,
                                                   listing.qualityGrade,
-                                                ),
+                                                )),
                                               ),
                                             if (listing.farmingMethod != null &&
                                                 listing.farmingMethod !=
                                                     'conventional')
                                               ListingTag(
-                                                label: ListingOptions.labelOf(
+                                                label: tr(ListingOptions.labelOf(
                                                   ListingOptions.farmingMethods,
                                                   listing.farmingMethod,
-                                                ),
+                                                )),
                                               ),
                                             ListingTag(
                                               label: listing.regionLabel,
@@ -331,11 +331,11 @@ class _ListingPageState extends State<ListingPage> {
                                                 .map(
                                                   (groupName) => ListingTag(
                                                     label:
-                                                        ListingOptions.labelOf(
+                                                        tr(ListingOptions.labelOf(
                                                           ListingOptions
                                                               .categories,
                                                           groupName,
-                                                        ),
+                                                        )),
                                                   ),
                                                 ),
                                           ],
@@ -354,14 +354,14 @@ class _ListingPageState extends State<ListingPage> {
                                   ),
                                   const SizedBox(height: 8),
                                   if (!isOwner && listing.tripEstimate != null) ...[
-                                    TripEstimateLine(estimate: listing.tripEstimate, otherParty: 'you'),
+                                    TripEstimateLine(estimate: listing.tripEstimate, otherParty: tr('you')),
                                     const SizedBox(height: 8),
                                   ],
                                   if (listing.availableQuantity != null) ...[
                                     ListingInfoRow(
                                       icon: Icons.inventory_2_outlined,
                                       value:
-                                          '${formatQuantity(listing.availableQuantity!)} ${listing.unit ?? ''} available',
+                                          tr('{availableQuantity} {unit} available', {'availableQuantity': formatQuantity(listing.availableQuantity!), 'unit': listing.unit ?? ''}),
                                     ),
                                     const SizedBox(height: 8),
                                   ],
@@ -370,8 +370,8 @@ class _ListingPageState extends State<ListingPage> {
                                       icon: Icons.agriculture_outlined,
                                       value:
                                           listing.isPreorder
-                                              ? 'Expected harvest ${formatListingDate(listing.harvestDate!)}'
-                                              : 'Harvested ${formatListingDate(listing.harvestDate!)}',
+                                              ? tr('Expected harvest {harvestDate}', {'harvestDate': formatListingDate(listing.harvestDate!)})
+                                              : tr('Harvested {harvestDate}', {'harvestDate': formatListingDate(listing.harvestDate!)}),
                                     ),
                                     const SizedBox(height: 8),
                                   ],
@@ -382,7 +382,7 @@ class _ListingPageState extends State<ListingPage> {
                                       );
                                       return ListingInfoRow(
                                         icon: Icons.favorite_border,
-                                        value: '$likes ${likes == 1 ? 'like' : 'likes'}',
+                                        value: '$likes ${likes == 1 ? tr('like') : tr('likes')}',
                                       );
                                     },
                                   ),
@@ -394,8 +394,8 @@ class _ListingPageState extends State<ListingPage> {
                                 ],
                               ),
                               const SizedBox(height: 24),
-                              const Text(
-                                'About This Listing',
+                              Text(
+                                tr('About This Listing'),
                                 style: TextStyle(
                                   color: AppColors.black,
                                   fontSize: 16,
@@ -406,8 +406,8 @@ class _ListingPageState extends State<ListingPage> {
                               ExpandableDescription(text: listing.description),
                               if (listing.productId != null) ...[
                                 const SizedBox(height: 24),
-                                const Text(
-                                  'Deal Method',
+                                Text(
+                                  tr('Deal Method'),
                                   style: TextStyle(
                                     color: AppColors.black,
                                     fontSize: 16,
@@ -416,16 +416,16 @@ class _ListingPageState extends State<ListingPage> {
                                 ),
                                 const SizedBox(height: 10),
                                 if (listing.allowsMeetup)
-                                  const _DealMethodRow(
+                                  _DealMethodRow(
                                     icon: Icons.warehouse_outlined,
-                                    title: 'Meet-up',
-                                    subtitle: 'Pick it up at a bagsakan center',
+                                    title: tr('Meet-up'),
+                                    subtitle: tr('Pick it up at a bagsakan center'),
                                   ),
                                 if (listing.allowsDelivery)
-                                  const _DealMethodRow(
+                                  _DealMethodRow(
                                     icon: Icons.local_shipping_outlined,
-                                    title: 'Delivery',
-                                    subtitle: 'The farmer ships it by courier',
+                                    title: tr('Delivery'),
+                                    subtitle: tr('The farmer ships it by courier'),
                                   ),
                               ],
                               const SizedBox(height: 24),
@@ -485,17 +485,17 @@ class _ListingPageState extends State<ListingPage> {
                         // The seller has nothing to message or offer on; give
                         // them the manage actions instead.
                         ? ActionButton(
-                          label: 'Manage Listing',
+                          label: tr('Manage Listing'),
                           color: AppColors.green,
                           textColor: AppColors.white,
                           onPressed: () => _manage(context, listing),
                         )
                         : listing.isSoldOut
                         // Nothing left to ask about or offer on.
-                        ? const SizedBox(
+                        ? SizedBox(
                           width: double.infinity,
                           child: ActionButton(
-                            label: 'Sold',
+                            label: tr('Sold'),
                             color: AppColors.green,
                             textColor: AppColors.white,
                             onPressed: null,
@@ -513,7 +513,7 @@ class _ListingPageState extends State<ListingPage> {
                                 Expanded(
                                   // Secondary: outlined, so Make Offer leads.
                                   child: ActionButton(
-                                    label: 'Message',
+                                    label: tr('Message'),
                                     color: AppColors.green,
                                     textColor: AppColors.green,
                                     outlined: true,
@@ -523,7 +523,7 @@ class _ListingPageState extends State<ListingPage> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: ActionButton(
-                                    label: 'Make Offer',
+                                    label: tr('Make Offer'),
                                     color: AppColors.green,
                                     textColor: AppColors.white,
                                     dimmed: profileIncomplete,
@@ -583,7 +583,7 @@ class _ListingTopBar extends StatelessWidget {
         _TopBarButton(
           icon: isSaved ? Icons.favorite : Icons.favorite_border,
           color: isSaved ? AppColors.green : AppColors.black,
-          tooltip: isSaved ? 'Remove from saved' : 'Save listing',
+          tooltip: isSaved ? tr('Remove from saved') : tr('Save listing'),
           solidity: solidity,
           onPressed: onSave!,
         ),
@@ -614,7 +614,7 @@ class _ListingTopBar extends StatelessWidget {
         children: [
           _TopBarButton(
             icon: Icons.arrow_back,
-            tooltip: 'Back',
+            tooltip: tr('Back'),
             solidity: solidity,
             onPressed: onBack,
           ),

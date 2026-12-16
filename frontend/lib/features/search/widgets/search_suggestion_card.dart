@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_photo_grid.dart';
@@ -31,7 +32,7 @@ class SearchSuggestionCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Search for ${suggestion.text}',
+      label: tr('Search for {text}', {'text': suggestion.text}),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -78,7 +79,7 @@ class SearchSuggestionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      '$count listing${count == 1 ? '' : 's'}',
+                      tr('{count} listing{s}', {'count': count, 's': count == 1 ? '' : 's'}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,

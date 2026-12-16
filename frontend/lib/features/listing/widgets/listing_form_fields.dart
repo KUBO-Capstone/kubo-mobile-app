@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_options.dart';
 
 const Color listingErrorColor = Color(0xFFD64545);
@@ -17,7 +18,7 @@ class ListingFieldLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
-        optional ? '$text (Optional)' : text,
+        optional ? tr('{text} (Optional)', {'text': text}) : text,
         style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
       ),
     );
@@ -162,7 +163,7 @@ Future<String?> showListingOptionSheet(
                           ? null
                           : Icon(option.icon, color: option.value == selected ? AppColors.green : AppColors.gray),
                       title: Text(
-                        option.label,
+                        tr(option.label),
                         style: TextStyle(
                           color: AppColors.black,
                           fontWeight: option.value == selected ? FontWeight.w800 : FontWeight.w600,
@@ -170,7 +171,7 @@ Future<String?> showListingOptionSheet(
                       ),
                       subtitle: option.description == null
                           ? null
-                          : Text(option.description!, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
+                          : Text(tr(option.description!), style: const TextStyle(color: AppColors.gray, fontSize: 12)),
                       trailing: option.value == selected ? const Icon(Icons.check_circle, color: AppColors.green) : null,
                       onTap: () => Navigator.of(sheetContext).pop(option.value),
                     ),

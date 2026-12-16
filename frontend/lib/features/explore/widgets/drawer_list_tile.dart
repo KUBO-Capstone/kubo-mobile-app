@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../../l10n/l10n.dart';
 
 class DrawerListTile extends StatelessWidget {
   final String title;
@@ -18,12 +19,16 @@ class DrawerListTile extends StatelessWidget {
   /// Green count at the end of the row, like the badges in the header; 0 hides it.
   final int badgeCount;
 
+  /// Under the title, such as the language in use.
+  final String? subtitle;
+
   /// Red, for Log Out.
   final bool destructive;
 
   const DrawerListTile({
     super.key,
     required this.title,
+    this.subtitle,
     this.iconPath,
     this.icon,
     this.tabIndex,
@@ -43,7 +48,9 @@ class DrawerListTile extends StatelessWidget {
           ? Icon(icon, size: 22, color: color)
           : AppSvgIcon(assetPath: iconPath!, size: 20, color: color),
       title: Text(title, style: destructive ? TextStyle(color: color, fontWeight: FontWeight.w600) : null),
-      subtitle: enabled ? null : const Text('Coming Soon', style: TextStyle(fontSize: 12)),
+      subtitle: enabled && subtitle == null
+          ? null
+          : Text(enabled ? subtitle! : tr('Coming Soon'), style: const TextStyle(fontSize: 12, color: AppColors.gray)),
       trailing: badgeCount > 0
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

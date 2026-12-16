@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/order_service.dart';
 import '../../../shared/data/review_service.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
@@ -93,7 +94,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
 
   void _showPhotoLimit() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('A review can have up to $maxReviewPhotos photos or videos.')),
+      SnackBar(content: Text(tr('A review can have up to {maxReviewPhotos} photos or videos.', {'maxReviewPhotos': maxReviewPhotos}))),
     );
   }
 
@@ -105,7 +106,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     });
     showUndoSnackBar(
       context,
-      message: 'Photo removed',
+      message: tr('Photo removed'),
       onUndo: () {
         if (!mounted || _submitting) return;
         // Its place was filled by a new photo meanwhile.
@@ -138,7 +139,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
         );
         if (mounted) setState(() => _uploadProgress = null);
         if (photos.length != _photos.length) {
-          throw Exception('Some photos or videos could not be uploaded. Please use JPG, PNG, or WebP photos, or MP4, MOV, or WebM videos.');
+          throw Exception(tr('Some photos or videos could not be uploaded. Please use JPG, PNG, or WebP photos, or MP4, MOV, or WebM videos.'));
         }
         _uploadedPhotos = photos;
       }
@@ -151,7 +152,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Thanks! Your review of $_otherName is posted.')),
+        SnackBar(content: Text(tr('Thanks! Your review of {otherName} is posted.', {'otherName': _otherName}))),
       );
       Navigator.of(context).pop(review);
     } catch (error) {
@@ -175,7 +176,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       listenable: _comment,
       builder: (context, child) => KuboUnsavedChangesScope(
         hasUnsavedChanges: _hasDraft,
-        message: 'Your rating and review have not been posted.',
+        message: tr('Your rating and review have not been posted.'),
         child: child!,
       ),
       child: Scaffold(
@@ -186,8 +187,8 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
           elevation: 0,
           centerTitle: true,
           leading: const KuboBackButton(),
-          title: const Text(
-            'RATE YOUR DEAL',
+          title: Text(
+            tr('RATE YOUR DEAL'),
             style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
           ),
         ),
@@ -197,7 +198,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
             _OrderSummary(order: order, otherName: _otherName, otherIsSeller: _reviewingSeller),
             const SizedBox(height: 28),
             Text(
-              _reviewingSeller ? 'How was your order from $_otherName?' : 'How was dealing with $_otherName?',
+              _reviewingSeller ? tr('How was your order from {otherName}?', {'otherName': _otherName}) : tr('How was dealing with {otherName}?', {'otherName': _otherName}),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w800, height: 1.25),
             ),
@@ -205,7 +206,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
             KuboStarRatingInput(value: _rating, onChanged: _setRating),
             const SizedBox(height: 8),
             Text(
-              _rating == 0 ? 'Tap a star to rate' : ratingLabels[_rating]!,
+              _rating == 0 ? tr('Tap a star to rate') : tr(ratingLabels[_rating]!),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _rating == 0 ? AppColors.gray : AppColors.black,
@@ -219,8 +220,8 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
               child: _rating >= _minRatingForTags ? _buildTags() : const SizedBox(width: double.infinity),
             ),
             const SizedBox(height: 24),
-            const Text(
-              'Tell others about it (Optional)',
+            Text(
+              tr('Tell others about it (Optional)'),
               style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -232,8 +233,8 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 hintText: _reviewingSeller
-                    ? 'Was the produce fresh? Did it match the photos? How was the handover?'
-                    : 'Was the buyer on time and easy to deal with?',
+                    ? tr('Was the produce fresh? Did it match the photos? How was the handover?')
+                    : tr('Was the buyer on time and easy to deal with?'),
                 hintStyle: const TextStyle(color: AppColors.gray, fontSize: 14),
                 filled: true,
                 fillColor: AppColors.softBackground,
@@ -254,9 +255,9 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
               onAdd: _submitting ? null : _addPhoto,
               onRemove: _submitting ? null : _removePhoto,
               helper: _reviewingSeller
-                  ? 'Optional: Photos or short videos (up to 10 MB) of the produce or packaging'
-                  : 'Optional: Photos or short videos (up to 10 MB) of the handover',
-              title: 'Add Photos or Videos',
+                  ? tr('Optional: Photos or short videos (up to 10 MB) of the produce or packaging')
+                  : tr('Optional: Photos or short videos (up to 10 MB) of the handover'),
+              title: tr('Add Photos or Videos'),
             ),
             const SizedBox(height: 16),
             Row(
@@ -265,7 +266,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    "Your review is public and shows on $_otherName's profile. You can't edit it later.",
+                    tr("Your review is public and shows on {otherName}'s profile. You can't edit it later.", {'otherName': _otherName}),
                     style: const TextStyle(color: AppColors.gray, fontSize: 12),
                   ),
                 ),
@@ -286,12 +287,12 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                 ),
                 child: _submitting && _uploadProgress != null
                     ? Text(
-                        _uploadProgress! >= 1 ? 'Saving photos…' : 'Uploading photos… ${(_uploadProgress! * 100).round()}%',
+                        _uploadProgress! >= 1 ? tr('Saving photos…') : tr('Uploading photos… {percent}%', {'percent': (_uploadProgress! * 100).round()}),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                       )
                     : _submitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                    : const Text('Submit Review', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    : Text(tr('Submit Review'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ),
@@ -306,8 +307,8 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'What went well? (Optional)',
+          Text(
+            tr('What went well? (Optional)'),
             style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -317,7 +318,7 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
             children: [
               for (final tag in _tagChoices)
                 FilterChip(
-                  label: Text(tag.label),
+                  label: Text(tr(tag.label)),
                   selected: _tags.contains(tag.key),
                   onSelected: (selected) => setState(() => selected ? _tags.add(tag.key) : _tags.remove(tag.key)),
                   showCheckmark: false,
@@ -394,7 +395,7 @@ class _OrderSummary extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${otherIsSeller ? 'Sold by' : 'Bought by'} $otherName · Order #${order.id}',
+                  tr('{by} {otherName} · Order #{id}', {'by': otherIsSeller ? tr('Sold by') : tr('Bought by'), 'otherName': otherName, 'id': order.id}),
                   style: const TextStyle(color: AppColors.gray, fontSize: 12),
                 ),
               ],

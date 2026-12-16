@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import 'listing_options.dart';
 import 'seller_stats.dart';
@@ -127,7 +128,7 @@ class SyntheticListingRecord {
       sellerPhotoUrl: resolveMediaUrl(json['seller_photo']?.toString()),
       tripEstimate: TripEstimate.fromJson(json['trip_estimate']),
       sellerStats: SellerStats.fromJson(json['seller_stats']),
-      date: createdAt == null ? 'Recently posted' : 'Posted ${createdAt.month}/${createdAt.day}/${createdAt.year}',
+      date: createdAt == null ? tr('Recently posted') : tr('Posted {date}', {'date': '${createdAt.month}/${createdAt.day}/${createdAt.year}'}),
       numLikes: (json['like_count'] as num?)?.toInt() ?? 0,
       savedByViewer: json['saved_by_viewer'] is bool ? json['saved_by_viewer'] as bool : null,
       groups: <String>[json['category']?.toString() ?? 'produce'],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 
@@ -104,8 +105,8 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
       setState(() => _loaded = saved);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_isListing
-            ? (_custom ? 'This listing now uses its own pickup and delivery options.' : 'This listing now follows your profile settings.')
-            : 'Pickup and delivery options saved.'),
+            ? (_custom ? tr('This listing now uses its own pickup and delivery options.') : tr('This listing now follows your profile settings.'))
+            : tr('Pickup and delivery options saved.')),
       ));
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -122,7 +123,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
     final loaded = _loaded;
     return Scaffold(
       backgroundColor: AppColors.white,
-      appBar: KuboPageAppBar(title: _isListing ? 'Listing Pickup & Delivery' : 'Pickup & Delivery'),
+      appBar: KuboPageAppBar(title: _isListing ? tr('Listing Pickup & Delivery') : tr('Pickup & Delivery')),
       body: loaded == null
           ? Center(
               child: _error == null
@@ -133,7 +134,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
-                          TextButton(onPressed: _load, child: const Text('Try Again')),
+                          TextButton(onPressed: _load, child: Text(tr('Try Again'))),
                         ],
                       ),
                     ),
@@ -142,7 +143,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 if (_isListing) ..._listingSwitch(),
-                const _Heading('Ships from'),
+                _Heading(tr('Ships from')),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -153,7 +154,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          loaded.originLabel.isEmpty ? 'Add an address to your profile' : loaded.originLabel,
+                          loaded.originLabel.isEmpty ? tr('Add an address to your profile') : loaded.originLabel,
                           style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -161,8 +162,8 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Buyers choosing courier delivery see "Pickup from" this area. Change it in Edit profile.',
+                Text(
+                  tr('Buyers choosing courier delivery see "Pickup from" this area. Change it in Edit profile.'),
                   style: TextStyle(color: AppColors.gray, fontSize: 12),
                 ),
                 const SizedBox(height: 24),
@@ -182,7 +183,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
                   ),
                   child: _saving
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                      : const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
+                      : Text(tr('Save'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
             ),
@@ -207,10 +208,10 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
         child: SwitchListTile(
           value: !_custom,
           activeThumbColor: AppColors.green,
-          title: const Text('Use My Profile Settings', style: TextStyle(fontWeight: FontWeight.w700)),
+          title: Text(tr('Use My Profile Settings'), style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(_custom
-              ? 'This listing has its own centers and couriers. Your profile settings are not changed.'
-              : 'This listing offers the centers and couriers set on your profile.'),
+              ? tr('This listing has its own centers and couriers. Your profile settings are not changed.')
+              : tr('This listing offers the centers and couriers set on your profile.')),
           onChanged: _saving
               ? null
               : (useProfile) => setState(() {
@@ -231,26 +232,25 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
     final centers = loaded.centers.where((c) => c.supported).map((c) => c.center.name).toList();
     final couriers = loaded.couriers.where((c) => c.supported).map((c) => c.name).toList();
     return [
-      const _Heading('Bagsakan Centers'),
+      _Heading(tr('Bagsakan Centers')),
       const SizedBox(height: 4),
-      _Hint(loaded.configuredCenters ? centers.join(' · ') : 'Any center'),
+      _Hint(loaded.configuredCenters ? centers.join(' · ') : tr('Any center')),
       const SizedBox(height: 16),
-      const _Heading('Couriers'),
+      _Heading(tr('Couriers')),
       const SizedBox(height: 4),
-      _Hint(loaded.configuredCouriers ? couriers.join(' · ') : 'Any courier'),
+      _Hint(loaded.configuredCouriers ? couriers.join(' · ') : tr('Any courier')),
       const SizedBox(height: 16),
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: AppColors.softBackground, borderRadius: BorderRadius.circular(10)),
-        child: const Row(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.info_outline, size: 16, color: AppColors.gray),
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'These come from your profile. To change them for every listing, go to Account settings → Pickup & delivery. '
-                'To change them for this listing only, turn off "Use my profile settings".',
+                tr('These come from your profile. To change them for every listing, go to Account settings → Pickup & delivery. ' 'To change them for this listing only, turn off "Use my profile settings".'),
                 style: TextStyle(color: AppColors.gray, fontSize: 12, height: 1.35),
               ),
             ),
@@ -262,9 +262,9 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
 
   List<Widget> _choices(SellerFulfillment loaded) {
     return [
-      const _Heading('Bagsakan centers you drop off at'),
+      _Heading(tr('Bagsakan centers you drop off at')),
       const SizedBox(height: 2),
-      _Hint(_centers.isEmpty ? 'None ticked: buyers can pick any center.' : 'Buyers can only pick the ${_centers.length} ticked.'),
+      _Hint(_centers.isEmpty ? tr('None ticked: buyers can pick any center.') : tr('Buyers can only pick the {centers} ticked.', {'centers': _centers.length})),
       for (final entry in loaded.centers)
         CheckboxListTile(
           value: _centers.contains(entry.center.id),
@@ -278,9 +278,9 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
           controlAffinity: ListTileControlAffinity.leading,
         ),
       const SizedBox(height: 16),
-      const _Heading('Couriers You Can Book'),
+      _Heading(tr('Couriers You Can Book')),
       const SizedBox(height: 2),
-      _Hint(_couriers.isEmpty ? 'None ticked: buyers can pick any courier.' : 'Buyers can only pick the ${_couriers.length} ticked.'),
+      _Hint(_couriers.isEmpty ? tr('None ticked: buyers can pick any courier.') : tr('Buyers can only pick the {couriers} ticked.', {'couriers': _couriers.length})),
       for (final entry in loaded.couriers)
         CheckboxListTile(
           value: _couriers.contains(entry.name),
@@ -294,7 +294,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
         ),
       if (!_isListing) ...[
         const SizedBox(height: 8),
-        const _Hint('Listings you gave their own options keep them.'),
+        _Hint(tr('Listings you gave their own options keep them.')),
       ],
     ];
   }

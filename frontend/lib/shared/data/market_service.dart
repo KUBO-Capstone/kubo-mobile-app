@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import 'ph_addresses.dart';
 
@@ -181,7 +182,7 @@ class MarketProductSummary {
   bool get isMonthly => source == marketSourcePsa;
 
   /// "Retail", "Wholesale", "Farmgate".
-  String get priceTypeLabel => priceType.isEmpty ? '' : '${priceType[0].toUpperCase()}${priceType.substring(1)}';
+  String get priceTypeLabel => priceType.isEmpty ? '' : tr('${priceType[0].toUpperCase()}${priceType.substring(1)}');
 }
 
 String? _nonEmpty(Object? value) {
@@ -552,8 +553,8 @@ class MarketReference {
 
   /// Where [comparisonPrice] is from: "in Angeles City" or "nationwide".
   String get scopeLabel {
-    if (price != null) return areaLevel == 'national' || areaName == null ? 'nationwide' : 'in $areaName';
-    return region != null && regionAvg != null ? 'in $region' : 'nationwide';
+    if (price != null) return areaLevel == 'national' || areaName == null ? tr('nationwide') : tr('in {areaName}', {'areaName': areaName});
+    return region != null && regionAvg != null ? tr('in {region}', {'region': region}) : tr('nationwide');
   }
 }
 

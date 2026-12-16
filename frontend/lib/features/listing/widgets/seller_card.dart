@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/seller_stats.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
@@ -57,8 +58,8 @@ class SellerCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Sold By',
+        Text(
+          tr('Sold By'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 16,
@@ -102,7 +103,7 @@ class SellerCard extends StatelessWidget {
                           const SizedBox(width: 3),
                           Flexible(
                             child: Text(
-                              canOpen ? listing.locationLabel : 'Verified Local Grower',
+                              canOpen ? listing.locationLabel : tr('Verified Local Grower'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: AppColors.gray, fontSize: 13),
@@ -115,8 +116,8 @@ class SellerCard extends StatelessWidget {
                 ),
                 if (canOpen) ...[
                   const SizedBox(width: 8),
-                  const Text(
-                    'View Profile',
+                  Text(
+                    tr('View Profile'),
                     style: TextStyle(
                       color: AppColors.green,
                       fontSize: 13,
@@ -138,13 +139,12 @@ class SellerCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _RatingStat(
-                    label: 'Seller rating',
+                    label: tr('Seller rating'),
                     average: listing.sellerRating,
                     count: listing.sellerReviewCount,
                     semanticsLabel: listing.sellerReviewCount == 0 || listing.sellerRating == null
-                        ? 'No seller reviews yet'
-                        : 'Seller rated ${listing.sellerRating!.toStringAsFixed(1)} '
-                            'from ${listing.sellerReviewCount} reviews',
+                        ? tr('No seller reviews yet')
+                        : tr('Seller rated {amount} ' 'from {sellerReviewCount} reviews', {'amount': listing.sellerRating!.toStringAsFixed(1), 'sellerReviewCount': listing.sellerReviewCount}),
                   ),
                 ),
                 const VerticalDivider(width: 24, thickness: 1, color: AppColors.border),
@@ -152,13 +152,12 @@ class SellerCard extends StatelessWidget {
                   // Its own node with its own tap, so a screen reader can
                   // open the crop's reviews apart from the seller's profile.
                   child: _RatingStat(
-                    label: 'Rating for ${listing.title}',
+                    label: tr('Rating for {title}', {'title': listing.title}),
                     average: listing.produceRating,
                     count: listing.produceReviewCount,
                     semanticsLabel: listing.produceReviewCount == 0 || listing.produceRating == null
-                        ? 'No ${listing.title} reviews yet'
-                        : '${listing.title} rated ${listing.produceRating!.toStringAsFixed(1)} '
-                            'from ${listing.produceReviewCount} reviews',
+                        ? tr('No {title} reviews yet', {'title': listing.title})
+                        : tr('{title} rated {amount} ' 'from {produceReviewCount} reviews', {'title': listing.title, 'amount': listing.produceRating!.toStringAsFixed(1), 'produceReviewCount': listing.produceReviewCount}),
                     onTap: canOpenReviews ? () => _openProduceReviews(context) : null,
                   ),
                 ),

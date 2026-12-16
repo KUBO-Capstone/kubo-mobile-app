@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -85,7 +86,7 @@ class ChatProductHeader extends StatelessWidget {
           highlightColor: AppColors.green.withValues(alpha: 0.06),
           child: Semantics(
             button: onTapCard != null,
-            hint: orderId != null ? 'Opens order #$orderId' : 'Opens the listing',
+            hint: orderId != null ? tr('Opens order #{orderId}', {'orderId': orderId}) : tr('Opens the listing'),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: _content(thread, image),
@@ -209,29 +210,29 @@ class _OfferControl extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Accept this offer?'),
+        title: Text(tr('Accept this offer?')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${formatAmount(offer.offeredQuantity)} ${offer.unit} of ${offer.cropName}'),
-            Text('PHP ${formatAmount(offer.offeredPrice)} / ${offer.unit} · total PHP ${formatAmount(offer.total)}'),
+            Text(tr('{offeredQuantity} {unit} of {cropName}', {'offeredQuantity': formatAmount(offer.offeredQuantity), 'unit': offer.unit, 'cropName': offer.cropName})),
+            Text(tr('PHP {offeredPrice} / {unit} · total PHP {total}', {'offeredPrice': formatAmount(offer.offeredPrice), 'unit': offer.unit, 'total': formatAmount(offer.total)})),
             if (handover != null) Text(handover.label),
             const SizedBox(height: 12),
             Text(
               handover == null
-                  ? 'These terms are final once accepted.'
-                  : 'These terms are final once accepted, and the order starts right away.',
+                  ? tr('These terms are final once accepted.')
+                  : tr('These terms are final once accepted, and the order starts right away.'),
               style: const TextStyle(color: AppColors.gray, fontSize: 12),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Back')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Back'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.green),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Accept Offer'),
+            child: Text(tr('Accept Offer')),
           ),
         ],
       ),
@@ -260,24 +261,22 @@ class _OfferControl extends StatelessWidget {
     final left = conversation.withdrawalsLeft;
     final previous = conversation.offerBeforeCurrent;
     final isCounter = conversation.isSeller(userId) || previous != null;
-    final what = isCounter ? 'counter-offer' : 'offer';
+    final what = isCounter ? tr('counter-offer') : tr('offer');
     final outcome =
         previous == null
-            ? 'This closes the negotiation. You can make a new offer afterwards.'
-            : 'The previous offer of PHP ${formatAmount(previous.price)} × '
-                '${formatAmount(previous.quantity)} ${conversation.unit} goes back on the table, '
-                'and the history stays in the chat.';
+            ? tr('This closes the negotiation. You can make a new offer afterwards.')
+            : tr('The previous offer of PHP {price} × ' '{quantity} {unit} goes back on the table, ' 'and the history stays in the chat.', {'price': formatAmount(previous.price), 'quantity': formatAmount(previous.quantity), 'unit': conversation.unit});
     final allowance =
         left == null
             ? null
             : left <= 1
-            ? 'This is your last withdrawal on this listing.'
-            : 'You can withdraw ${left - 1} more ${left - 1 == 1 ? 'time' : 'times'} on this listing after this.';
+            ? tr('This is your last withdrawal on this listing.')
+            : tr('You can withdraw {left} more {times} on this listing after this.', {'left': left - 1, 'times': left - 1 == 1 ? tr('time') : tr('times')});
     final confirmed = await showDialog<bool>(
       context: context,
       builder:
           (dialogContext) => AlertDialog(
-            title: Text('Withdraw your $what?'),
+            title: Text(tr('Withdraw your {what}?', {'what': what})),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,11 +296,11 @@ class _OfferControl extends StatelessWidget {
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Keep It')),
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Keep It'))),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                child: Text('Withdraw ${isCounter ? 'Counter' : 'Offer'}'),
+                child: Text(tr('Withdraw {what}', {'what': isCounter ? tr('Counter') : tr('Offer')})),
               ),
             ],
           ),
@@ -315,20 +314,19 @@ class _OfferControl extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancel this deal?'),
+        title: Text(tr('Cancel this deal?')),
         content: Text(
-          'The $quantity set aside for it goes back on the listing, and '
-          '${conversation.counterpartyName(userId)} will be told the deal is off.',
+          tr('The {quantity} set aside for it goes back on the listing, and ' '{userId} will be told the deal is off.', {'quantity': quantity, 'userId': conversation.counterpartyName(userId)}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep Deal'),
+            child: Text(tr('Keep Deal')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('Cancel Deal'),
+            child: Text(tr('Cancel Deal')),
           ),
         ],
       ),
@@ -352,7 +350,7 @@ class _OfferControl extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _OfferTerms(
-            heading: '${thread.isSeller(userId) ? 'Offer' : 'Counter'} on the table',
+            heading: tr('{what} on the table', {'what': thread.isSeller(userId) ? tr('Offer') : tr('Counter')}),
             terms: termsLabel,
             handover: handover,
           ),
@@ -360,18 +358,18 @@ class _OfferControl extends StatelessWidget {
           Row(
             children: [
               _SmallButton(
-                label: 'Accept',
+                label: tr('Accept'),
                 filled: true,
                 onTap: busy ? null : () => _accept(context),
               ),
               const SizedBox(width: 8),
               _SmallButton(
-                label: 'Counter / Edit',
+                label: tr('Counter / Edit'),
                 onTap: busy ? null : () => _counter(context),
               ),
               const SizedBox(width: 8),
               _SmallButton(
-                label: 'Decline',
+                label: tr('Decline'),
                 onTap: busy ? null : () => _decline(context),
               ),
             ],
@@ -392,12 +390,12 @@ class _OfferControl extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _OfferTerms(heading: 'Waiting for $waitingOn', terms: termsLabel, handover: handover),
+                _OfferTerms(heading: tr('Waiting for {waitingOn}', {'waitingOn': waitingOn}), terms: termsLabel, handover: handover),
                 if (!canWithdraw)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 2),
                     child: Text(
-                      'No withdrawals left on this listing',
+                      tr('No withdrawals left on this listing'),
                       style: TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                   ),
@@ -405,7 +403,7 @@ class _OfferControl extends StatelessWidget {
             ),
           ),
           _SmallButton(
-            label: 'Withdraw',
+            label: tr('Withdraw'),
             onTap: busy || !canWithdraw ? null : () => _withdraw(context),
           ),
         ],
@@ -418,24 +416,24 @@ class _OfferControl extends StatelessWidget {
       final orderStatus = thread.orderStatus ?? OrderStatus.pending;
       final isPickup = thread.fulfillment?.isPickup ?? true;
       final statusLabel = switch (orderStatus) {
-        OrderStatus.pending => 'in progress',
-        OrderStatus.inTransit => isPickup ? 'ready for pickup' : 'out for delivery',
-        OrderStatus.delivered => 'received',
-        OrderStatus.cancelled => 'cancelled',
+        OrderStatus.pending => tr('in progress'),
+        OrderStatus.inTransit => isPickup ? tr('ready for pickup') : tr('out for delivery'),
+        OrderStatus.delivered => tr('received'),
+        OrderStatus.cancelled => tr('cancelled'),
       };
       final rate = onRateOrder;
       final canRate = rate != null && thread.canReviewOrder(userId);
       return Row(
         children: [
           Expanded(
-            child: _OfferTerms(heading: 'Order #$orderId $statusLabel', terms: termsLabel, handover: handover),
+            child: _OfferTerms(heading: tr('Order #{orderId} {statusLabel}', {'orderId': orderId, 'statusLabel': statusLabel}), terms: termsLabel, handover: handover),
           ),
           if (canRate) ...[
-            _SmallButton(label: 'Rate', filled: true, onTap: () => rate(orderId)),
+            _SmallButton(label: tr('Rate'), filled: true, onTap: () => rate(orderId)),
             const SizedBox(width: 8),
           ],
           _SmallButton(
-            label: 'View Order',
+            label: tr('View Order'),
             filled: orderStatus.isOpen && !canRate,
             onTap: () => onOpenOrder(orderId),
           ),
@@ -452,18 +450,18 @@ class _OfferControl extends StatelessWidget {
         children: [
           Text(
             canOrder
-                ? 'Offer accepted · $termsLabel'
-                : 'Offer accepted · waiting for ${thread.buyerName} to arrange pickup or delivery',
+                ? tr('Offer accepted · {termsLabel}', {'termsLabel': termsLabel})
+                : tr('Offer accepted · waiting for {buyerName} to arrange pickup or delivery', {'buyerName': thread.buyerName}),
             style: const TextStyle(color: AppColors.gray, fontSize: 12),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
               if (canOrder) ...[
-                _SmallButton(label: 'Arrange Pickup', filled: true, onTap: busy ? null : onPlaceOrder),
+                _SmallButton(label: tr('Arrange Pickup'), filled: true, onTap: busy ? null : onPlaceOrder),
                 const SizedBox(width: 8),
               ],
-              _SmallButton(label: 'Cancel Deal', onTap: busy ? null : () => _cancelDeal(context)),
+              _SmallButton(label: tr('Cancel Deal'), onTap: busy ? null : () => _cancelDeal(context)),
             ],
           ),
         ],
@@ -474,14 +472,14 @@ class _OfferControl extends StatelessWidget {
     // so the buyer knows what to change in the next one.
     final reason = thread.declineReason;
     final String? closedLabel = switch (status) {
-      NegotiationStatus.accepted => 'Offer accepted · $termsLabel',
+      NegotiationStatus.accepted => tr('Offer accepted · {termsLabel}', {'termsLabel': termsLabel}),
       NegotiationStatus.declined => thread.isDealCancelled
-          ? 'Last Deal Cancelled'
+          ? tr('Last Deal Cancelled')
           : thread.isWithdrawn
-              ? 'Offer Withdrawn'
+              ? tr('Offer Withdrawn')
               : reason == null
-                  ? 'Last Offer Declined'
-                  : 'Last offer declined: ${reason.label}',
+                  ? tr('Last Offer Declined')
+                  : tr('Last offer declined: {label}', {'label': tr(reason.label)}),
       _ => null,
     };
     if (thread.canMakeOffer(userId)) {
@@ -497,7 +495,7 @@ class _OfferControl extends StatelessWidget {
           else
             const Spacer(),
           _SmallButton(
-            label: status == NegotiationStatus.declined ? 'Make New Offer' : 'Make Offer',
+            label: status == NegotiationStatus.declined ? tr('Make New Offer') : tr('Make Offer'),
             filled: true,
             onTap: busy ? null : onMakeOffer,
           ),
@@ -507,8 +505,8 @@ class _OfferControl extends StatelessWidget {
     return Text(
       closedLabel ??
           (thread.isProductAvailable
-              ? 'No offer yet.'
-              : 'This listing is no longer available.'),
+              ? tr('No offer yet.')
+              : tr('This listing is no longer available.')),
       style: const TextStyle(color: AppColors.gray, fontSize: 12),
     );
   }

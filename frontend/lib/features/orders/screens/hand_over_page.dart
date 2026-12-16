@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/focused_field_scroller.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/data/order_service.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
@@ -88,7 +89,7 @@ class _HandOverPageState extends State<HandOverPage> {
 
   void _showPhotoLimit() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('An order can have up to $maxHandoverPhotos photos.')),
+      SnackBar(content: Text(tr('An order can have up to {maxHandoverPhotos} photos.', {'maxHandoverPhotos': maxHandoverPhotos}))),
     );
   }
 
@@ -100,7 +101,7 @@ class _HandOverPageState extends State<HandOverPage> {
     });
     showUndoSnackBar(
       context,
-      message: 'Photo removed',
+      message: tr('Photo removed'),
       onUndo: () {
         if (!mounted || _submitting) return;
         // Its place was filled by a new photo meanwhile.
@@ -140,7 +141,7 @@ class _HandOverPageState extends State<HandOverPage> {
       if (photos == null) {
         photos = _photos.isEmpty ? const <String>[] : await widget.uploadPhotos(List<File>.of(_photos));
         if (photos.length != _photos.length) {
-          throw Exception('Some photos could not be uploaded. Please use JPG, PNG, or WebP photos.');
+          throw Exception(tr('Some photos could not be uploaded. Please use JPG, PNG, or WebP photos.'));
         }
         _uploaded = photos;
       }
@@ -160,8 +161,8 @@ class _HandOverPageState extends State<HandOverPage> {
     }
     messenger.showSnackBar(SnackBar(
       content: Text(order.isMeetup
-          ? '${order.buyerName} can see it is ready for pickup.'
-          : 'Marked as shipped. ${order.buyerName} can see the details on the order.'),
+          ? tr('{buyerName} can see it is ready for pickup.', {'buyerName': order.buyerName})
+          : tr('Marked as shipped. {buyerName} can see the details on the order.', {'buyerName': order.buyerName})),
     ));
     Navigator.of(context).pop(true);
   }
@@ -180,7 +181,7 @@ class _HandOverPageState extends State<HandOverPage> {
         backgroundColor: AppColors.white,
         surfaceTintColor: Colors.transparent,
         leading: const KuboBackButton(),
-        title: Text(meetup ? 'Drop Off at the Center' : 'Hand Over to Courier'),
+        title: Text(meetup ? tr('Drop Off at the Center') : tr('Hand Over to Courier')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -196,14 +197,14 @@ class _HandOverPageState extends State<HandOverPage> {
           if (_isPending) ...[
             const SizedBox(height: 24),
             PhotoPickerStrip(
-              title: 'Photo of the produce (optional)',
+              title: tr('Photo of the produce (optional)'),
               photos: _photos,
               max: maxHandoverPhotos,
               onAdd: _submitting ? null : _addPhoto,
               onRemove: _submitting ? null : _removePhoto,
               helper: meetup
-                  ? 'Show how it was packed and left at the center. ${order.buyerName} sees it on the order.'
-                  : 'Show the packed produce or the parcel as handed over. ${order.buyerName} sees it on the order.',
+                  ? tr('Show how it was packed and left at the center. {buyerName} sees it on the order.', {'buyerName': order.buyerName})
+                  : tr('Show the packed produce or the parcel as handed over. {buyerName} sees it on the order.', {'buyerName': order.buyerName}),
             ),
           ],
         ],
@@ -221,7 +222,7 @@ class _HandOverPageState extends State<HandOverPage> {
               ),
               child: _submitting
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                  : Text(meetup ? 'Mark as Dropped Off' : 'Mark as Shipped', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  : Text(meetup ? tr('Mark as Dropped Off') : tr('Mark as Shipped'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
@@ -248,7 +249,7 @@ class _HandOverPageState extends State<HandOverPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    order.centerName ?? 'Bagsakan center',
+                    order.centerName ?? tr('Bagsakan center'),
                     style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                   if (address.isNotEmpty) Text(address, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
@@ -260,7 +261,7 @@ class _HandOverPageState extends State<HandOverPage> {
       ),
       const SizedBox(height: 8),
       Text(
-        'Mark it once the produce is at the center. ${order.buyerName} is told it is ready for pickup.',
+        tr('Mark it once the produce is at the center. {buyerName} is told it is ready for pickup.', {'buyerName': order.buyerName}),
         style: const TextStyle(color: AppColors.gray, fontSize: 12),
       ),
     ];
@@ -270,11 +271,11 @@ class _HandOverPageState extends State<HandOverPage> {
   List<Widget> _handedOver() {
     final tracking = order.trackingNumber ?? '';
     return [
-      _ReadOnlyLine(label: 'Courier', value: order.courierName ?? 'Not recorded'),
-      if (tracking.isNotEmpty) _ReadOnlyLine(label: 'Tracking Number', value: tracking),
+      _ReadOnlyLine(label: tr('Courier'), value: order.courierName ?? tr('Not recorded')),
+      if (tracking.isNotEmpty) _ReadOnlyLine(label: tr('Tracking Number'), value: tracking),
       const SizedBox(height: 8),
-      const Text(
-        'This order has been handed over, so the courier can no longer be changed.',
+      Text(
+        tr('This order has been handed over, so the courier can no longer be changed.'),
         style: TextStyle(color: AppColors.gray, fontSize: 12),
       ),
     ];
@@ -285,7 +286,7 @@ class _HandOverPageState extends State<HandOverPage> {
     final error = _courierMissing && _courier == null;
     return [
       Text(
-        'Courier',
+        tr('Courier'),
         key: _courierKey,
         style: TextStyle(
           color: error ? Colors.redAccent : AppColors.black,
@@ -315,17 +316,17 @@ class _HandOverPageState extends State<HandOverPage> {
                   dense: true,
                   activeColor: AppColors.green,
                   title: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  subtitle: name == agreed ? const Text('Agreed in the offer') : null,
+                  subtitle: name == agreed ? Text(tr('Agreed in the offer')) : null,
                 ),
             ],
           ),
         ),
       ),
       if (error)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 6),
           child: Text(
-            'Please select the courier you handed it to.',
+            tr('Please select the courier you handed it to.'),
             style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
@@ -337,21 +338,20 @@ class _HandOverPageState extends State<HandOverPage> {
         maxLength: 100,
         textInputAction: TextInputAction.done,
         decoration: InputDecoration(
-          labelText: 'Tracking Number',
-          helperText: '${order.buyerName} can copy it from the order.',
+          labelText: tr('Tracking Number'),
+          helperText: tr('{buyerName} can copy it from the order.', {'buyerName': order.buyerName}),
           border: const OutlineInputBorder(),
           counterText: '',
           suffixIcon: IconButton(
-            tooltip: 'Paste tracking number',
+            tooltip: tr('Paste tracking number'),
             icon: const Icon(Icons.content_paste),
             onPressed: _submitting ? null : _pasteTracking,
           ),
         ),
       ),
       const SizedBox(height: 8),
-      const Text(
-        'The tracking number is optional. You can also send the tracking link in the chat. '
-        'The courier cannot be changed once the order is marked as shipped.',
+      Text(
+        tr('The tracking number is optional. You can also send the tracking link in the chat. ' 'The courier cannot be changed once the order is marked as shipped.'),
         style: TextStyle(color: AppColors.gray, fontSize: 12),
       ),
     ];
@@ -403,12 +403,12 @@ class _OrderLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Order #${order.id} · ${order.cropName}',
+            tr('Order #{id} · {cropName}', {'id': order.id, 'cropName': order.cropName}),
             style: const TextStyle(color: AppColors.black, fontSize: 15, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(
-            '${formatAmount(order.quantity)} ${order.unit} for ${order.buyerName}',
+            tr('{quantity} {unit} for {buyerName}', {'quantity': formatAmount(order.quantity), 'unit': order.unit, 'buyerName': order.buyerName}),
             style: const TextStyle(color: AppColors.gray, fontSize: 13),
           ),
         ],

@@ -65,7 +65,7 @@ You can report a listing or a user from the app. We may review content and accou
 
 ## 10. Market Watch
 
-Market Watch shows reference prices from the Department of Agriculture's Bantay Presyo and other public sources. They are provided for information only. They may be incomplete or out of date, and they are not an offer to buy or sell, or financial advice.
+Market Watch shows reference prices from the Philippine Statistics Authority's OpenSTAT and other public sources. They are provided for information only. They may be incomplete or out of date, and they are not an offer to buy or sell, or financial advice.
 
 ## 11. Fees
 

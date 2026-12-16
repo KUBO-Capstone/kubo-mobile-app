@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_photo_grid.dart';
 
@@ -48,7 +49,7 @@ Widget buildNotificationCard({
                 children: [
                   if (unread) ...[
                     Semantics(
-                      label: 'Unread',
+                      label: tr('Unread'),
                       child: Container(
                         width: 8,
                         height: 8,

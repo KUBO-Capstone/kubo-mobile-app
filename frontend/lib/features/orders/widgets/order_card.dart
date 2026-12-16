@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/order_service.dart';
@@ -18,7 +19,7 @@ class OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = order.productImage;
-    final role = order.isBuyer(userId) ? 'from' : 'to';
+    final role = order.isBuyer(userId) ? tr('from') : tr('to');
 
     return Material(
       color: AppColors.white,
@@ -85,7 +86,7 @@ class OrderCard extends StatelessWidget {
                       style: const TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                     Text(
-                      'Order $role ${order.counterpartyName(userId)}',
+                      tr('Order {role} {userId}', {'role': role, 'userId': order.counterpartyName(userId)}),
                       style: const TextStyle(color: AppColors.gray, fontSize: 12),
                     ),
                     if (order.canReview(userId)) ...[
@@ -96,7 +97,7 @@ class OrderCard extends StatelessWidget {
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              'Rate ${order.counterpartyName(userId)}',
+                              tr('Rate {userId}', {'userId': order.counterpartyName(userId)}),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700),

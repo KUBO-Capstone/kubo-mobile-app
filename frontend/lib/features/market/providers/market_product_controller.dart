@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 
 /// Dashboard (table) or map presentation of one product's area prices.
@@ -86,7 +87,7 @@ class MarketProductController extends ChangeNotifier {
     final detail = product;
     final region = selectedRegionName;
     if (detail == null || region == null || detail.placesIn(region).any((a) => a.hasCoordinates)) return null;
-    return 'No city or province prices on the map here yet. Showing the region.';
+    return tr('No city or province prices on the map here yet. Showing the region.');
   }
 
   /// Pins on the map: the selected region's cities and provinces, or one

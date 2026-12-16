@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../providers/notification_badge_controller.dart';
 import '../providers/notification_provider.dart';
 import '../services/notification_router.dart';
@@ -58,7 +59,7 @@ class _NotificationPageState extends State<NotificationPage> {
       if (pulled && _notifications != null) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Could not refresh. Check your connection and try again.')));
+          ..showSnackBar(SnackBar(content: Text(tr('Could not refresh. Check your connection and try again.'))));
       } else {
         setState(() => _error = message);
       }
@@ -132,8 +133,8 @@ class _NotificationPageState extends State<NotificationPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'NOTIFICATIONS',
+        title: Text(
+          tr('NOTIFICATIONS'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 14,
@@ -151,7 +152,7 @@ class _NotificationPageState extends State<NotificationPage> {
             child: Row(
               children: [
                 PopupMenuButton<NotificationFilter>(
-                  tooltip: 'Filter',
+                  tooltip: tr('Filter'),
                   initialValue: _filter,
                   onSelected: (filter) => setState(() => _filter = filter),
                   itemBuilder: (_) => [
@@ -159,7 +160,7 @@ class _NotificationPageState extends State<NotificationPage> {
                       CheckedPopupMenuItem<NotificationFilter>(
                         value: filter,
                         checked: filter == _filter,
-                        child: Text(filter.label),
+                        child: Text(tr(filter.label)),
                       ),
                   ],
                   // A green dot while a filter is on, so a short list is not
@@ -176,9 +177,9 @@ class _NotificationPageState extends State<NotificationPage> {
                       ? Align(
                           alignment: Alignment.centerLeft,
                           child: InputChip(
-                            label: Text('Showing: ${_filter.label}'),
+                            label: Text(tr('Showing: {label}', {'label': tr(_filter.label)})),
                             onDeleted: () => setState(() => _filter = NotificationFilter.all),
-                            deleteButtonTooltipMessage: 'Show All',
+                            deleteButtonTooltipMessage: tr('Show All'),
                             backgroundColor: AppColors.white,
                             side: const BorderSide(color: AppColors.green),
                           ),
@@ -189,7 +190,7 @@ class _NotificationPageState extends State<NotificationPage> {
                 TextButton(
                   onPressed: _hasUnread && !_markingAll ? _markAllRead : null,
                   style: TextButton.styleFrom(foregroundColor: AppColors.green),
-                  child: const Text('Mark All as Read', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  child: Text(tr('Mark All as Read'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
@@ -216,10 +217,10 @@ class _NotificationPageState extends State<NotificationPage> {
     if (notifications.isEmpty) {
       final message = _error ??
           (_filter == NotificationFilter.all
-              ? 'No notifications yet'
+              ? tr('No notifications yet')
               : _filter == NotificationFilter.unread
-                  ? 'You are all caught up.'
-                  : 'No ${_filter.label.toLowerCase()} notifications.');
+                  ? tr('You are all caught up.')
+                  : tr('No {name} notifications.', {'name': tr(_filter.label).toLowerCase()}));
       return LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -247,7 +248,7 @@ class _NotificationPageState extends State<NotificationPage> {
       itemBuilder: (_, index) {
         final notification = notifications[index];
         return buildNotificationCard(
-          title: notification.title,
+          title: tr(notification.title),
           message: notification.displayMessage,
           date: notification.date,
           time: notification.time,

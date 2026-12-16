@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_config.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/api_request.dart';
 
 /// What the notifications page can narrow the list to.
@@ -58,6 +59,12 @@ class NotificationTarget {
     return target.isOpenable ? target : null;
   }
 
+  /// From a push notification, whose data can only carry text.
+  static NotificationTarget? fromPush(Map<String, dynamic> data) => fromJson({
+    'type': data['type'],
+    for (final key in ['conversation_id', 'negotiation_id', 'order_id']) key: int.tryParse('${data[key]}'),
+  });
+
   final NotificationTargetType type;
   final int? conversationId;
   final int? negotiationId;
@@ -99,7 +106,7 @@ class NotificationRecord {
     return NotificationRecord(
       id: (json['notification_id'] as num?)?.toInt(),
       isRead: json['is_read'] != false,
-      title: json['title']?.toString() ?? 'Notification',
+      title: json['title']?.toString() ?? tr('Notification'),
       message: json['message']?.toString() ?? '',
       createdAt: createdAt?.toLocal(),
       sender: json['sender'] is Map<String, dynamic>
@@ -154,10 +161,15 @@ class NotificationRecord {
   final PersonDetails recipient;
   final ProductDetails? product;
 
+  /// [message] in the app's language. What someone typed in a chat is never
+  /// translated, even when it reads like one of the app's own lines.
+  String get shownMessage => title == 'New Message' && !message.startsWith('Sent a ') ? message : trEvent(message);
+
   String get displayMessage {
     const maxLength = 96;
-    if (message.length <= maxLength) return message;
-    return '${message.substring(0, maxLength).trimRight()}...';
+    final text = shownMessage;
+    if (text.length <= maxLength) return text;
+    return '${text.substring(0, maxLength).trimRight()}...';
   }
 
   String get date {
@@ -178,7 +190,7 @@ class PersonDetails {
 
   factory PersonDetails.fromJson(Map<String, dynamic> json) {
     return PersonDetails(
-      name: json['name']?.toString() ?? 'Unknown user',
+      name: json['name']?.toString() ?? tr('Unknown user'),
       email: json['email']?.toString() ?? '',
     );
   }
@@ -200,8 +212,8 @@ class ProductDetails {
 
   factory ProductDetails.fromJson(Map<String, dynamic> json) {
     return ProductDetails(
-      name: json['name']?.toString() ?? 'Product',
-      category: json['category']?.toString() ?? 'Produce',
+      name: json['name']?.toString() ?? tr('Product'),
+      category: json['category']?.toString() ?? tr('Produce'),
       price: (json['price'] as num?)?.toDouble() ?? 0,
       quantity: (json['quantity'] as num?)?.toDouble() ?? 0,
       unit: json['unit']?.toString() ?? '',

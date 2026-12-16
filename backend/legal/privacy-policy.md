@@ -14,8 +14,8 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 
 - We collect what you give us to run your account and your deals: your name, email, contact number, location, listings, offers, orders, chats, reviews and photos.
 - Other users see your public profile (which you can limit in Account Settings), your listings, your reviews, and what you send them in a chat.
-- We do not sell your information, show ads, or use analytics or tracking tools.
-- Your information is stored with our service providers in Singapore.
+- We do not sell your information, show ads, or use analytics or advertising tracking. The app does send us a report when it crashes.
+- Your information is stored with our service providers in Singapore. Crash reports, notifications and password reset emails go through providers in other countries.
 - You can see and edit most of your information in the app, and delete your account at any time from Account Settings.
 
 ## 3. What we collect
@@ -46,14 +46,18 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 
 **Technical information.** To protect the service from abuse, our server briefly keeps your IP address and how many requests it has made. These counts are held in memory for at most one hour and are not stored with your account. When something goes wrong, our server records an error message to help us fix it.
 
+**Crash reports.** When the app crashes or hits an error, it sends a report of what went wrong: the error, the part of the app it happened in, your phone's model and operating system, the app version, and a random identifier for this installation of the app. It does not include your name, email, messages or password.
+
+**Notifications on your phone, only if you allow them.** If you allow notifications, we keep an identifier that Google's messaging service gives this installation of the app, and your app language, so we can tell you about messages, offers and orders while the app is closed.
+
 ## 4. Why we use it and our legal basis
 
 We process your personal information only for these purposes:
 
 - **To provide Kubo to you:** create and secure your account, show your listings and profile, let you make and answer offers, chat, place and track orders, and leave reviews. This is necessary to fulfil our agreement with you (the Terms of Service), which section 12(b) of the Data Privacy Act allows.
-- **To keep Kubo safe:** prevent fraud, spam and abuse, limit repeated sign-in attempts, review reports, and enforce the Terms. These are our legitimate interests (section 12(f)), and they do not override your rights.
+- **To keep Kubo safe:** prevent fraud, spam and abuse, limit repeated sign-in attempts, find and fix crashes, review reports, and enforce the Terms. These are our legitimate interests (section 12(f)), and they do not override your rights.
 - **To comply with the law:** keep records of transactions and respond to lawful requests from authorities, for example under the Internet Transactions Act of 2023. This is a legal obligation (section 12(c)).
-- **With your consent:** using your device's location, camera and photos, which you can turn off at any time in your device settings (section 12(a)).
+- **With your consent:** using your device's location, camera and photos, and sending notifications to your phone, which you can turn off at any time in your device settings (section 12(a)).
 
 We do not use your information for advertising, profiling or automated decisions about you, and we do not sell it.
 
@@ -72,23 +76,24 @@ We share personal information only as needed to run Kubo, with these service pro
 
 - **Supabase**: hosts our database (accounts, listings, offers, orders, reviews), in Singapore.
 - **Amazon Web Services**: stores photos and videos (Amazon S3) and chat messages (Amazon DynamoDB), in Singapore.
-- **Google**: confirms who you are when you use Sign in with Google.
+- **Google**: confirms who you are when you use Sign in with Google. Its Firebase service receives the app's crash reports (Crashlytics) and delivers notifications to your phone (Cloud Messaging), including the text shown in them.
+- **Brevo**: sends the email with your code when you ask to reset your password, and receives your email address to do so.
 - **OpenStreetMap**: the app downloads map images directly from OpenStreetMap's servers, which receive your IP address and the area of the map you view. To place listings on the map, our server sends OpenStreetMap's Nominatim service only a seller's town and province, never a name or street address.
 - **The provider that hosts our server.**
 
 We also disclose information when the law requires it, for example to comply with a court order or a lawful request from a government authority, or when needed to protect someone's life, safety or rights.
 
-The market prices in Market Watch come from the Department of Agriculture's Bantay Presyo. Showing them involves none of your personal information.
+The market prices in Market Watch come from the Philippine Statistics Authority's OpenSTAT. Showing them involves none of your personal information.
 
 ## 7. Information stored outside the Philippines
 
-Our service providers store your information in Singapore. We remain responsible for it there as we are in the Philippines, as section 21 of the Data Privacy Act requires. We choose providers with strong security practices, and connections to them are encrypted.
+Our service providers store your information in Singapore. Google may process crash reports and notifications in the United States and other countries where it has servers, and Brevo processes password reset emails in the European Union. We remain responsible for it there as we are in the Philippines, as section 21 of the Data Privacy Act requires. We choose providers with strong security practices, and connections to them are encrypted.
 
 ## 8. How long we keep it
 
-We keep your information while your account is open.
+We keep your information while your account is open. Crash reports are kept for up to 90 days. A password reset code works for 15 minutes. The identifier used for notifications is removed when you sign out.
 
-When you delete your account, we immediately remove your name, email, contact number, password, Google link, bio, location, business details, profile photo and addresses, along with the listings you saved, the people you follow and who follows you, and your notifications. Your listings are taken down.
+When you delete your account, we immediately remove your name, email, contact number, password, Google link, bio, location, business details, profile photo and addresses, along with the listings you saved, the people you follow and who follows you, your notifications, and the identifiers used to notify your phones. Your listings are taken down.
 
 Some records are shared with other people or are needed by law, so they stay, shown under the name "Deleted User":
 
@@ -126,7 +131,7 @@ Kubo is for people aged 18 and over. We do not knowingly collect information fro
 
 ## 12. Cookies and device storage
 
-The Kubo app and our server do not use cookies, advertising identifiers or tracking tools. To keep you signed in, the app stores your session in your device's secure storage. To load faster, it keeps recent listings and images in a cache on your device. In a web browser, the same things are kept in the browser's storage for this site. Signing out removes your session. Clearing the app's data, or your browser's data for the site, removes the rest.
+The Kubo app and our server do not use cookies, advertising identifiers or advertising tracking. Crash reporting and notifications keep a random identifier for this installation of the app on your device. To keep you signed in, the app stores your session in your device's secure storage, along with the language you chose and whether you have seen the first-time guide. To load faster, it keeps recent listings and images in a cache on your device. In a web browser, the same things are kept in the browser's storage for this site. Signing out removes your session. Clearing the app's data, or your browser's data for the site, removes the rest.
 
 ## 13. Changes to this policy
 

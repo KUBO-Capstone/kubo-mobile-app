@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// Generic option model used by the choice-chip group widget.
 class ChoicePillOption<T> {
@@ -33,7 +34,7 @@ class ChoicePillGroup<T> extends StatelessWidget {
           .map(
             (option) => ChoiceChip(
               label: Text(
-                option.label,
+                tr(option.label),
                 style: TextStyle(
                   color: option.value == value ? AppColors.white : AppColors.black,
                   fontSize: 13,
@@ -41,6 +42,7 @@ class ChoicePillGroup<T> extends StatelessWidget {
                 ),
               ),
               selected: option.value == value,
+              showCheckmark: false,
               selectedColor: AppColors.green,
               backgroundColor: AppColors.white,
               side: BorderSide(

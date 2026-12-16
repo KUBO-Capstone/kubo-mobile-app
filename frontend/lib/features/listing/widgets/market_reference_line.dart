@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import '../../market/screens/market_product_page.dart';
 
@@ -36,13 +37,13 @@ class MarketReferenceLine extends StatelessWidget {
     final String tag;
     final Color tagColor;
     if (diff > _tolerance) {
-      tag = '${(diff * 100).toStringAsFixed(0)}% above market';
+      tag = tr('{amount}% above market', {'amount': (diff * 100).toStringAsFixed(0)});
       tagColor = Colors.redAccent;
     } else if (diff < -_tolerance) {
-      tag = '${(diff.abs() * 100).toStringAsFixed(0)}% below market';
+      tag = tr('{amount}% below market', {'amount': (diff.abs() * 100).toStringAsFixed(0)});
       tagColor = AppColors.green;
     } else {
-      tag = 'At Market Price';
+      tag = tr('At Market Price');
       tagColor = AppColors.gray;
     }
 
@@ -72,8 +73,7 @@ class MarketReferenceLine extends StatelessWidget {
               ),
             ),
             Text(
-              'Market avg PHP ${comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2)}/${ref.unit} ${ref.scopeLabel} · ${ref.name}'
-              '${isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}',
+              tr('Market avg PHP {price}/{unit} {scopeLabel} · {name}' '{source}', {'price': comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2), 'unit': ref.unit, 'scopeLabel': ref.scopeLabel, 'name': ref.name, 'source': isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}),
               style: const TextStyle(color: AppColors.gray, fontSize: 12),
             ),
             const Icon(Icons.chevron_right, size: 14, color: AppColors.gray),

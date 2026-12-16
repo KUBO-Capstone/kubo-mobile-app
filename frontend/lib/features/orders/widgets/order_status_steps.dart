@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/order_service.dart';
 
 /// Three-step progress line for an order: in progress (the offer was
@@ -17,11 +18,11 @@ class OrderStatusSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     if (order.status == OrderStatus.cancelled) {
       return Row(
-        children: const [
+        children: [
           Icon(Icons.cancel_outlined, size: 18, color: AppColors.gray),
           SizedBox(width: 8),
           Text(
-            'This order was cancelled.',
+            tr('This order was cancelled.'),
             style: TextStyle(color: AppColors.gray, fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ],
@@ -29,9 +30,9 @@ class OrderStatusSteps extends StatelessWidget {
     }
 
     final labels = [
-      'In Progress',
-      order.isMeetup ? 'Ready for Pickup' : 'Out for Delivery',
-      'Received',
+      tr('In Progress'),
+      order.isMeetup ? tr('Ready for Pickup') : tr('Out for Delivery'),
+      tr('Received'),
     ];
     final reached = switch (order.status) {
       OrderStatus.pending => 1,

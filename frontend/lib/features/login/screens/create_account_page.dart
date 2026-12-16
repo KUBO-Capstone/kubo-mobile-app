@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import 'get_started_page.dart';
 import '../widgets/kubo_hero_image.dart';
@@ -44,8 +45,8 @@ class CreateAccountPage extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              const Text(
-                                'First time here?\nWe\'ll help you get started',
+                              Text(
+                                tr('First time here?\nWe\'ll help you get started'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: AppColors.black,
@@ -73,8 +74,8 @@ class CreateAccountPage extends StatelessWidget {
                                       ),
                                     );
                                   },
-                                  child: const Text(
-                                    'Create Account',
+                                  child: Text(
+                                    tr('Create Account'),
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
@@ -83,8 +84,8 @@ class CreateAccountPage extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 22),
-                              const Text(
-                                'Already have an account?',
+                              Text(
+                                tr('Already have an account?'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: AppColors.gray,
@@ -95,8 +96,8 @@ class CreateAccountPage extends StatelessWidget {
                                 onPressed: () {
                                   Navigator.of(context).pop();
                                 },
-                                child: const Text(
-                                  'Back to Login',
+                                child: Text(
+                                  tr('Back to Login'),
                                   style: TextStyle(
                                     color: AppColors.green,
                                     fontSize: 14,

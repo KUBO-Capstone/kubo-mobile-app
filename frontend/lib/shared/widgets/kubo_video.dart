@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 import 'kubo_pressable.dart';
 
 export '../../core/utils/media_files.dart';
@@ -92,8 +93,8 @@ class _KuboVideoTileState extends State<KuboVideoTile> {
     final small = widget.width < 100;
     return Semantics(
       button: true,
-      label: 'Video',
-      onTapHint: 'play',
+      label: tr('Video'),
+      onTapHint: tr('play'),
       excludeSemantics: true,
       child: KuboPressable(
         onTap: widget.onTap ?? () => KuboVideoPlayerPage.open(context, widget.source),
@@ -273,7 +274,7 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
                 onTap: _toggleControls,
                 child: Center(
                   child: _failed
-                      ? const Text('This video could not be played.', style: TextStyle(color: Colors.white70))
+                      ? Text(tr('This video could not be played.'), style: TextStyle(color: Colors.white70))
                       : !value.isInitialized
                           ? const CircularProgressIndicator(color: Colors.white)
                           : AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller)),
@@ -296,7 +297,7 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
               top: 4,
               left: 4,
               child: IconButton(
-                tooltip: 'Close',
+                tooltip: tr('Close'),
                 icon: const Icon(Icons.close, color: Colors.white),
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -325,14 +326,14 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: 'Back 10 seconds',
+                tooltip: tr('Back 10 seconds'),
                 iconSize: 40,
                 icon: const Icon(Icons.replay_10_rounded, color: Colors.white),
                 onPressed: () => _skip(-KuboVideoPlayerPage.skip),
               ),
               const SizedBox(width: 24),
               IconButton(
-                tooltip: _ended ? 'Replay' : value.isPlaying ? 'Pause' : 'Play',
+                tooltip: _ended ? tr('Replay') : value.isPlaying ? tr('Pause') : tr('Play'),
                 iconSize: 64,
                 icon: Icon(
                   _ended
@@ -346,7 +347,7 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
               ),
               const SizedBox(width: 24),
               IconButton(
-                tooltip: 'Forward 10 seconds',
+                tooltip: tr('Forward 10 seconds'),
                 iconSize: 40,
                 icon: const Icon(Icons.forward_10_rounded, color: Colors.white),
                 onPressed: () => _skip(KuboVideoPlayerPage.skip),
@@ -373,7 +374,7 @@ class _KuboVideoPlayerPageState extends State<KuboVideoPlayerPage> {
               const SizedBox(width: 10),
               Text(_clock(value.duration), style: timeStyle),
               IconButton(
-                tooltip: value.volume > 0 ? 'Mute' : 'Unmute',
+                tooltip: value.volume > 0 ? tr('Mute') : tr('Unmute'),
                 icon: Icon(
                   value.volume > 0 ? Icons.volume_up_rounded : Icons.volume_off_rounded,
                   color: Colors.white,

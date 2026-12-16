@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
@@ -31,7 +32,7 @@ class MapListingCards extends StatelessWidget {
           padding: const EdgeInsets.only(top: 12, bottom: 24),
           child: Center(
             child: Text(
-              loadError ?? 'No listings to show for this filter yet.',
+              loadError ?? tr('No listings to show for this filter yet.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.gray, fontSize: 14),
             ),
@@ -76,11 +77,11 @@ class BagsakanCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (centers.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.only(top: 12, bottom: 24),
         child: Center(
           child: Text(
-            'No bagsakan centers to show for this filter yet.',
+            tr('No bagsakan centers to show for this filter yet.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.gray, fontSize: 14),
           ),

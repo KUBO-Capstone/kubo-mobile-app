@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/language_picker.dart';
 import '../../legal/widgets/legal_agreement.dart';
 import '../../shell/screens/app_shell.dart';
 import '../services/auth_service.dart';
@@ -68,7 +70,12 @@ class _LoginPageState extends State<LoginPage> {
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
                   children: [
-                    const KuboHeroImage(),
+                    const Stack(
+                      children: [
+                        KuboHeroImage(),
+                        Positioned(top: 8, right: 12, child: LanguageToggle()),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -85,10 +92,10 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(horizontal: 18),
                             child: Text(
-                              'Skip the grocery store lines and get fresh, farm-certified goods delivered straight from local fields to your family\'s table',
+                              tr('Skip the grocery store lines and get fresh, farm-certified goods delivered straight from local fields to your family\'s table'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AppColors.black,
@@ -101,7 +108,7 @@ class _LoginPageState extends State<LoginPage> {
                           // Android and iOS only; see GoogleAuth.isSupported.
                           if (GoogleAuth.isSupported) ...[
                             _AuthOptionButton(
-                              label: 'Continue with Google',
+                              label: tr('Continue with Google'),
                               icon: _AuthIcon.google,
                               isLoading: _isGoogleSigningIn,
                               onPressed: _continueWithGoogle,
@@ -109,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: 10),
                           ],
                           _AuthOptionButton(
-                            label: 'Continue with Email',
+                            label: tr('Continue with Email'),
                             icon: _AuthIcon.email,
                             onPressed: () {
                               Navigator.of(context).push(
@@ -126,8 +133,8 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               );
                             },
-                            child: const Text(
-                              'Create Account',
+                            child: Text(
+                              tr('Create Account'),
                               style: TextStyle(
                                 color: AppColors.green,
                                 fontSize: 14,
@@ -204,12 +211,18 @@ class _AuthOptionButton extends StatelessWidget {
             else
               _AuthButtonIcon(icon: icon),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.black,
+            // Shrinks rather than wraps: the button is one line high.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.black,
+                  ),
+                ),
               ),
             ),
           ],

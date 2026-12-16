@@ -262,6 +262,9 @@ export const UserModel = {
             if (!rows[0]) return undefined;
             if (await UserModel.openOrderCount(userId, client) > 0) return 'open_orders';
             await client.query('SELECT anonymize_user($1)', [userId]);
+            // The row itself stays, so nothing cascades.
+            await client.query('DELETE FROM device_tokens WHERE user_id = $1', [userId]);
+            await client.query('DELETE FROM password_reset_codes WHERE user_id = $1', [userId]);
             const key = rows[0].profile_photo_key;
             return { profilePhotoUrl: typeof key === 'string' ? fromMediaColumn(key) : null };
         });

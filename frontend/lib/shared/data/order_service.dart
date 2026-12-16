@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import 'review_service.dart';
 import 'trip_estimate.dart';
@@ -91,10 +92,10 @@ class OrderRecord {
       conversationId: (json['conversation_id'] as num).toInt(),
       buyerId: (json['buyer_id'] as num).toInt(),
       sellerId: (json['seller_id'] as num).toInt(),
-      buyerName: json['buyer_name']?.toString() ?? 'Buyer',
-      sellerName: json['seller_name']?.toString() ?? 'Seller',
+      buyerName: json['buyer_name']?.toString() ?? tr('Buyer'),
+      sellerName: json['seller_name']?.toString() ?? tr('Seller'),
       productId: (json['product_id'] as num).toInt(),
-      cropName: json['crop_name']?.toString() ?? 'Listing',
+      cropName: json['crop_name']?.toString() ?? tr('Listing'),
       unit: json['unit_measurement']?.toString() ?? '',
       productImage: resolveMediaUrl(json['product_image']?.toString()),
       quantity: (json['quantity'] as num).toDouble(),
@@ -185,19 +186,19 @@ class OrderRecord {
   String get statusLabel {
     switch (status) {
       case OrderStatus.pending:
-        return 'In Progress';
+        return tr('In Progress');
       case OrderStatus.inTransit:
-        return isMeetup ? 'Ready for Pickup' : 'Out for Delivery';
+        return isMeetup ? tr('Ready for Pickup') : tr('Out for Delivery');
       case OrderStatus.delivered:
-        return 'Received';
+        return tr('Received');
       case OrderStatus.cancelled:
-        return 'Cancelled';
+        return tr('Cancelled');
     }
   }
 
   /// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery".
   String get handoverLabel =>
-      isMeetup ? 'Pickup at ${centerName ?? 'a bagsakan center'}' : '${courierName ?? 'Courier'} delivery';
+      isMeetup ? tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')}) : tr('{courier} delivery', {'courier': courierName ?? tr('Courier')});
 
   /// The seller's next move: drop it at the center or hand it to a courier.
   bool canShip(int userId) => isSeller(userId) && status == OrderStatus.pending;

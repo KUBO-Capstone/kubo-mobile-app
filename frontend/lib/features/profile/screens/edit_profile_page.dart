@@ -8,6 +8,7 @@ import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_format.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/ph_addresses.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
@@ -224,12 +225,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from Gallery'),
+              title: Text(tr('Choose from Gallery')),
               onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Take a Photo'),
+              title: Text(tr('Take a Photo')),
               onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
             ),
           ],
@@ -252,14 +253,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Map<_AddressField, String> get _addressErrors {
     final zip = _zip.text.trim();
     return {
-      if (_region.trim().isEmpty) _AddressField.region: 'Choose your region.',
-      if (!_isNcr && _province.trim().isEmpty) _AddressField.province: 'Choose your province.',
-      if (_city.trim().isEmpty) _AddressField.city: 'Choose your city or municipality.',
-      if (_barangay.trim().isEmpty) _AddressField.barangay: 'Choose your barangay.',
+      if (_region.trim().isEmpty) _AddressField.region: tr('Choose your region.'),
+      if (!_isNcr && _province.trim().isEmpty) _AddressField.province: tr('Choose your province.'),
+      if (_city.trim().isEmpty) _AddressField.city: tr('Choose your city or municipality.'),
+      if (_barangay.trim().isEmpty) _AddressField.barangay: tr('Choose your barangay.'),
       if (zip.isEmpty)
-        _AddressField.zip: 'ZIP code is required.'
+        _AddressField.zip: tr('ZIP code is required.')
       else if (!RegExp(r'^\d{4}$').hasMatch(zip))
-        _AddressField.zip: 'ZIP codes have 4 digits.',
+        _AddressField.zip: tr('ZIP codes have 4 digits.'),
     };
   }
 
@@ -286,7 +287,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text(count == 1 ? 'Fix the field marked in red.' : 'Fix the $count fields marked in red.'),
+          content: Text(count == 1 ? tr('Fix the field marked in red.') : tr('Fix the {count} fields marked in red.', {'count': count})),
         ));
       return;
     }
@@ -339,24 +340,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return showDialog<_SaveChoice>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Save Changes?'),
+        title: Text(tr('Save Changes?')),
         content: Text(leaving
-            ? 'You have changes on this page that are not saved yet.'
-            : 'Your profile will be updated with these changes.'),
+            ? tr('You have changes on this page that are not saved yet.')
+            : tr('Your profile will be updated with these changes.')),
         actions: [
           if (leaving)
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.discard),
               style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: const Text('Discard'),
+              child: Text(tr('Discard')),
             ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.keepEditing),
-            child: const Text('Keep Editing'),
+            child: Text(tr('Keep Editing')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.save),
-            child: const Text('Save Changes'),
+            child: Text(tr('Save Changes')),
           ),
         ],
       ),
@@ -409,7 +410,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
-        appBar: const KuboPageAppBar(title: 'Edit Profile'),
+        appBar: KuboPageAppBar(title: tr('Edit Profile')),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -426,7 +427,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     right: 0,
                     bottom: 0,
                     child: IconButton.filled(
-                      tooltip: 'Change photo',
+                      tooltip: tr('Change photo'),
                       onPressed: _choosePhotoSource,
                       icon: const Icon(Icons.camera_alt_outlined),
                     ),
@@ -435,21 +436,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              '* Required. Buyers and sellers need your contact number and address to arrange the handover.',
+            Text(
+              tr('* Required. Buyers and sellers need your contact number and address to arrange the handover.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.gray, fontSize: 12),
             ),
             const SizedBox(height: 20),
-            _textField(_firstName, 'First Name *',
+            _textField(_firstName, tr('First Name *'),
                 error: _profileError(ProfileField.firstName), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
-            _textField(_lastName, 'Last Name *',
+            _textField(_lastName, tr('Last Name *'),
                 error: _profileError(ProfileField.lastName), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
             _textField(
               _contactNumber,
-              'Contact Number *',
+              tr('Contact Number *'),
               hint: '0917 123 4567',
               error: _profileError(ProfileField.contactNumber),
               keyboardType: TextInputType.phone,
@@ -459,13 +460,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ],
             ),
             const SizedBox(height: 14),
-            _textField(_location, 'Location / City',
+            _textField(_location, tr('Location / City'),
                 error: _profileError(ProfileField.location), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
-            _textField(_businessName, 'Business Name',
+            _textField(_businessName, tr('Business Name'),
                 error: _profileError(ProfileField.businessName), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
-            _textField(_businessType, 'Business Type',
+            _textField(_businessType, tr('Business Type'),
                 error: _profileError(ProfileField.businessType), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
             TextField(
@@ -474,20 +475,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                labelText: 'Bio',
+                labelText: tr('Bio'),
                 alignLabelWithHint: true,
                 errorText: _profileError(ProfileField.bio),
               ),
             ),
             const SizedBox(height: 22),
-            const Text('Preferred Address', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(tr('Preferred Address'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             DropdownButtonFormField<int?>(
               key: ValueKey('${_selectedAddressId}_$_newAddress'),
               initialValue: _newAddress ? null : _selectedAddressId,
               // A long address is cut short rather than run off the screen.
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Address'),
+              decoration: InputDecoration(labelText: tr('Address')),
               items: [
                 ..._addresses.map((address) => DropdownMenuItem<int>(
                       value: address['address_id'] as int,
@@ -496,7 +497,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     )),
-                const DropdownMenuItem<int?>(value: null, child: Text('Add Another Address')),
+                DropdownMenuItem<int?>(value: null, child: Text(tr('Add Another Address'))),
               ],
               onChanged: (value) {
                 setState(() {
@@ -508,7 +509,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
             const SizedBox(height: 14),
             KuboPickerField(
-              label: 'Region *',
+              label: tr('Region *'),
               value: _region,
               options: [for (final r in PhAddresses.regions) r.regionName],
               errorText: _addressError(_AddressField.region),
@@ -522,10 +523,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
             if (!_isNcr) ...[
               const SizedBox(height: 14),
               KuboPickerField(
-                label: 'Province *',
+                label: tr('Province *'),
                 value: _province,
                 options: [for (final p in region?.provinces ?? const <Province>[]) p.name],
-                disabledHint: 'Choose a region first',
+                disabledHint: tr('Choose a region first'),
                 errorText: _addressError(_AddressField.province),
                 onChanged: (value) => setState(() {
                   _province = value;
@@ -536,10 +537,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ],
             const SizedBox(height: 14),
             KuboPickerField(
-              label: 'City / Municipality *',
+              label: tr('City / Municipality *'),
               value: _city,
               options: [for (final t in _townOptions) t.name],
-              disabledHint: _isNcr ? 'Choose a region first' : 'Choose a province first',
+              disabledHint: _isNcr ? tr('Choose a region first') : tr('Choose a province first'),
               errorText: _addressError(_AddressField.city),
               onChanged: (value) => setState(() {
                 _city = value;
@@ -548,33 +549,33 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
             const SizedBox(height: 14),
             KuboPickerField(
-              label: 'Barangay *',
+              label: tr('Barangay *'),
               value: _barangay,
               options: town?.barangays ?? const <String>[],
-              disabledHint: 'Choose a city or municipality first',
+              disabledHint: tr('Choose a city or municipality first'),
               errorText: _addressError(_AddressField.barangay),
               onChanged: (value) => setState(() => _barangay = value),
             ),
             const SizedBox(height: 14),
             _textField(
               _zip,
-              'ZIP Code *',
-              hint: '4 digits',
+              tr('ZIP Code *'),
+              hint: tr('4 digits'),
               error: _addressError(_AddressField.zip),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
             ),
             const SizedBox(height: 14),
-            _textField(_street, 'Street Details (optional)', capitalization: TextCapitalization.words),
+            _textField(_street, tr('Street Details (optional)'), capitalization: TextCapitalization.words),
             const SizedBox(height: 14),
-            _textField(_landmark, 'Landmark (optional)',
+            _textField(_landmark, tr('Landmark (optional)'),
                 capitalization: TextCapitalization.sentences, action: TextInputAction.done),
             const SizedBox(height: 20),
             SizedBox(
               height: 50,
               child: FilledButton(
                 onPressed: (_saving || _profileLoading || _profileLoadFailed) ? null : _save,
-                child: Text(_saving ? 'Saving...' : 'Save Changes'),
+                child: Text(_saving ? tr('Saving...') : tr('Save Changes')),
               ),
             ),
           ],

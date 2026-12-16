@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../widgets/messages_view.dart';
 
@@ -20,8 +21,8 @@ class MessagesPage extends StatelessWidget {
         elevation: 0,
         centerTitle: true,
         leading: const KuboBackButton(),
-        title: const Text(
-          'MESSAGES',
+        title: Text(
+          tr('MESSAGES'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 14,

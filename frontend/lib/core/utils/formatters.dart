@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// "₱3,100" for whole amounts, "₱1,234.50" otherwise.
 String formatPeso(num value) {
   final negative = value < 0;
@@ -32,11 +34,11 @@ const _monthNames = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'A
 String timeAgo(DateTime? date, {DateTime? now}) {
   if (date == null) return '';
   final elapsed = (now ?? DateTime.now()).difference(date);
-  if (elapsed.inMinutes < 1) return 'Just now';
-  if (elapsed.inHours < 1) return '${elapsed.inMinutes}m ago';
-  if (elapsed.inDays < 1) return '${elapsed.inHours}h ago';
-  if (elapsed.inDays < 7) return '${elapsed.inDays}d ago';
-  if (elapsed.inDays < 35) return '${elapsed.inDays ~/ 7}w ago';
+  if (elapsed.inMinutes < 1) return tr('Just now');
+  if (elapsed.inHours < 1) return tr('{n}m ago', {'n': elapsed.inMinutes});
+  if (elapsed.inDays < 1) return tr('{n}h ago', {'n': elapsed.inHours});
+  if (elapsed.inDays < 7) return tr('{n}d ago', {'n': elapsed.inDays});
+  if (elapsed.inDays < 35) return tr('{n}w ago', {'n': elapsed.inDays ~/ 7});
   return monthYear(date);
 }
 
@@ -64,9 +66,9 @@ String messageSentLabel(DateTime? sentAt, {DateTime? now}) {
   // Whole calendar days back; DST-free in the Philippines, rounded anyway.
   final daysAgo = (today.difference(day).inHours / 24).round();
   final clock = clockTime(local);
-  if (daysAgo == 0) return 'Today $clock';
-  if (daysAgo == 1) return 'Yesterday $clock';
-  if (daysAgo > 1 && daysAgo < 7) return '${_weekdayNames[local.weekday - 1]} $clock';
+  if (daysAgo == 0) return tr('Today {clock}', {'clock': clock});
+  if (daysAgo == 1) return tr('Yesterday {clock}', {'clock': clock});
+  if (daysAgo > 1 && daysAgo < 7) return '${tr(_weekdayNames[local.weekday - 1])} $clock';
   final date = '${_monthNames[local.month - 1]} ${local.day}';
   return local.year == current.year ? '$date, $clock' : '$date, ${local.year}, $clock';
 }

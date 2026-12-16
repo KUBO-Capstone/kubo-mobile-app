@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/constants/app_assets.dart';
@@ -6,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_svg_icon.dart';
 import '../../features/login/services/auth_service.dart';
 import '../../features/shell/providers/app_shell_controller.dart';
+import '../../l10n/l10n.dart';
 import '../data/profile_service.dart';
 import 'kubo_hide_on_scroll.dart';
 import 'kubo_image.dart';
@@ -68,57 +72,76 @@ class _Bar extends StatelessWidget {
     // The bar has a fixed height; very large text would overflow it.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
-      child: SafeArea(
-        top: false,
-        // Slides away while the page scrolls down and back on the way up;
-        // the system gesture area under it stays clear either way.
-        child: HideOnScroll(
-          edge: HideOnScrollEdge.bottom,
-          child: Container(
-            height: 80,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            decoration: const BoxDecoration(
-              color: AppColors.white,
-              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _NavItem(
-                  label: 'Home',
-                  assetPath: AppIcons.home,
-                  isActive: current == AppTab.home,
-                  onTap: () => _select(AppTab.home),
-                ),
-                _NavItem(
-                  label: 'Search',
-                  assetPath: AppIcons.search,
-                  isActive: current == AppTab.search,
-                  onTap: () => _select(AppTab.search),
-                ),
-                _CenterAction(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onCreatePressed();
-                  },
-                ),
-                _NavItem(
-                  label: 'Market',
-                  assetPath: AppIcons.chartLine,
-                  isActive: current == AppTab.market,
-                  onTap: () => _select(AppTab.market),
-                ),
-                _NavItem(
-                  label: 'Profile',
-                  assetPath: AppIcons.user,
-                  isActive: current == AppTab.profile,
-                  onTap: () => _select(AppTab.profile),
-                  icon: _ProfileTabIcon(isActive: current == AppTab.profile),
-                ),
-              ],
+      child: _Overhang(
+        bottomInset: MediaQuery.paddingOf(context).bottom,
+        child: SafeArea(
+          top: false,
+          // Slides away while the page scrolls down and back on the way up;
+          // the system gesture area under it stays clear either way.
+          child: HideOnScroll(
+            edge: HideOnScrollEdge.bottom,
+            child: SizedBox(
+              height: _barHeight + _overhang,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Positioned(left: 0, right: 0, bottom: 0, height: _barHeight, child: _tabs()),
+                  Positioned(
+                    top: _overhang - _rise,
+                    child: _CenterAction(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onCreatePressed();
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _NavItem(
+            label: tr('Home'),
+            assetPath: AppIcons.home,
+            isActive: current == AppTab.home,
+            onTap: () => _select(AppTab.home),
+          ),
+          _NavItem(
+            label: tr('Search'),
+            assetPath: AppIcons.search,
+            isActive: current == AppTab.search,
+            onTap: () => _select(AppTab.search),
+          ),
+          // The "+" circle stands here, over the bar.
+          const Expanded(child: SizedBox.shrink()),
+          _NavItem(
+            label: tr('Market'),
+            assetPath: AppIcons.chartLine,
+            isActive: current == AppTab.market,
+            onTap: () => _select(AppTab.market),
+          ),
+          _NavItem(
+            label: tr('Profile'),
+            assetPath: AppIcons.user,
+            isActive: current == AppTab.profile,
+            onTap: () => _select(AppTab.profile),
+            icon: _ProfileTabIcon(isActive: current == AppTab.profile),
+          ),
+        ],
       ),
     );
   }
@@ -224,43 +247,100 @@ class _ProfileTabIcon extends StatelessWidget {
   }
 }
 
+/// Height of the white bar itself.
+const double _barHeight = 80;
+
+/// How much of the "+" circle stands above the bar.
+const double _rise = 20;
+
+/// See-through strip above the bar that the circle stands in, with room for
+/// its shadow. It lies over the page instead of taking space from it.
+const double _overhang = _rise + 8;
+
+/// The green "+" circle standing out of the top of the bar.
 class _CenterAction extends StatelessWidget {
   const _CenterAction({required this.onTap});
+
+  static const double size = 60;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Align(
-        alignment: Alignment.topCenter,
-        // Greyed out until the profile has a contact number and address.
-        // Still tappable: the tap says what is missing.
-        child: ValueListenableBuilder<Map<String, dynamic>?>(
-          valueListenable: AuthService.currentUserListenable,
-          builder: (context, _, __) {
-            final blocked = AuthService.missingProfileDetails.isNotEmpty;
-            return Semantics(
-              button: true,
-              label: blocked ? 'Create a listing, needs a complete profile' : 'Create a listing',
-              onTap: onTap,
-              excludeSemantics: true,
-              child: InkResponse(
+    // Greyed out until the profile has a contact number and address.
+    // Still tappable: the tap says what is missing.
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: AuthService.currentUserListenable,
+      builder: (context, _, __) {
+        final blocked = AuthService.missingProfileDetails.isNotEmpty;
+        return Semantics(
+          button: true,
+          label: blocked ? tr('Create a listing, needs a complete profile') : tr('Create a listing'),
+          onTap: onTap,
+          excludeSemantics: true,
+          child: SizedBox.square(
+            dimension: size,
+            child: Material(
+              // Solid in both states, so the page does not show through.
+              color: blocked ? const Color(0xFFB5B4B3) : AppColors.green,
+              shape: const CircleBorder(side: BorderSide(color: AppColors.white, width: 4)),
+              elevation: 4,
+              shadowColor: Colors.black54,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
                 onTap: onTap,
-                radius: 30,
-                child: Opacity(
-                  opacity: blocked ? 0.45 : 1,
-                  child: AppSvgIcon(
-                    assetPath: AppIcons.squarePlus,
-                    size: 28,
-                    color: blocked ? AppColors.gray : AppColors.green,
-                  ),
-                ),
+                child: const Icon(Icons.add_rounded, size: 32, color: AppColors.white),
               ),
-            );
-          },
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
+  }
+}
+
+/// Lays the top [overhang] of [child] over whatever is above, rather than
+/// counting it as height, and still takes taps there. A plain overflowing
+/// child would be drawn but could not be tapped.
+class _Overhang extends SingleChildRenderObjectWidget {
+  const _Overhang({required this.bottomInset, required super.child});
+
+  /// The system gesture area under the bar, which stays when the bar hides.
+  final double bottomInset;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOverhang(bottomInset);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderOverhang renderObject) => renderObject.bottomInset = bottomInset;
+}
+
+class _RenderOverhang extends RenderShiftedBox {
+  _RenderOverhang(this._bottomInset) : super(null);
+
+  double _bottomInset;
+  set bottomInset(double value) {
+    if (value == _bottomInset) return;
+    _bottomInset = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child!;
+    child.layout(constraints.copyWith(minHeight: 0, maxHeight: constraints.maxHeight + _overhang), parentUsesSize: true);
+    // While the bar slides away its height shrinks, strip included.
+    final shown = math.max(0.0, child.size.height - _bottomInset) / (_barHeight + _overhang);
+    final above = _overhang * math.min(1.0, shown);
+    size = constraints.constrain(Size(child.size.width, child.size.height - above));
+    (child.parentData! as BoxParentData).offset = Offset(0, size.height - child.size.height);
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    // Beside the circle the strip is empty: the tap goes to the page.
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
   }
 }

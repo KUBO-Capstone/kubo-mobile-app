@@ -12,6 +12,7 @@ import 'package:frontend/features/search/screens/search_results_page.dart';
 import 'package:frontend/features/shell/providers/app_shell_controller.dart';
 import 'package:frontend/shared/data/api_request.dart';
 import 'package:frontend/shared/data/listing_service.dart';
+import 'package:frontend/shared/data/market_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
 import 'package:frontend/shared/data/synthetic_records.dart';
 import 'package:frontend/shared/widgets/kubo_listing_card.dart';
@@ -56,6 +57,17 @@ class _GatedListings extends ListingService {
   Future<List<ListingSuggestion>> fetchSuggestions({String query = '', int? limit}) {
     suggestionAnswers.add(Completer<List<ListingSuggestion>>());
     return suggestionAnswers.last.future;
+  }
+}
+
+/// Reference prices a test releases by hand, with the crop asked for.
+class _GatedMarket extends MarketService {
+  final List<(String, Completer<MarketReference?>)> lookups = [];
+
+  @override
+  Future<MarketReference?> fetchReference({required String crop, String? region, String? province, String? city}) {
+    lookups.add((crop, Completer<MarketReference?>()));
+    return lookups.last.$2.future;
   }
 }
 
@@ -141,6 +153,58 @@ void main() {
       await refresh;
 
       expect(controller.listing.availableQuantity, 7);
+      controller.dispose();
+    });
+  });
+
+  group('the reference price on a listing', () {
+    MarketReference price(String name) => MarketReference(productId: 1, name: name, unit: 'kg', price: 50);
+
+    test('is looked up again when the crop changes, and an older answer is dropped', () async {
+      final market = _GatedMarket();
+      final controller = ListingPageController(listing: _listing(1), listings: _GatedListings(), market: market);
+      final first = controller.loadMarketReference();
+
+      controller.replaceListing(_listing(1, name: 'Okra'));
+      expect(market.lookups.map((l) => l.$1), ['Sitaw', 'Okra']);
+      market.lookups[1].$2.complete(price('Okra'));
+      await pumpEventQueue();
+      market.lookups[0].$2.complete(price('Sitaw'));
+      await first;
+
+      expect(controller.marketReference?.name, 'Okra');
+      controller.dispose();
+    });
+
+    test('is hidden while a refresh that changed the crop looks up the new one', () async {
+      final listings = _GatedListings();
+      final market = _GatedMarket();
+      final controller = ListingPageController(listing: _listing(1), listings: listings, market: market);
+      controller.loadMarketReference();
+      market.lookups.single.$2.complete(price('Sitaw'));
+      await pumpEventQueue();
+      expect(controller.marketReference?.name, 'Sitaw');
+
+      final refresh = controller.refresh();
+      listings.listingAnswers.single.complete(_listing(1, name: 'Okra'));
+      await refresh;
+      expect(controller.marketReference, isNull);
+      market.lookups.last.$2.complete(price('Okra'));
+      await pumpEventQueue();
+      expect(controller.marketReference?.name, 'Okra');
+      controller.dispose();
+    });
+
+    test('is kept when only the stock changed', () async {
+      final market = _GatedMarket();
+      final controller = ListingPageController(listing: _listing(1), listings: _GatedListings(), market: market);
+      controller.loadMarketReference();
+      market.lookups.single.$2.complete(price('Sitaw'));
+      await pumpEventQueue();
+
+      controller.replaceListing(_listing(1, quantity: 3));
+      expect(controller.marketReference?.name, 'Sitaw');
+      expect(market.lookups, hasLength(1));
       controller.dispose();
     });
   });

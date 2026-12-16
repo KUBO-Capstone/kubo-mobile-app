@@ -86,6 +86,11 @@ Map<String, dynamic> _user(int id) => {
       'last_name': 'Santos-Villanueva',
       'email': 'maria.concepcion.santos@kubo.local',
       'contact_number': '09171234567',
+      // Without one, Make Offer only asks to complete the profile.
+      'preferred_address_id': 1,
+      'addresses': [
+        {'address_id': 1, 'region': 'REGION III', 'province': 'BULACAN', 'city_municipality': 'SAN JOSE DEL MONTE CITY', 'barangay': 'Muzon', 'street_details': '12 Sampaguita St.', 'zip_code': '3023', 'is_preferred': true},
+      ],
       'bio': 'Third-generation rice farmer. ' * 5,
       'followers_count': 12345,
       'following_count': 6789,
@@ -228,7 +233,9 @@ final _fulfillment = {
   'centers': [
     {'center_id': 1, 'location_name': 'Los Baños Kubo Bagsakan Center', 'location_label': 'Los Baños, Laguna', 'region_label': 'REGION IV-A', 'latitude': 14.17, 'longitude': 121.24, 'supported': true},
   ],
-  'couriers': ['Lalamove', 'J&T Express', 'LBC'],
+  'couriers': [
+    for (final name in ['Lalamove', 'J&T Express', 'LBC']) {'name': name, 'supported': true},
+  ],
 };
 
 final _routes = <String, FakeRoute>{
@@ -334,7 +341,10 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('saved', () => const SavedListingsPage(), null),
   ('listing', () => ListingPage(listing: _listingRecord), null),
   ('own listing', () => ListingPage(listing: _ownListing), null),
-  ('make offer', () => ListingPage(listing: _listingRecord), (t) => _tap(t, find.textContaining('Offer'))),
+  ('make offer', () => ListingPage(listing: _listingRecord), (t) async {
+    await _tap(t, find.text('Make Offer'));
+    expect(find.text('Your price per kg'), findsOneWidget, reason: 'the offer form is open');
+  }),
   ('create listing', () => const CreateListingPage(), null),
   ('edit listing', () => CreateListingPage(existing: _ownListing), null),
   ('commodity', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), null),
@@ -368,8 +378,9 @@ void main() {
     // Roboto that ships with Flutter, which is what Android draws.
     final fonts = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
     final roboto = FontLoader('Roboto');
-    for (final weight in ['regular', 'medium', 'bold', 'black']) {
-      roboto.addFont(File('$fonts/roboto-$weight.ttf').readAsBytes().then(ByteData.sublistView));
+    // Spelled as Flutter ships them: Linux tells upper from lower case.
+    for (final weight in ['Regular', 'Medium', 'Bold', 'Black']) {
+      roboto.addFont(File('$fonts/Roboto-$weight.ttf').readAsBytes().then(ByteData.sublistView));
     }
     await roboto.load();
   });

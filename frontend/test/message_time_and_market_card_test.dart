@@ -23,6 +23,36 @@ void main() {
     });
   });
 
+  group('a time left open', () {
+    testWidgets('turns from Today to Yesterday at midnight, and on to the weekday', (tester) async {
+      final opened = DateTime(2026, 12, 13, 23, 59);
+      var now = opened;
+      Future<void> pass(Duration time) async {
+        now = now.add(time);
+        await tester.pump(time);
+      }
+
+      await tester.pumpWidget(MaterialApp(home: MessageSentTime(DateTime(2026, 12, 13, 15, 5), now: () => now)));
+      await pass(const Duration(seconds: 59));
+      expect(find.text('Today 3:05 PM'), findsOneWidget);
+      await pass(const Duration(seconds: 1));
+      expect(find.text('Yesterday 3:05 PM'), findsOneWidget);
+      await pass(const Duration(days: 1));
+      expect(find.text('Sunday 3:05 PM'), findsOneWidget);
+    });
+
+    testWidgets('is right again when the app comes back the next day', (tester) async {
+      var now = DateTime(2026, 12, 13, 18, 30);
+      await tester.pumpWidget(MaterialApp(home: MessageSentTime(DateTime(2026, 12, 13, 15, 5), now: () => now)));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      // The phone slept: the clock moved on, the timer did not.
+      now = DateTime(2026, 12, 14, 8);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Yesterday 3:05 PM'), findsOneWidget);
+    });
+  });
+
   group('tapping a message', () {
     MessageRecord message(String id, MessageType type, {String? imageUrl}) => MessageRecord(
           id: id,
@@ -66,7 +96,8 @@ void main() {
       await tester.tap(find.text('Is this still available?'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('message-time-01A')), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^Today \d{1,2}:\d{2} [AP]M$')), findsOneWidget);
+      // Not "Today": just after midnight, five minutes ago was yesterday.
+      expect(find.textContaining(RegExp(r'\d{1,2}:\d{2} [AP]M$')), findsOneWidget);
 
       await tester.tap(find.text('Is this still available?'));
       await tester.pumpAndSettle();

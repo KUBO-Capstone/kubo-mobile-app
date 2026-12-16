@@ -485,11 +485,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
             DropdownButtonFormField<int?>(
               key: ValueKey('${_selectedAddressId}_$_newAddress'),
               initialValue: _newAddress ? null : _selectedAddressId,
+              // A long address is cut short rather than run off the screen.
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Address'),
               items: [
                 ..._addresses.map((address) => DropdownMenuItem<int>(
                       value: address['address_id'] as int,
-                      child: Text('${address['city_municipality']}, ${address['province']?.toString().isEmpty == true ? address['region'] : address['province']}'),
+                      child: Text(
+                        '${address['city_municipality']}, ${address['province']?.toString().isEmpty == true ? address['region'] : address['province']}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     )),
                 const DropdownMenuItem<int?>(value: null, child: Text('Add Another Address')),
               ],

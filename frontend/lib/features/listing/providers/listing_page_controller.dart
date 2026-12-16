@@ -8,8 +8,10 @@ class ListingPageController extends ChangeNotifier {
   ListingPageController({
     required SyntheticListingRecord listing,
     ListingService? listings,
+    MarketService? market,
   })  : _listing = listing,
-        _listings = listings ?? ListingService();
+        _listings = listings ?? ListingService(),
+        _market = market ?? MarketService();
 
   SyntheticListingRecord _listing;
 
@@ -24,19 +26,25 @@ class ListingPageController extends ChangeNotifier {
   /// asked for earlier can tell it has been overtaken.
   int _listingGeneration = 0;
 
-  final MarketService _market = MarketService();
+  final MarketService _market;
   final ListingService _listings;
 
   /// Market Watch reference for this crop near the seller (their city, else
   /// province, else region); null when nothing matched (mock rows, unknown crops, server down).
   MarketReference? marketReference;
 
+  /// Goes up with each lookup, so a slow answer for an older crop or place
+  /// does not replace the current one.
+  int _referenceLookup = 0;
+
   /// Looks up the reference price. Failures are silent: the comparison is a
   /// hint under the price, not something the page depends on.
   Future<void> loadMarketReference() async {
+    final lookup = ++_referenceLookup;
     if (_listing.productId == null) return;
+    MarketReference? reference;
     try {
-      marketReference = await _market.fetchReference(
+      reference = await _market.fetchReference(
         crop: _listing.title,
         region: _listing.regionLabel,
         province: _listing.provinceLabel,
@@ -44,10 +52,26 @@ class ListingPageController extends ChangeNotifier {
       );
     } catch (error) {
       debugPrint('Market reference lookup failed: $error');
+    }
+    if (_disposed || lookup != _referenceLookup) return;
+    marketReference = reference;
+    notifyListeners();
+  }
+
+  /// Shows [listing]. If its crop or place is not the one the reference price
+  /// was looked up for, that price is hidden and looked up again.
+  void _setListing(SyntheticListingRecord listing) {
+    final before = _referenceKey(_listing);
+    _listing = listing;
+    if (_referenceKey(listing) != before) {
       marketReference = null;
+      loadMarketReference();
     }
     notifyListeners();
   }
+
+  static Object _referenceKey(SyntheticListingRecord listing) =>
+      (listing.title, listing.regionLabel, listing.provinceLabel, listing.locationLabel);
 
   /// Fetches the listing again. The page opens on the copy its card already
   /// had, which can be behind: accepting an offer takes its quantity off the
@@ -63,8 +87,7 @@ class ListingPageController extends ChangeNotifier {
       // Something newer set the listing while this was in flight: a later
       // refresh, or the record a seller's edit came back with.
       if (_disposed || generation != _listingGeneration) return;
-      _listing = latest;
-      notifyListeners();
+      _setListing(latest);
     } catch (error) {
       debugPrint('Listing refresh failed: $error');
     }
@@ -78,9 +101,8 @@ class ListingPageController extends ChangeNotifier {
   void replaceListing(SyntheticListingRecord listing) {
     // A refresh started before the edit would put the old listing back.
     _listingGeneration++;
-    _listing = listing;
     _changed = true;
-    notifyListeners();
+    _setListing(listing);
   }
 
   /// Marks the listing as removed; the page pops right after.

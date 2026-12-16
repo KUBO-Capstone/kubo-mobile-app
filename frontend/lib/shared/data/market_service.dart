@@ -75,8 +75,9 @@ const _groupsByName = <String, MarketGroup>{
   'sugar crop': MarketGroup.commercialCrops,
   'industrial': MarketGroup.commercialCrops,
   'fruits': MarketGroup.fruits,
-  'fruit': MarketGroup.fruits,
+  // Before the loose "Fruit" tag: Tomato is tagged with both.
   'vegetable': MarketGroup.fruitVegetables,
+  'fruit': MarketGroup.fruits,
 };
 
 MarketGroup _groupOf({required String name, required List<Map<String, dynamic>> series, String? category, List<String> groups = const []}) {

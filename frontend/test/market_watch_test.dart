@@ -135,9 +135,13 @@ void main() {
 
   group('the new fields', () {
     test('a response from before the service added them still parses, as nulls', () {
-      final summary = MarketProductSummary.fromJson(_product(1, 'Ampalaya', groups: ['Vegetable', 'Fruit'])..remove('category'));
+      MarketProductSummary parse(String name, List<String> groups) =>
+          MarketProductSummary.fromJson(_product(1, name, groups: groups)..remove('category'));
+      final summary = parse('Tomato', ['Vegetable', 'Fruit']);
       expect(summary.category, isNull);
-      expect(summary.group, MarketGroup.fruits);
+      expect(summary.group, MarketGroup.fruitVegetables);
+      expect(parse('Mango (carabao)', ['Fruit']).group, MarketGroup.fruits);
+      expect(parse('Cabbage', ['Vegetable', 'Leafy']).group, MarketGroup.leafyVegetables);
 
       final market = MarketAreaPrice.fromJson({'region': 'NCR', 'area_type': 'market', 'province_city': 'Quinta Market', 'avg_price': 80});
       expect(market.areaCode, '');

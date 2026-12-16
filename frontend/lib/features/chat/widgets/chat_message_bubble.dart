@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -128,10 +130,9 @@ class ChatMessageBubble extends StatelessWidget {
             child: showTime && _tapShowsTime
                 ? Padding(
                     padding: EdgeInsets.only(left: isMine ? 0 : 32, right: isMine ? 32 : 0, top: 3),
-                    child: Text(
-                      messageSentLabel(message.sentAt),
+                    child: MessageSentTime(
+                      message.sentAt,
                       key: ValueKey('message-time-${message.id}'),
-                      style: const TextStyle(color: AppColors.gray, fontSize: 10),
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -155,6 +156,60 @@ class ChatMessageBubble extends StatelessWidget {
         onTap: onToggleTime,
         child: bubble,
       ),
+    );
+  }
+}
+
+/// When a message was sent ("Today 3:05 PM"). Today becomes Yesterday while
+/// the chat is open, so it is worked out again at midnight and when the app
+/// comes back to the front.
+class MessageSentTime extends StatefulWidget {
+  const MessageSentTime(this.sentAt, {super.key, this.now = DateTime.now});
+
+  final DateTime? sentAt;
+
+  /// The clock; tests pass their own.
+  final DateTime Function() now;
+
+  @override
+  State<MessageSentTime> createState() => _MessageSentTimeState();
+}
+
+class _MessageSentTimeState extends State<MessageSentTime> {
+  late final AppLifecycleListener _lifecycle;
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    // Timers stop while the phone sleeps, so midnight can pass unnoticed.
+    _lifecycle = AppLifecycleListener(onResume: _update);
+    _waitForMidnight();
+  }
+
+  void _waitForMidnight() {
+    _midnight?.cancel();
+    final now = widget.now();
+    _midnight = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), _update);
+  }
+
+  void _update() {
+    setState(() {});
+    _waitForMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      messageSentLabel(widget.sentAt, now: widget.now()),
+      style: const TextStyle(color: AppColors.gray, fontSize: 10),
     );
   }
 }

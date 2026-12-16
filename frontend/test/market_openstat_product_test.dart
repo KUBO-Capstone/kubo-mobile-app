@@ -168,7 +168,7 @@ void main() {
       expect(find.text('OpenSTAT ₱75.42'), findsOneWidget);
     });
 
-    testWidgets('the map pins cities first, then markets on request', (tester) async {
+    testWidgets('the map pins cities and provinces, never markets', (tester) async {
       await open(tester);
       await FakeApi().run(() async {
         await tester.tap(find.text('Map'));
@@ -179,34 +179,20 @@ void main() {
       expect(map().selectedRegionName, _ncr);
       expect(map().areas.map((a) => a.provinceCity), ['Manila', 'Pasay']);
       expect(find.textContaining('City Avg. Price', findRichText: true), findsOneWidget);
-      // To the right of the region dropdown, on its row.
-      final region = tester.getRect(find.byType(DropdownButton<String?>));
-      final layers = find.byType(DropdownButton<MarketMapLayer>);
-      expect(tester.getRect(layers).left, greaterThanOrEqualTo(region.right));
-      expect(tester.getRect(layers).center.dy, closeTo(region.center.dy, 1));
 
-      Future<void> pick(String option) async {
-        await tester.tap(layers);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.text(option).last);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-      }
-
-      await pick('Markets');
-      expect(map().areas.map((a) => a.provinceCity), ['Paco Market', 'Quinta Market', 'Pasay Market']);
-      await pick('Cities');
-      expect(map().areas.map((a) => a.provinceCity), ['Manila', 'Pasay']);
-
-      // All Regions has one pin per region: nothing to choose.
-      tester.widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>)).onChanged!(null);
+      void pickRegion(String? name) => tester.widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>)).onChanged!(name);
+      pickRegion(_r3);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(tester.widget<DropdownButton<MarketMapLayer>>(layers).onChanged, isNull);
+      expect(map().areas.map((a) => a.provinceCity), ['Angeles City', 'Bulacan']);
+      pickRegion(null);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(map().areas.every((a) => a.isRegion), isTrue);
+      // Never single markets, and nothing to switch to them.
+      expect(find.text('Markets'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    test('a layer with nothing to pin shows the region and says why', () async {
+    test('a region with no city or province to pin shows itself and says why', () async {
       final controller = await FakeApi({'GET /market/products/4': (_) => _json}).run(() async {
         final controller = MarketProductController(productId: 4);
         await controller.load();
@@ -216,12 +202,10 @@ void main() {
       expect(controller.visibleAreas.map((a) => a.provinceCity), ['Angeles City', 'Bulacan']);
       expect(controller.mapNote, isNull);
 
-      controller.showLayer(MarketMapLayer.markets);
-      expect(controller.visibleAreas.single.isRegion, isTrue);
-      expect(controller.mapNote, contains('no map location'));
-
+      // OpenSTAT has only the region here, and DA no market.
       controller.selectRegion(_nir);
-      expect(controller.mapNote, contains('no markets here'));
+      expect(controller.visibleAreas.single.isRegion, isTrue);
+      expect(controller.mapNote, contains('No city or province prices'));
 
       controller.selectRegion(null);
       expect(controller.visibleAreas, hasLength(4));

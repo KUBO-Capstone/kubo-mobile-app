@@ -4,7 +4,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/explore/models/bagsakan_center.dart';
 import 'package:frontend/features/explore/widgets/listings_map.dart';
-import 'package:frontend/features/market/providers/market_product_controller.dart';
 import 'package:frontend/features/market/widgets/market_price_map.dart';
 import 'package:frontend/shared/data/market_service.dart';
 import 'package:frontend/shared/data/synthetic_records.dart';
@@ -242,8 +241,6 @@ void main() {
                 regionNames: const ['National Capital Region'],
                 selectedRegionName: null,
                 selectedArea: null,
-                layer: MarketMapLayer.cities,
-                onLayerChanged: (_) {},
                 onRegionChanged: (_) {},
                 onAreaSelected: (_) {},
                 infoCard: null,
@@ -275,8 +272,6 @@ void main() {
                 regionNames: const ['NCR', barmm],
                 selectedRegionName: barmm,
                 selectedArea: null,
-                layer: MarketMapLayer.cities,
-                onLayerChanged: (_) {},
                 onRegionChanged: (_) {},
                 onAreaSelected: (_) {},
                 infoCard: null,

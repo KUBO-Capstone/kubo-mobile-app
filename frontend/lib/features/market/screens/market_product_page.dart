@@ -184,10 +184,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
       regionNames: product.regionNames,
       selectedRegionName: _controller.selectedRegionName,
       selectedArea: selected,
-      layer: _controller.mapLayer,
       note: _controller.mapNote,
       onRegionChanged: _controller.selectRegion,
-      onLayerChanged: _controller.showLayer,
       onAreaSelected: _controller.selectArea,
       infoCard: selected == null
           ? null

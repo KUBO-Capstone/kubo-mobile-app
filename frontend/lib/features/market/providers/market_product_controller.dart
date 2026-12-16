@@ -5,10 +5,6 @@ import '../../../shared/data/market_service.dart';
 /// Dashboard (table) or map presentation of one product's area prices.
 enum MarketDetailView { dashboard, map }
 
-/// What a region on the map is broken into: its cities and provinces, or its
-/// DA markets.
-enum MarketMapLayer { cities, markets }
-
 /// State for one product's price-per-area screen.
 class MarketProductController extends ChangeNotifier {
   MarketProductController({required this.productId, MarketService? service})
@@ -26,8 +22,6 @@ class MarketProductController extends ChangeNotifier {
 
   MarketDetailView view = MarketDetailView.dashboard;
 
-  MarketMapLayer mapLayer = MarketMapLayer.cities;
-
   /// Region the map is narrowed to (its long name); null shows every region.
   String? selectedRegionName;
 
@@ -42,8 +36,8 @@ class MarketProductController extends ChangeNotifier {
       final detail = await _service.fetchProduct(productId);
       product = detail;
       // Default the map to one region so it opens zoomed in on something
-      // rather than the whole archipelago - NCR when it has data (its
-      // cities and markets are all on the map), otherwise the first alphabetically.
+      // rather than the whole archipelago - NCR when it has data (all
+      // its cities are on the map), otherwise the first alphabetically.
       selectedRegionName ??= detail.regionNames.contains(_defaultRegionName)
           ? _defaultRegionName
           : detail.regionNames.firstOrNull;
@@ -69,50 +63,34 @@ class MarketProductController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void showLayer(MarketMapLayer next) {
-    if (mapLayer == next) return;
-    mapLayer = next;
-    final detail = product;
-    selectedArea = detail == null ? null : _visibleAreasFor(detail).firstOrNull;
-    notifyListeners();
-  }
-
   void selectArea(MarketAreaPrice area) {
     selectedArea = area;
     notifyListeners();
   }
 
   // "All regions" plots one pin per region at its centroid; a selected region
-  // plots its cities and provinces, or its markets. Places without
-  // coordinates cannot be pinned (DA's markets outside NCR, see the service's
-  // market-locations.ts), so a region with none placed falls back to its own
-  // centroid pin.
+  // plots its cities and provinces. Single markets are only in the dashboard's
+  // list. Cities averaged from DA's markets have no coordinates outside NCR,
+  // so a region with no place to pin falls back to its own centroid pin.
   List<MarketAreaPrice> _visibleAreasFor(MarketProductDetail detail) {
     final region = selectedRegionName;
     final regions = detail.areas.where((a) => a.hasCoordinates && (region == null || a.regionName == region)).toList(growable: false);
     if (region == null) return regions;
-    final placed = _layerOf(detail, region).where((a) => a.hasCoordinates).toList(growable: false);
+    final placed = detail.placesIn(region).where((a) => a.hasCoordinates).toList(growable: false);
     return placed.isEmpty ? regions : placed;
   }
 
-  List<MarketAreaPrice> _layerOf(MarketProductDetail detail, String region) =>
-      mapLayer == MarketMapLayer.cities ? detail.placesIn(region) : detail.marketsIn(region);
-
-  /// Why the map shows the region instead of the [mapLayer] asked for; null
-  /// when it does show that.
+  /// Why the map shows the region instead of its cities and provinces; null
+  /// when it does show those.
   String? get mapNote {
     final detail = product;
     final region = selectedRegionName;
-    if (detail == null || region == null) return null;
-    final layer = _layerOf(detail, region);
-    if (layer.any((a) => a.hasCoordinates)) return null;
-    if (mapLayer == MarketMapLayer.cities) return 'No city prices on the map here yet. Showing the region.';
-    return layer.isEmpty
-        ? 'DA lists no markets here. Showing the region.'
-        : 'These markets have no map location yet. See the list under Dashboard.';
+    if (detail == null || region == null || detail.placesIn(region).any((a) => a.hasCoordinates)) return null;
+    return 'No city or province prices on the map here yet. Showing the region.';
   }
 
-  /// Pins on the map: the selected region's [mapLayer], or one per region.
+  /// Pins on the map: the selected region's cities and provinces, or one
+  /// per region.
   List<MarketAreaPrice> get visibleAreas {
     final detail = product;
     return detail == null ? const [] : _visibleAreasFor(detail);

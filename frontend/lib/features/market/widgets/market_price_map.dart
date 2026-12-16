@@ -6,12 +6,11 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
-import '../providers/market_product_controller.dart';
 import 'market_price_table.dart';
 
-/// Map view of a product's area prices (PPA 4–6): a region dropdown with a
-/// Cities / Markets dropdown beside it, one pin per place with a price, and the
-/// selected place's summary card overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
+/// Map view of a product's area prices (PPA 4–6): a region dropdown, one pin
+/// per city or province with a price, and the selected place's summary card
+/// overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
 class MarketPriceMap extends StatefulWidget {
   const MarketPriceMap({
     super.key,
@@ -19,8 +18,6 @@ class MarketPriceMap extends StatefulWidget {
     required this.regionNames,
     required this.selectedRegionName,
     required this.selectedArea,
-    required this.layer,
-    required this.onLayerChanged,
     required this.onRegionChanged,
     required this.onAreaSelected,
     required this.infoCard,
@@ -32,12 +29,10 @@ class MarketPriceMap extends StatefulWidget {
   final List<String> regionNames;
   final String? selectedRegionName;
   final MarketAreaPrice? selectedArea;
-  final MarketMapLayer layer;
-  final ValueChanged<MarketMapLayer> onLayerChanged;
   final ValueChanged<String?> onRegionChanged;
   final ValueChanged<MarketAreaPrice> onAreaSelected;
 
-  /// One line over the top of the map, when the pins are not what was asked.
+  /// One line over the top of the map, when it cannot show cities.
   final String? note;
 
   /// Card drawn over the bottom of the map for [selectedArea].
@@ -95,26 +90,13 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          // The row is one line of fixed height; very large text would not fit.
+          // The dropdown has a fixed height; very large text would not fit.
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.2,
-            child: Row(
-              children: [
-                Expanded(
-                  child: _RegionDropdown(
-                    regionNames: widget.regionNames,
-                    selected: widget.selectedRegionName,
-                    onChanged: widget.onRegionChanged,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _LayerDropdown(
-                  layer: widget.layer,
-                  // All Regions has one pin per region, whichever is picked.
-                  enabled: widget.selectedRegionName != null,
-                  onChanged: widget.onLayerChanged,
-                ),
-              ],
+            child: _RegionDropdown(
+              regionNames: widget.regionNames,
+              selected: widget.selectedRegionName,
+              onChanged: widget.onRegionChanged,
             ),
           ),
         ),
@@ -166,7 +148,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                                 circles: [
                                   CircleMarker(
                                     point: LatLng(widget.selectedArea!.latitude!, widget.selectedArea!.longitude!),
-                                    radius: widget.selectedArea!.level == MarketAreaLevel.market ? 1500 : 6000,
+                                    radius: 6000,
                                     useRadiusInMeter: true,
                                     color: AppColors.green.withValues(alpha: 0.15),
                                     borderColor: AppColors.green,
@@ -274,49 +256,6 @@ class _PricePin extends StatelessWidget {
   }
 }
 
-/// Look shared by the two dropdowns over the map.
-const double _dropdownHeight = 42;
-const _dropdownText = TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600);
-const _dropdownArrow = Icon(Icons.keyboard_arrow_down, color: AppColors.gray);
-final _dropdownBox = BoxDecoration(
-  color: AppColors.white,
-  borderRadius: BorderRadius.circular(10),
-  border: Border.all(color: AppColors.border),
-);
-
-/// Cities or Markets: what a region's pins are.
-class _LayerDropdown extends StatelessWidget {
-  const _LayerDropdown({required this.layer, required this.enabled, required this.onChanged});
-
-  final MarketMapLayer layer;
-  final bool enabled;
-  final ValueChanged<MarketMapLayer> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Container(
-        height: _dropdownHeight,
-        padding: const EdgeInsets.only(left: 12, right: 8),
-        decoration: _dropdownBox,
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<MarketMapLayer>(
-            value: layer,
-            icon: _dropdownArrow,
-            style: _dropdownText,
-            items: const [
-              DropdownMenuItem(value: MarketMapLayer.cities, child: Text('Cities')),
-              DropdownMenuItem(value: MarketMapLayer.markets, child: Text('Markets')),
-            ],
-            onChanged: enabled ? (picked) => onChanged(picked ?? layer) : null,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RegionDropdown extends StatelessWidget {
   const _RegionDropdown({required this.regionNames, required this.selected, required this.onChanged});
 
@@ -327,15 +266,19 @@ class _RegionDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: _dropdownHeight,
+      height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: _dropdownBox,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String?>(
           value: selected,
           isExpanded: true,
-          icon: _dropdownArrow,
-          style: _dropdownText,
+          icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.gray),
+          style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
           items: [
             const DropdownMenuItem<String?>(value: null, child: Text('All Regions')),
             for (final name in regionNames) DropdownMenuItem<String?>(value: name, child: Text(name)),

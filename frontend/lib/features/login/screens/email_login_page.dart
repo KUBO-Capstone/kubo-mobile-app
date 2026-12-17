@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
 import '../../shell/screens/app_shell.dart';
 import '../services/auth_service.dart';
@@ -74,7 +75,8 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Continue with Email'))),
+      backgroundColor: AppColors.white,
+      appBar: KuboPageAppBar(title: tr('Continue with Email')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

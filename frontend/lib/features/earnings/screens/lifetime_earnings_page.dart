@@ -138,7 +138,8 @@ class _LifetimeEarningsPageState extends State<LifetimeEarningsPage> {
                     foregroundColor: blocked ? const Color(0xFF6F7672) : AppColors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: Text(tr('Create a Listing'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  // The button's own label style, as on every other main button.
+                  child: Text(tr('Create a Listing')),
                 );
               },
             ),

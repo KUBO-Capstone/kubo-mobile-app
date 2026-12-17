@@ -1139,7 +1139,6 @@ const Map<String, String> filipino = <String, String>{
   'Listings not available': 'Hindi available ang mga listing',
   'This profile is private. Their listings still show in search and on the map.':
       'Pribado ang profile na ito. Makikita pa rin sa search at sa mapa ang mga listing nito.',
-  'OK': 'OK',
   'Log in to message sellers.': 'Mag-log in para mag-message sa mga seller.',
   '{name} has no listings to ask about yet.': 'Wala pang listing si {name} na mapagtatanungan.',
   'Your profile is private. Others see only your name and photo. Change it in Account settings.':

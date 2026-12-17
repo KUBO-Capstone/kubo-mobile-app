@@ -310,7 +310,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (userId == null) return;
     final profile = _controller.profile;
     if (!_controller.isViewingOwnAccount && profile.hidesFollowLists) {
-      await _showUnavailable(
+      _showUnavailable(
         title: tr('List not available'),
         message: tr('{displayName} turned off their {name} list.', {'displayName': profile.displayName, 'name': kind == FollowListKind.followers ? tr('followers') : tr('following')}),
       );
@@ -350,23 +350,31 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _showUnavailable({required String title, required String message}) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.white,
-        icon: const Icon(Icons.lock_outline, color: AppColors.gray),
-        title: Text(title),
-        content: Text(message, textAlign: TextAlign.center),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            style: TextButton.styleFrom(foregroundColor: AppColors.green),
-            child: Text(tr('OK')),
-          ),
-        ],
-      ),
-    );
+  // A pop-up at the bottom that goes away by itself, not a dialog to
+  // dismiss: it only explains why nothing opened.
+  void _showUnavailable({required String title, required String message}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        key: const Key('profile-unavailable'),
+        content: Row(
+          children: [
+            const Icon(Icons.lock_outline, color: AppColors.white, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(message),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ));
   }
 
   // Chats belong to a listing, so messaging a seller means asking about one

@@ -307,7 +307,7 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      expect(find.text('Orders in Progress'), findsOneWidget);
+      expect(find.text('ORDERS IN PROGRESS'), findsOneWidget);
       expect(find.text('You have no orders in progress.'), findsOneWidget);
       expect(api.requests.where((r) => r.url.path == '/api/legal/accept'), isEmpty);
     });

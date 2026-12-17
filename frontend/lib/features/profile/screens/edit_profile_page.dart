@@ -334,33 +334,48 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   /// The one modal for saving: from Save Changes, and from Back with
-  /// unsaved edits ([leaving]). Back also offers Discard, or the only way
-  /// out of the page would be saving.
+  /// unsaved edits ([leaving]). Back offers only Discard or Keep Editing,
+  /// side by side: saving is the page's own button.
   Future<_SaveChoice?> _askToSave({required bool leaving}) {
     return showDialog<_SaveChoice>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) {
+        final keepEditing = TextButton(
+          key: const Key('edit-profile-keep-editing'),
+          onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.keepEditing),
+          child: Text(tr('Keep Editing')),
+        );
+        return AlertDialog(
         title: Text(tr('Save Changes?')),
         content: Text(leaving
             ? tr('You have changes on this page that are not saved yet.')
             : tr('Your profile will be updated with these changes.')),
-        actions: [
-          if (leaving)
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.discard),
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: Text(tr('Discard')),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.keepEditing),
-            child: Text(tr('Keep Editing')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.save),
-            child: Text(tr('Save Changes')),
-          ),
-        ],
-      ),
+        actions: leaving
+            ? [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        key: const Key('edit-profile-discard'),
+                        onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.discard),
+                        style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                        child: Text(tr('Discard')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: keepEditing),
+                  ],
+                ),
+              ]
+            : [
+                keepEditing,
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(_SaveChoice.save),
+                  child: Text(tr('Save Changes')),
+                ),
+              ],
+        );
+      },
     );
   }
 
@@ -368,15 +383,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final navigator = Navigator.of(context);
     final choice = await _askToSave(leaving: true);
     if (!mounted) return;
-    switch (choice) {
-      case _SaveChoice.save:
-        // Pops itself with the saved profile when it succeeds.
-        await _save(confirmed: true);
-      case _SaveChoice.discard:
-        navigator.pop();
-      case _SaveChoice.keepEditing || null:
-        break;
-    }
+    if (choice == _SaveChoice.discard) navigator.pop();
   }
 
   Widget _textField(

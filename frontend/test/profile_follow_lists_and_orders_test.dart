@@ -85,7 +85,10 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      expect(find.byType(AlertDialog), findsOneWidget);
+      // A pop-up that closes by itself, not a dialog to dismiss.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('profile-unavailable')), findsOneWidget);
+      expect(find.text('List not available'), findsOneWidget);
       expect(find.text('Maria Santos turned off their following list.'), findsOneWidget);
       expect(find.byType(FollowListPage), findsNothing);
       expect(api.requests.where((request) => request.url.path.endsWith('/following')), isEmpty);

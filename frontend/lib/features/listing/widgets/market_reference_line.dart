@@ -72,11 +72,20 @@ class MarketReferenceLine extends StatelessWidget {
                 style: TextStyle(color: tagColor, fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
-            Text(
-              tr('Market avg PHP {price}/{unit} {scopeLabel} · {name}' '{source}', {'price': comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2), 'unit': ref.unit, 'scopeLabel': ref.scopeLabel, 'name': ref.name, 'source': isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}),
+            // The chevron rides on the text's last line, right after the last
+            // word, instead of dropping to a line of its own when the text wraps.
+            Text.rich(
+              TextSpan(
+                text: tr('Market avg PHP {price}/{unit} {scopeLabel} · {name}' '{source}', {'price': comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2), 'unit': ref.unit, 'scopeLabel': ref.scopeLabel, 'name': ref.name, 'source': isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}),
+                children: const [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(Icons.chevron_right, size: 16, color: AppColors.gray),
+                  ),
+                ],
+              ),
               style: const TextStyle(color: AppColors.gray, fontSize: 12),
             ),
-            const Icon(Icons.chevron_right, size: 14, color: AppColors.gray),
           ],
         ),
       ),

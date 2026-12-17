@@ -926,13 +926,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
                       children: [
                         const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white)),
                         const SizedBox(width: 12),
-                        Text(_savingLabel, style: const TextStyle(color: AppColors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                        Text(_savingLabel, style: const TextStyle(color: AppColors.white)),
                       ],
                     )
-                  : Text(
-                      _isEditing ? tr('Save Changes') : tr('List It!'),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                    ),
+                  // The button's own label style, as on every other main button.
+                  : Text(_isEditing ? tr('Save Changes') : tr('List It!')),
             ),
           ),
         ),

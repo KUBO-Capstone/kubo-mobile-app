@@ -9,8 +9,9 @@ import '../../../shared/data/market_service.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
 import 'market_price_table.dart';
 
-/// Map view of a product's area prices (PPA 4–6): a region dropdown, one pin
-/// per city or province with a price, and the selected place's summary card
+/// Map view of a product's area prices (PPA 4–6): a region dropdown, a
+/// province dropdown under it where the region has provinces, one pin per
+/// town, city or province with a price, and the selected place's summary card
 /// overlaid at the bottom. Same OSM tiles and camera rules as the explore map.
 class MarketPriceMap extends StatefulWidget {
   const MarketPriceMap({
@@ -22,10 +23,16 @@ class MarketPriceMap extends StatefulWidget {
     required this.onRegionChanged,
     required this.onAreaSelected,
     required this.infoCard,
+    this.provinces = const [],
+    this.selectedProvinceCode,
+    this.onProvinceChanged,
+    this.filtersCollapsed = false,
+    this.onFiltersCollapsedChanged,
     this.note,
   });
 
-  /// Areas currently plotted (already narrowed to the selected region).
+  /// Areas currently plotted (already narrowed to the selected region and
+  /// province).
   final List<MarketAreaPrice> areas;
   final List<String> regionNames;
   final String? selectedRegionName;
@@ -33,7 +40,19 @@ class MarketPriceMap extends StatefulWidget {
   final ValueChanged<String?> onRegionChanged;
   final ValueChanged<MarketAreaPrice> onAreaSelected;
 
-  /// One line over the top of the map, when it cannot show cities.
+  /// Provinces of the selected region to narrow the map to; with none (NCR,
+  /// "All regions") there is no province dropdown.
+  final List<MarketProvince> provinces;
+  final String? selectedProvinceCode;
+  final ValueChanged<String?>? onProvinceChanged;
+
+  /// Hides the dropdowns so the map gets their room. A button on the map
+  /// then names the places picked, and brings the dropdowns back.
+  /// Ignored without [onFiltersCollapsedChanged]; there is then no button.
+  final bool filtersCollapsed;
+  final ValueChanged<bool>? onFiltersCollapsedChanged;
+
+  /// One line over the top of the map, when it cannot show towns or cities.
   final String? note;
 
   /// Card drawn over the bottom of the map for [selectedArea].
@@ -45,6 +64,10 @@ class MarketPriceMap extends StatefulWidget {
 
 class _MarketPriceMapState extends State<MarketPriceMap> {
   final MapController _mapController = MapController();
+
+  // Keeps the pins clear of what is drawn over the map: the filters button
+  // (a pin stands 52 above its point), the zoom buttons and the price card.
+  static const _fitPadding = EdgeInsets.fromLTRB(40, 108, 90, 200);
 
   @override
   void dispose() {
@@ -70,6 +93,12 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
           if (area.hasCoordinates) LatLng(area.latitude!, area.longitude!),
       ];
 
+  /// "CALABARZON · Laguna": what the hidden dropdowns are set to.
+  String get _placesPicked {
+    final province = widget.provinces.where((p) => p.code == widget.selectedProvinceCode).firstOrNull;
+    return [widget.selectedRegionName ?? tr('All Regions'), if (province != null) province.name].join(' · ');
+  }
+
   void _fit() {
     if (!mounted) return;
     final points = _points;
@@ -79,28 +108,50 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
       return;
     }
     _mapController.fitCamera(
-      CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.fromLTRB(40, 60, 90, 200), maxZoom: 11),
+      CameraFit.coordinates(coordinates: points, padding: _fitPadding, maxZoom: 11),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final points = _points;
+    final onFiltersCollapsedChanged = widget.onFiltersCollapsedChanged;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          // The dropdown has a fixed height; very large text would not fit.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.2,
-            child: _RegionDropdown(
-              regionNames: widget.regionNames,
-              selected: widget.selectedRegionName,
-              onChanged: widget.onRegionChanged,
+        // Not animated: the map frames its pins for the size it has once the
+        // province dropdown has come or gone.
+        if (onFiltersCollapsedChanged == null || !widget.filtersCollapsed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            // The dropdowns have a fixed height; very large text would not fit.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: Column(
+                children: [
+                  _PlaceDropdown(
+                    key: const Key('market-region'),
+                    allLabel: tr('All Regions'),
+                    icon: Icons.location_on_outlined,
+                    places: [for (final name in widget.regionNames) (name, name)],
+                    selected: widget.selectedRegionName,
+                    onChanged: widget.onRegionChanged,
+                  ),
+                  if (widget.provinces.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _PlaceDropdown(
+                      key: const Key('market-province'),
+                      allLabel: tr('All Provinces'),
+                      icon: Icons.map_outlined,
+                      places: [for (final province in widget.provinces) (province.code, province.name)],
+                      selected: widget.selectedProvinceCode,
+                      onChanged: widget.onProvinceChanged,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
         Expanded(
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
@@ -126,7 +177,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                             initialCameraFit: points.length > 1
                                 ? CameraFit.coordinates(
                                     coordinates: points,
-                                    padding: const EdgeInsets.fromLTRB(40, 60, 90, 200),
+                                    padding: _fitPadding,
                                     maxZoom: 11,
                                   )
                                 : null,
@@ -159,7 +210,11 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                               ),
                             MarkerLayer(
                               markers: [
-                                for (final area in widget.areas)
+                                // The selected pin last, on top of its neighbours.
+                                for (final area in [
+                                  ...widget.areas.where((a) => a != widget.selectedArea),
+                                  ...widget.areas.where((a) => a == widget.selectedArea),
+                                ])
                                   if (area.hasCoordinates)
                                     Marker(
                                       point: LatLng(area.latitude!, area.longitude!),
@@ -189,24 +244,6 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                     right: 10,
                     child: KuboMapZoomControls(controller: _mapController),
                   ),
-                if (widget.note != null)
-                  Positioned(
-                    top: 10,
-                    left: 12,
-                    right: 64,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(widget.note!, style: const TextStyle(color: AppColors.black, fontSize: 11)),
-                      ),
-                    ),
-                  ),
                 if (widget.infoCard != null)
                   Positioned(
                     left: 12,
@@ -214,6 +251,36 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                     bottom: 12,
                     child: widget.infoCard!,
                   ),
+                // Top left, clear of the zoom buttons. Over the card: on a phone
+                // held sideways the card reaches this high.
+                Positioned(
+                  top: 10,
+                  left: 12,
+                  right: 64,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (onFiltersCollapsedChanged != null) ...[
+                        _FiltersToggle(
+                          collapsed: widget.filtersCollapsed,
+                          placesPicked: _placesPicked,
+                          onChanged: onFiltersCollapsedChanged,
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                      if (widget.note != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Text(widget.note!, style: const TextStyle(color: AppColors.black, fontSize: 11)),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -257,12 +324,81 @@ class _PricePin extends StatelessWidget {
   }
 }
 
-class _RegionDropdown extends StatelessWidget {
-  const _RegionDropdown({required this.regionNames, required this.selected, required this.onChanged});
+/// Hides the dropdowns, or names what they are set to and shows them again.
+class _FiltersToggle extends StatelessWidget {
+  const _FiltersToggle({required this.collapsed, required this.placesPicked, required this.onChanged});
 
-  final List<String> regionNames;
+  final bool collapsed;
+  final String placesPicked;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: AppColors.border),
+    );
+    return Semantics(
+      button: true,
+      expanded: !collapsed,
+      hint: collapsed ? tr('Show filters') : null,
+      child: Material(
+        color: AppColors.white,
+        shape: shape,
+        child: InkWell(
+          key: const Key('market-filters-toggle'),
+          customBorder: shape,
+          onTap: () => onChanged(!collapsed),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (collapsed) ...[
+                  const Icon(Icons.location_on_outlined, size: 16, color: AppColors.black),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    collapsed ? placesPicked : tr('Hide filters'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.black, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  collapsed ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
+                  size: 20,
+                  color: AppColors.gray,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One place out of [places], or all of them (null).
+class _PlaceDropdown extends StatelessWidget {
+  const _PlaceDropdown({
+    super.key,
+    required this.allLabel,
+    required this.icon,
+    required this.places,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String allLabel;
+  final IconData icon;
+
+  /// Value and label of each place.
+  final List<(String, String)> places;
   final String? selected;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String?>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -281,14 +417,14 @@ class _RegionDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.gray),
           style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
           items: [
-            DropdownMenuItem<String?>(value: null, child: Text(tr('All Regions'))),
-            for (final name in regionNames) DropdownMenuItem<String?>(value: name, child: Text(name)),
+            DropdownMenuItem<String?>(value: null, child: Text(allLabel)),
+            for (final (value, label) in places) DropdownMenuItem<String?>(value: value, child: Text(label)),
           ],
           selectedItemBuilder: (context) => [
-            for (final label in [tr('All Regions'), ...regionNames])
+            for (final label in [allLabel, for (final (_, label) in places) label])
               Row(
                 children: [
-                  const Icon(Icons.location_on_outlined, size: 16, color: AppColors.black),
+                  Icon(icon, size: 16, color: AppColors.black),
                   const SizedBox(width: 6),
                   // Long names ("Bangsamoro Autonomous Region in Muslim
                   // Mindanao") end in an ellipsis before the arrow.

@@ -727,6 +727,10 @@ const Map<String, String> filipino = <String, String>{
   'No city or province prices on the map here yet. Showing the region.':
       'Wala pang presyo ng lungsod o probinsya sa mapa rito. Ipinapakita ang rehiyon.',
 
+  'Choose a province to see the prices in its towns.': 'Pumili ng probinsya para makita ang presyo sa mga bayan nito.',
+  'No town prices in {province} yet. Showing the province.':
+      'Wala pang presyo ng mga bayan sa {province}. Ipinapakita ang probinsya.',
+
   // market/screens/market_detail_page.dart
   'No data for this market.': 'Walang datos para sa palengkeng ito.',
   'Couldn\'t refresh: {error}': 'Hindi ma-refresh: {error}',
@@ -780,6 +784,9 @@ const Map<String, String> filipino = <String, String>{
   // market/widgets/market_price_map.dart
   'No mapped prices for this region yet.': 'Wala pang presyo sa mapa para sa rehiyong ito.',
   'All Regions': 'Lahat ng Rehiyon',
+  'All Provinces': 'Lahat ng Probinsya',
+  'Hide filters': 'Itago ang mga filter',
+  'Show filters': 'Ipakita ang mga filter',
 
   // market/widgets/market_summary_card.dart
   ' regional average': ' average ng rehiyon',
@@ -792,6 +799,8 @@ const Map<String, String> filipino = <String, String>{
   'Regional average': 'Average ng rehiyon',
   'Provincial average': 'Average ng probinsya',
   'City average': 'Average ng lungsod',
+  'Average of DA markets here': 'Average ng mga palengke ng DA rito',
+  'Price at one DA market here': 'Presyo sa isang palengke ng DA rito',
   'Price at this market': 'Presyo sa palengkeng ito',
   'Lowest': 'Pinakamababa',
   'Highest': 'Pinakamataas',

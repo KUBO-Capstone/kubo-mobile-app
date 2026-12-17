@@ -119,7 +119,11 @@ class MarketSummaryCard extends StatelessWidget {
           switch (area.level) {
             MarketAreaLevel.region => tr('Regional average'),
             MarketAreaLevel.province => tr('Provincial average'),
-            MarketAreaLevel.city => tr('City average'),
+            // OpenSTAT averages a whole city; DA prices the markets it visits
+            // there, which in most towns is one.
+            MarketAreaLevel.city when area.isMonthly => tr('City average'),
+            MarketAreaLevel.city when area.sampleSize > 1 => tr('Average of DA markets here'),
+            MarketAreaLevel.city => tr('Price at one DA market here'),
             MarketAreaLevel.market => tr('Price at this market'),
           },
           style: _small,

@@ -34,6 +34,9 @@ class _MarketProductPageState extends State<MarketProductPage> {
   /// it was minimized to see the map, and that has not changed.
   bool _mapCardCollapsed = false;
 
+  /// The map's region and province dropdowns are hidden, for the same reason.
+  bool _mapFiltersCollapsed = false;
+
   @override
   void initState() {
     super.initState();
@@ -179,6 +182,11 @@ class _MarketProductPageState extends State<MarketProductPage> {
       selectedArea: selected,
       note: _controller.mapNote,
       onRegionChanged: _controller.selectRegion,
+      provinces: _controller.provinces,
+      selectedProvinceCode: _controller.selectedProvinceCode,
+      onProvinceChanged: _controller.selectProvince,
+      filtersCollapsed: _mapFiltersCollapsed,
+      onFiltersCollapsedChanged: (collapsed) => setState(() => _mapFiltersCollapsed = collapsed),
       onAreaSelected: _controller.selectArea,
       infoCard: selected == null
           ? null

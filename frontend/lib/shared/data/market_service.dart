@@ -193,6 +193,42 @@ String? _nonEmpty(Object? value) {
 /// How large a place a [MarketAreaPrice] covers.
 enum MarketAreaLevel { region, province, city, market }
 
+/// The OpenSTAT province a market or city lies in. Its region can differ from
+/// the one DA lists the market under: DA still has Negros Occidental in
+/// Western Visayas, OpenSTAT in the Negros Island Region.
+class MarketProvinceRef {
+  const MarketProvinceRef({required this.code, required this.name, required this.regionCode});
+
+  static MarketProvinceRef? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final code = _nonEmpty(json['code']);
+    final name = _nonEmpty(json['name']);
+    if (code == null || name == null) return null;
+    return MarketProvinceRef(code: code, name: name, regionCode: json['region_code']?.toString() ?? '');
+  }
+
+  final String code;
+  final String name;
+  final String regionCode;
+}
+
+/// A province to pick on the map: its own price, and its towns'.
+class MarketProvince {
+  const MarketProvince({required this.code, required this.name, required this.regionName, required this.towns, this.price});
+
+  final String code;
+  final String name;
+  final String regionName;
+
+  /// OpenSTAT's price for the province; null where it has none.
+  final MarketAreaPrice? price;
+
+  /// Its cities and municipalities with a price, A to Z: OpenSTAT's for the
+  /// few cities it reports, the average of DA's markets in the town
+  /// otherwise (most towns have one). All have coordinates.
+  final List<MarketAreaPrice> towns;
+}
+
 /// A price somewhere: a region's (a dashboard row), a province's, city's or
 /// single market's (a map pin).
 class MarketAreaPrice {
@@ -209,6 +245,9 @@ class MarketAreaPrice {
     this.areaCode = '',
     this.city,
     this.province,
+    this.provinceRef,
+    this.cityLatitude,
+    this.cityLongitude,
     this.locationBasis,
     this.latitude,
     this.longitude,
@@ -227,6 +266,9 @@ class MarketAreaPrice {
       areaCode: json['area_code']?.toString() ?? '',
       city: _nonEmpty(json['city']),
       province: _nonEmpty(json['province']),
+      provinceRef: MarketProvinceRef.fromJson(json['province_area']),
+      cityLatitude: (json['city_latitude'] as num?)?.toDouble(),
+      cityLongitude: (json['city_longitude'] as num?)?.toDouble(),
       locationBasis: _nonEmpty(json['location_basis']),
       avgPrice: (json['avg_price'] as num?)?.toDouble() ?? 0,
       lowestPrice: (json['lowest_price'] as num?)?.toDouble() ?? 0,
@@ -261,6 +303,7 @@ class MarketAreaPrice {
       provinceCity: level == MarketAreaLevel.region ? '' : name,
       city: level == MarketAreaLevel.city ? name : null,
       province: level == MarketAreaLevel.province ? name : null,
+      provinceRef: MarketProvinceRef.fromJson(json['province_area']),
       areaCode: json['area_code']?.toString() ?? '',
       avgPrice: price,
       lowestPrice: price,
@@ -297,6 +340,13 @@ class MarketAreaPrice {
   final String? city;
   final String? province;
 
+  /// Null in NCR, and for markets whose city is unknown.
+  final MarketProvinceRef? provinceRef;
+
+  /// The centre of a market's [city], outside NCR. Not where the market is.
+  final double? cityLatitude;
+  final double? cityLongitude;
+
   /// How the city was decided: name, inferred (placed by hand, unchecked),
   /// verified, or null.
   final String? locationBasis;
@@ -329,8 +379,9 @@ int _regionRank(String region) {
 
 /// DA's average for each city of [markets] (one region's). Unplaced markets
 /// are left out. The pin goes in the middle of the city's markets, when any
-/// is on the map.
-List<MarketAreaPrice> _cityAverages(Iterable<MarketAreaPrice> markets) {
+/// is on the map; [atCityCentre] puts it at the centre of the city instead.
+/// [regionName] replaces the region DA lists the markets under.
+List<MarketAreaPrice> _cityAverages(Iterable<MarketAreaPrice> markets, {String? regionName, bool atCityCentre = false}) {
   final byCity = <(String, String), List<MarketAreaPrice>>{};
   for (final market in markets) {
     final city = market.city;
@@ -345,7 +396,7 @@ List<MarketAreaPrice> _cityAverages(Iterable<MarketAreaPrice> markets) {
         final first = group.first;
         return MarketAreaPrice(
           region: first.region,
-          regionName: first.regionName,
+          regionName: regionName ?? first.regionName,
           level: MarketAreaLevel.city,
           provinceCity: first.city!,
           city: first.city,
@@ -355,8 +406,8 @@ List<MarketAreaPrice> _cityAverages(Iterable<MarketAreaPrice> markets) {
           highestPrice: prices.reduce((a, b) => a > b ? a : b),
           sampleSize: group.length,
           unit: first.unit,
-          latitude: placed.isEmpty ? null : mean(placed.map((m) => m.latitude!)),
-          longitude: placed.isEmpty ? null : mean(placed.map((m) => m.longitude!)),
+          latitude: atCityCentre ? first.cityLatitude : (placed.isEmpty ? null : mean(placed.map((m) => m.latitude!))),
+          longitude: atCityCentre ? first.cityLongitude : (placed.isEmpty ? null : mean(placed.map((m) => m.longitude!))),
           asOf: first.asOf,
           source: first.source,
         );
@@ -364,12 +415,53 @@ List<MarketAreaPrice> _cityAverages(Iterable<MarketAreaPrice> markets) {
   ];
 }
 
+/// The provinces with something to show on the map, A to Z. [published] are
+/// OpenSTAT's provinces and cities, [markets] DA's, [regions] the product's
+/// region rows.
+List<MarketProvince> _provincesOf(Iterable<MarketAreaPrice> published, Iterable<MarketAreaPrice> markets, Iterable<MarketAreaPrice> regions) {
+  final refs = <String, MarketProvinceRef>{};
+  final prices = <String, MarketAreaPrice>{for (final p in published) if (p.level == MarketAreaLevel.province) p.areaCode: p};
+  final cities = <String, List<MarketAreaPrice>>{};
+  final marketsIn = <String, List<MarketAreaPrice>>{};
+  for (final (places, byProvince) in [(published, cities), (markets, marketsIn)]) {
+    for (final place in places) {
+      final ref = place.provinceRef;
+      if (ref == null) continue;
+      refs[ref.code] = ref;
+      byProvince.putIfAbsent(ref.code, () => []).add(place);
+    }
+  }
+  final regionNames = {for (final region in regions) region.areaCode: region.regionName};
+
+  final provinces = <MarketProvince>[];
+  for (final code in {...prices.keys, ...refs.keys}) {
+    final price = prices[code];
+    final ref = refs[code];
+    final own = cities[code] ?? const <MarketAreaPrice>[];
+    final daMarkets = marketsIn[code] ?? const <MarketAreaPrice>[];
+    // A product without a price for the province's region keeps it under the
+    // region its markets are listed in.
+    final regionName = price?.regionName ?? regionNames[ref!.regionCode] ?? (daMarkets.firstOrNull ?? own.first).regionName;
+    final reported = own.map((c) => PhAddresses.comparable(c.provinceCity)).toSet();
+    final towns = [
+      ...own,
+      for (final town in _cityAverages(daMarkets, regionName: regionName, atCityCentre: true))
+        if (!reported.contains(PhAddresses.comparable(town.provinceCity))) town,
+    ].where((t) => t.hasCoordinates).toList()
+      ..sort((a, b) => a.provinceCity.toLowerCase().compareTo(b.provinceCity.toLowerCase()));
+    if (price == null && towns.isEmpty) continue;
+    provinces.add(MarketProvince(code: code, name: price?.provinceCity ?? ref!.name, regionName: regionName, price: price, towns: towns));
+  }
+  return provinces..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
 /// Product dashboard (`GET /api/market/products/:id`).
 ///
 /// Region, province and city prices are OpenSTAT's; single markets are DA's.
 /// Where OpenSTAT has no figure, DA's average fills in and says so in its
 /// [MarketAreaPrice.source]: a region OpenSTAT skips, and the cities of NCR,
-/// which OpenSTAT reports as one figure.
+/// which OpenSTAT reports as one figure. Towns ([provinces]) are DA's, but for
+/// the few cities OpenSTAT reports.
 class MarketProductDetail extends MarketProductSummary {
   const MarketProductDetail({
     required super.id,
@@ -379,6 +471,7 @@ class MarketProductDetail extends MarketProductSummary {
     required this.areas,
     required this.markets,
     this.places = const [],
+    this.provinces = const [],
     super.group,
     super.category,
     super.priceType,
@@ -443,6 +536,7 @@ class MarketProductDetail extends MarketProductSummary {
       lowestPrice: extreme('lowest_price', (a, b) => a < b ? a : b),
       areas: areas,
       places: places,
+      provinces: _provincesOf(published, markets, areas),
       markets: markets,
     );
   }
@@ -458,6 +552,9 @@ class MarketProductDetail extends MarketProductSummary {
   /// Cities and provinces, A to Z (the map's default pins).
   final List<MarketAreaPrice> places;
 
+  /// Provinces with a price of their own or a town's, A to Z. None in NCR.
+  final List<MarketProvince> provinces;
+
   /// Every DA market with a price at its region's latest date.
   final List<MarketAreaPrice> markets;
 
@@ -472,6 +569,10 @@ class MarketProductDetail extends MarketProductSummary {
   /// Cities and provinces of [regionName].
   List<MarketAreaPrice> placesIn(String regionName) =>
       places.where((p) => p.regionName == regionName).toList(growable: false);
+
+  /// Provinces of [regionName].
+  List<MarketProvince> provincesIn(String regionName) =>
+      provinces.where((p) => p.regionName == regionName).toList(growable: false);
 
   /// The price of [city], which DA and OpenSTAT may spell differently
   /// ("Angeles City", "City of Angeles").

@@ -228,6 +228,12 @@ Map<String, dynamic> _product(int id, String name) => {
       'markets': [
         _area('market', 'NCR', 'National Capital Region', 'Commonwealth Market', city: 'Quezon City'),
         _area('market', 'NCR', 'National Capital Region', 'Marikina Public Market', city: 'Marikina'),
+        {
+          ..._area('market', 'BARMM', 'Bangsamoro Autonomous Region in Muslim Mindanao', 'Datu Odin Sinsuat Public Market', city: 'Datu Odin Sinsuat'),
+          'province_area': {'code': 'prov:15:maguindanao', 'name': 'Maguindanao', 'region_code': '15'},
+          'city_latitude': 7.19,
+          'city_longitude': 124.22,
+        },
       ],
     };
 
@@ -363,6 +369,29 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('edit listing', () => CreateListingPage(existing: _ownListing), null),
   ('commodity', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), null),
   ('commodity map', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text(tr('Map')))),
+  (
+    'commodity town map',
+    () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'),
+    (t) async {
+      await _tap(t, find.text(tr('Map')));
+      for (final (dropdown, value) in [('market-region', 'Bangsamoro Autonomous Region in Muslim Mindanao'), ('market-province', 'prov:15:maguindanao')]) {
+        t.widget<DropdownButton<String?>>(find.descendant(of: find.byKey(Key(dropdown)), matching: find.byType(DropdownButton<String?>))).onChanged!(value);
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.textContaining('Datu Odin Sinsuat'), findsOneWidget);
+    }
+  ),
+  (
+    'commodity map, filters hidden',
+    () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'),
+    (t) async {
+      await _tap(t, find.text(tr('Map')));
+      t.widget<DropdownButton<String?>>(find.descendant(of: find.byKey(const Key('market-region')), matching: find.byType(DropdownButton<String?>))).onChanged!('Bangsamoro Autonomous Region in Muslim Mindanao');
+      await t.pump(const Duration(milliseconds: 50));
+      await _tap(t, find.byKey(const Key('market-filters-toggle')));
+      expect(find.byKey(const Key('market-region')), findsNothing);
+    }
+  ),
   ('region markets', () => const MarketProductPage(productId: 1, productName: 'Corn Cracked (Yellow, Feed Grade)'), (t) => _tap(t, find.text('97 ${tr('markets')}'))),
   ('one market', () => const MarketDetailPage(code: 'm1', marketName: 'Commonwealth Market'), null),
   ('messages', () => const MessagesPage(), null),

@@ -38,6 +38,13 @@ Future<void> _finish(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 10));
 }
 
+http.Response _ok(Object? data) =>
+    http.Response(jsonEncode({'success': true, 'data': data}), 200, headers: {'content-type': 'application/json'});
+
+http.Response _wrongCode() => http.Response(
+    jsonEncode({'success': false, 'message': 'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.'}), 400,
+    headers: {'content-type': 'application/json'});
+
 Finder _field(String label) => find.ancestor(of: find.text(label), matching: find.byType(TextField)).first;
 
 void main() {
@@ -152,16 +159,15 @@ void main() {
       expect(find.text('maria@example.com'), findsOneWidget);
     });
 
-    testWidgets('a code, a new password, and the app opens signed in', (tester) async {
+    testWidgets('the code is checked first, then a new password opens the app signed in', (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final api = FakeApi({
         'POST /auth/password-reset': (_) => null,
-        'POST /auth/password-reset/confirm': (request) => (jsonDecode(request.body) as Map)['code'] == '123456'
-            ? http.Response(jsonEncode({'success': true, 'data': {..._user(7), 'token': 'new.token'}}), 200, headers: {'content-type': 'application/json'})
-            : http.Response(jsonEncode({'success': false, 'message': 'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.'}), 400,
-                headers: {'content-type': 'application/json'}),
+        'POST /auth/password-reset/verify': (request) => (jsonDecode(request.body) as Map)['code'] == '123456' ? _ok(null) : _wrongCode(),
+        'POST /auth/password-reset/confirm': (request) =>
+            (jsonDecode(request.body) as Map)['code'] == '123456' ? _ok({..._user(7), 'token': 'new.token'}) : _wrongCode(),
       });
       await api.run(() async {
         await tester.pumpWidget(const MaterialApp(home: ForgotPasswordPage()));
@@ -173,29 +179,95 @@ void main() {
         await tester.tap(find.text('Send Code'));
         await _settle(tester);
         expect(jsonDecode(api.requests.single.body), {'email': 'maria@example.com', 'language': 'en'});
+        expect(find.text('New Password'), findsNothing, reason: 'the code comes first, alone');
+
+        await tester.enterText(_field('6-Digit Code'), '123');
+        await tester.tap(find.text('Verify Code'));
+        await _settle(tester);
+        expect(find.text('Enter the 6-digit code from the email.'), findsOneWidget);
+        expect(api.requests, hasLength(1), reason: 'a short code is not sent');
 
         await tester.enterText(_field('6-Digit Code'), '111111');
+        await tester.tap(find.text('Verify Code'));
+        await _settle(tester);
+        expect(find.textContaining('That code is wrong'), findsOneWidget);
+        expect(find.text('New Password'), findsNothing);
+
+        await tester.enterText(_field('6-Digit Code'), '123456');
+        await tester.tap(find.text('Verify Code'));
+        await _settle(tester);
+        expect(jsonDecode(api.requests.last.body), {'email': 'maria@example.com', 'code': '123456'});
+        expect(find.text('6-Digit Code'), findsNothing);
+        expect(find.text('Code verified. Create a new password for maria@example.com.'), findsOneWidget);
+
+        final sent = api.requests.length;
         await tester.enterText(_field('New Password'), 'weak');
         await tester.enterText(_field('Confirm New Password'), 'weak');
         await tester.tap(find.text('Set New Password'));
         await _settle(tester);
-        expect(api.requests, hasLength(1), reason: 'a weak password is not sent');
+        expect(api.requests, hasLength(sent), reason: 'a weak password is not sent');
+
+        await tester.enterText(_field('New Password'), 'Bago-2026!');
+        await tester.enterText(_field('Confirm New Password'), 'Bago-2026!');
+        await tester.tap(find.text('Set New Password'));
+        await _settle(tester);
+        final confirm = api.requests.singleWhere((request) => request.url.path.endsWith('/password-reset/confirm'));
+        expect(jsonDecode(confirm.body), {'email': 'maria@example.com', 'code': '123456', 'new_password': 'Bago-2026!'});
+        expect(find.byType(ForgotPasswordPage), findsNothing);
+        expect(find.byType(AppShell), findsOneWidget);
+        expect(ApiSession.token, 'new.token');
+        ChatSocket.disconnect();
+        await _finish(tester);
+      });
+    });
+
+    testWidgets('back goes a step back, and a code that ran out returns to the code', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = FakeApi({
+        'POST /auth/password-reset': (_) => null,
+        'POST /auth/password-reset/verify': (_) => _ok(null),
+        'POST /auth/password-reset/confirm': (_) => _wrongCode(),
+      });
+      await api.run(() async {
+        await tester.pumpWidget(MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ForgotPasswordPage(email: 'maria@example.com'))),
+              child: const Text('login'),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('login'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Send Code'));
+        await _settle(tester);
+        await tester.enterText(_field('6-Digit Code'), '123456');
+        await tester.tap(find.text('Verify Code'));
+        await _settle(tester);
+        expect(find.text('New Password'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Back'));
+        await _settle(tester);
+        expect(find.text('Verify Code'), findsOneWidget, reason: 'back from the password is the code');
+        await tester.tap(find.text('Verify Code'));
+        await _settle(tester);
 
         await tester.enterText(_field('New Password'), 'Bago-2026!');
         await tester.enterText(_field('Confirm New Password'), 'Bago-2026!');
         await tester.tap(find.text('Set New Password'));
         await _settle(tester);
         expect(find.textContaining('That code is wrong'), findsOneWidget);
-        expect(find.byType(ForgotPasswordPage), findsOneWidget);
+        expect(find.text('Verify Code'), findsOneWidget, reason: 'a new code is needed');
 
-        await tester.enterText(_field('6-Digit Code'), '123456');
-        await tester.tap(find.text('Set New Password'));
+        await tester.tap(find.byTooltip('Back'));
         await _settle(tester);
-        expect(find.byType(ForgotPasswordPage), findsNothing);
-        expect(find.byType(AppShell), findsOneWidget);
-        expect(ApiSession.token, 'new.token');
-        ChatSocket.disconnect();
-        await _finish(tester);
+        expect(find.text('Send Code'), findsOneWidget, reason: 'back from the code is the email');
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ForgotPasswordPage), findsNothing, reason: 'back from the email leaves');
+        expect(find.text('login'), findsOneWidget);
       });
     });
   });

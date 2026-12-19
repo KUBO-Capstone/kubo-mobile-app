@@ -30,6 +30,9 @@ before(async () => {
         if (String(req.body.email).startsWith('taken')) limits.sendEmailTaken(req, res);
         else res.status(201).json({});
     });
+    // Stands in for "Forgot password?", at its real limit (RESET_PER_ACCOUNT
+    // is not set here).
+    app.post('/password-reset', express.json(), limits.resetRequestAccountLimiter, (_req, res) => { res.json({}); });
     app.use(limits.ipLimiter, limits.userLimiter);
     app.use(express.json());
     app.get('/ping', (_req, res) => { res.json({ ok: true }); });
@@ -111,6 +114,22 @@ test('"email already has an account" answers are capped per IP, even when asked 
     assert.ok(Number(limited.headers.get('retry-after')) > 0);
     // Which also stops new sign-ups from that IP finding out anything more.
     assert.equal((await register('new-later@example.com')).status, 429);
+});
+
+const askForCode = (email: string) => fetch(`${base}/password-reset`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }),
+});
+
+test('an email gets 3 reset codes an hour, however it is typed', async () => {
+    for (const email of ['maria@example.com', 'Maria@Example.com', ' maria@example.com ']) {
+        assert.equal((await askForCode(email)).status, 200);
+    }
+    const limited = await askForCode('maria@example.com');
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).message, /Too many password reset attempts/);
+    assert.ok(Number(limited.headers.get('retry-after')) > 0);
+    // Someone else's email is not held back.
+    assert.equal((await askForCode('juan@example.com')).status, 200);
 });
 
 test('socket handshakes are limited per account session per minute', () => {

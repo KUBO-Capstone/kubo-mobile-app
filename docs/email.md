@@ -35,8 +35,11 @@ on a hosted server.
 
 - `POST /api/auth/password-reset` `{ email, language }` answers the same
   whether or not the email has an account.
+- `POST /api/auth/password-reset/verify` `{ email, code }` checks the code
+  before the app asks for the new password. A wrong code uses up a try; a
+  right one stays live for the next step.
 - `POST /api/auth/password-reset/confirm` `{ email, code, new_password }` sets
   the password, signs every other device out, and answers like login.
 - A code lasts 15 minutes and takes 5 tries. A new code replaces the old one.
-  An email can ask for 5 codes an hour (`RATE_LIMIT_RESET_PER_ACCOUNT`).
+  An email can ask for 3 codes an hour (`RATE_LIMIT_RESET_PER_ACCOUNT`).
 - An account made with Google can use it too, to get a password.

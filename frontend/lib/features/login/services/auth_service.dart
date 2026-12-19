@@ -288,6 +288,13 @@ class AuthService {
     }));
   }
 
+  /// Checks the emailed [code] before the new password is asked for. Throws
+  /// with the server's message when it is wrong or has expired; a right code
+  /// stays usable for [resetPassword].
+  Future<void> verifyResetCode({required String email, required String code}) async {
+    checkResponse(await _post('/auth/password-reset/verify', {'email': email, 'code': code}));
+  }
+
   /// Sets a new password with the emailed [code], and signs in with it like
   /// [login]. Every other device is signed out.
   Future<Map<String, dynamic>> resetPassword({

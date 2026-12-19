@@ -24,6 +24,11 @@ export const PasswordResetModel: PasswordResetStore = {
         return rows[0]?.code_hash;
     },
 
+    async returnAttempt(userId) {
+        await pool.query(
+            'UPDATE password_reset_codes SET attempts = attempts - 1 WHERE user_id = $1 AND attempts > 0', [userId]);
+    },
+
     // Deleting the code is what claims it: of two requests with the same
     // right code, one sets the password. Raising token_version signs the
     // account out on every device (services/session.service.ts).

@@ -192,7 +192,7 @@ class _MarketPriceMapState extends State<MarketPriceMap> {
                           children: [
                             TileLayer(
                               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.example.frontend',
+                              userAgentPackageName: 'com.kubo.app',
                             ),
                             // Soft halo around the selected area, as in PPA 6.
                             if (widget.selectedArea?.hasCoordinates ?? false)

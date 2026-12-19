@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 
 /// State for the search page: the searches made this session, the popular
@@ -108,7 +109,7 @@ class SearchPageController extends ChangeNotifier {
 
   /// Label shown on the history toggle button.
   String get recentSearchToggleLabel =>
-      _showAllRecentSearches ? 'See Less' : 'See More';
+      _showAllRecentSearches ? tr('See Less') : tr('See More');
 
   /// Fetches the popular produce. A failed refresh keeps what was shown.
   Future<void> loadPopular() async {

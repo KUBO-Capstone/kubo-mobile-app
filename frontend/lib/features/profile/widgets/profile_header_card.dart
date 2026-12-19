@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 
 import '../../../core/constants/app_assets.dart';
@@ -92,13 +93,13 @@ class ProfileHeaderCard extends StatelessWidget {
             children: [
               if (isOwnProfile)
                 _HeaderActionButton(
-                  label: 'Edit Profile',
+                  label: tr('Edit Profile'),
                   icon: Icons.edit_outlined,
                   onTap: onEditProfile,
                 )
               else
                 _HeaderActionButton(
-                  label: isFollowing ? 'Following' : 'Follow',
+                  label: isFollowing ? tr('Following') : tr('Follow'),
                   icon: isFollowing ? Icons.check : null,
                   highlighted: isFollowing,
                   onTap: isFollowBusy ? null : onFollow,
@@ -112,7 +113,7 @@ class ProfileHeaderCard extends StatelessWidget {
                   onTap: onSettings,
                 ),
               ] else
-                _HeaderActionButton(label: 'Message', onTap: onMessage),
+                _HeaderActionButton(label: tr('Message'), onTap: onMessage),
             ],
           ),
           _ProfileAvatar(
@@ -151,20 +152,26 @@ class ProfileHeaderCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _ProfileStatValue(
-                value: profile.followingCount.toString(),
-                label: 'Following',
-                onTap: onFollowingTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.followingCount.toString(),
+                  label: tr('Following'),
+                  onTap: onFollowingTap,
+                ),
               ),
-              _ProfileStatValue(
-                value: profile.followersCount.toString(),
-                label: 'Followers',
-                onTap: onFollowersTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.followersCount.toString(),
+                  label: tr('Followers'),
+                  onTap: onFollowersTap,
+                ),
               ),
-              _ProfileStatValue(
-                value: profile.listingCount.toString(),
-                label: 'Listings',
-                onTap: onListingsTap,
+              Flexible(
+                child: _ProfileStatValue(
+                  value: profile.listingCount.toString(),
+                  label: tr('Listings'),
+                  onTap: onListingsTap,
+                ),
               ),
             ],
           ),
@@ -213,12 +220,12 @@ class _ProfileAvatar extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.account_circle_outlined),
-              title: const Text('View Profile Photo'),
+              title: Text(tr('View Profile Photo')),
               onTap: () => Navigator.of(sheetContext).pop(true),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Change Profile Photo'),
+              title: Text(tr('Change Profile Photo')),
               onTap: () => Navigator.of(sheetContext).pop(false),
             ),
             const SizedBox(height: 8),
@@ -272,7 +279,7 @@ class _ProfileAvatar extends StatelessWidget {
     if (onTap == null) return avatar;
     return Semantics(
       button: true,
-      label: isOwnProfile ? 'Your profile photo' : 'Profile photo of $name',
+      label: isOwnProfile ? tr('Your profile photo') : tr('Profile photo of {name}', {'name': name}),
       onTap: onTap,
       excludeSemantics: true,
       child: KuboPressable(onTap: onTap, child: avatar),
@@ -289,22 +296,26 @@ class _ProfileStatValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final column = Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppColors.black,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+    // Three side by side: a long count or large text shrinks to its share.
+    final column = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.black,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(color: AppColors.gray, fontSize: 14),
-        ),
-      ],
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.gray, fontSize: 14),
+          ),
+        ],
+      ),
     );
     if (onTap == null) return column;
     return Semantics(

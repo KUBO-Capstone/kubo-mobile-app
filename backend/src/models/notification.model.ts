@@ -2,6 +2,7 @@ import { pool } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
 import { emitToUsers } from "#services/socket.service";
 import { NotificationTarget, notificationTarget } from "#services/notification-target";
+import { pushToUser } from "#services/push.service";
 
 export interface Notification {
     notification_id: number;
@@ -109,12 +110,15 @@ export const NotificationModel = {
             ids.conversation_id, ids.negotiation_id, ids.order_id]);
         // Lets the app bump the bell's unread badge without polling, and show
         // the notification as a banner that opens its target when tapped.
+        const target = notificationTarget(input.title, ids);
         emitToUsers([input.recipientId], 'notification:new', {
             notification_id: Number(row.notification_id),
             title: input.title,
             message: input.message,
-            target: notificationTarget(input.title, ids),
+            target,
         });
+        // The same for a phone whose app is closed. Not waited for.
+        void pushToUser(input.recipientId, { title: input.title, message: input.message, target, senderId: input.senderId });
     },
 
     /** How many of the recipient's notifications are unread, for the bell badge. */

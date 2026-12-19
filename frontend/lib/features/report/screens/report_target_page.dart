@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
@@ -34,14 +35,14 @@ class ReportTargetPage extends StatefulWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (AuthService.currentUserId == null) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Log in to report ${page.isListing ? 'a listing' : 'a profile'}.')),
+        SnackBar(content: Text(tr('Log in to report {profile}.', {'profile': page.isListing ? tr('a listing') : tr('a profile')}))),
       );
       return;
     }
     final filed = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => page));
     if (filed == true) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Thanks for your report. We will look into it.')),
+        SnackBar(content: Text(tr('Thanks for your report. We will look into it.'))),
       );
     }
   }
@@ -73,7 +74,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
   Future<void> _submit() async {
     final reason = _reason.text.trim();
     if (reason.isEmpty) {
-      setState(() => _reasonError = 'Tell us why you are reporting this.');
+      setState(() => _reasonError = tr('Tell us why you are reporting this.'));
       return;
     }
     setState(() {
@@ -98,7 +99,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
 
   @override
   Widget build(BuildContext context) {
-    final what = widget.isListing ? 'listing' : 'profile';
+    final what = widget.isListing ? tr('listing') : tr('profile');
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
@@ -108,7 +109,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
         centerTitle: true,
         leading: const KuboBackButton(),
         title: Text(
-          'REPORT ${what.toUpperCase()}',
+          tr('REPORT {name}', {'name': what.toUpperCase()}),
           style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),
       ),
@@ -121,22 +122,22 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 children: [
-                  const Text(
-                    'You are reporting',
+                  Text(
+                    tr('You are reporting'),
                     style: TextStyle(color: AppColors.gray, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   widget.isListing ? _ListingSummary(listing: widget.listing!) : _ProfileSummary(profile: widget.profile!),
                   const SizedBox(height: 24),
                   Text(
-                    'Why are you reporting this $what?',
+                    tr('Why are you reporting this {what}?', {'what': what}),
                     style: const TextStyle(color: AppColors.black, fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     widget.isListing
-                        ? 'For example: misleading photos or details, a price that is not real, or produce that is not allowed.'
-                        : 'For example: a scam, asking to be paid outside the app, harassment, or a fake account.',
+                        ? tr('For example: misleading photos or details, a price that is not real, or produce that is not allowed.')
+                        : tr('For example: a scam, asking to be paid outside the app, harassment, or a fake account.'),
                     style: const TextStyle(color: AppColors.gray, fontSize: 13, height: 1.4),
                   ),
                   const SizedBox(height: 12),
@@ -157,7 +158,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
                     },
                     style: const TextStyle(color: AppColors.black, fontSize: 15, height: 1.4),
                     decoration: InputDecoration(
-                      hintText: 'Write your reason',
+                      hintText: tr('Write your reason'),
                       hintStyle: const TextStyle(color: AppColors.gray, fontSize: 15),
                       filled: true,
                       fillColor: AppColors.softBackground,
@@ -204,7 +205,7 @@ class _ReportTargetPageState extends State<ReportTargetPage> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
                             )
-                          : const Text('Submit Report', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          : Text(tr('Submit Report'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -301,7 +302,7 @@ class _ListingSummary extends StatelessWidget {
       title: listing.title,
       lines: [
         (Icons.sell_outlined, listing.price),
-        (Icons.person_outline, 'Sold by ${listing.sellerLabel}'),
+        (Icons.person_outline, tr('Sold by {sellerLabel}', {'sellerLabel': listing.sellerLabel})),
         (Icons.location_on_outlined, listing.locationLabel),
       ],
     );
@@ -338,8 +339,8 @@ class _ProfileSummary extends StatelessWidget {
         // The account's email, when the profile shows it.
         (Icons.mail_outline, profile.username),
         (Icons.location_on_outlined, profile.locationLabel),
-        (Icons.calendar_today_outlined, profile.joinedLabel.isEmpty ? '' : 'Member since ${profile.joinedLabel}'),
-        (Icons.inventory_2_outlined, '${profile.listingCount} listing${profile.listingCount == 1 ? '' : 's'}'),
+        (Icons.calendar_today_outlined, profile.joinedLabel.isEmpty ? '' : tr('Member since {joinedLabel}', {'joinedLabel': profile.joinedLabel})),
+        (Icons.inventory_2_outlined, tr('{listingCount} listing{s}', {'listingCount': profile.listingCount, 's': profile.listingCount == 1 ? '' : 's'})),
       ],
     );
   }

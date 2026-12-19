@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Downloaded photo bytes, shared by every size a photo is decoded at.
 ///
 /// `Image.network` keys each download on the decode size, so one photo shown
@@ -118,7 +120,7 @@ class ImageBytesCache {
       onBytesReceived: onProgress,
     ).timeout(_bodyTimeout);
     if (bytes.lengthInBytes == 0) {
-      throw Exception('The photo at $uri is an empty file.');
+      throw Exception(tr('The photo at {uri} is an empty file.', {'uri': uri}));
     }
     return bytes;
   }

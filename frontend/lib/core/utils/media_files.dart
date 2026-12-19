@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:http_parser/http_parser.dart' show MediaType;
 
+import '../../l10n/l10n.dart';
+
 /// Largest video the app sends; the server refuses anything bigger.
 const int maxVideoBytes = 10 * 1024 * 1024;
 
@@ -28,5 +30,5 @@ MediaType uploadContentType(String path) {
 Future<String?> videoTooLargeMessage(File file) async {
   if (!isVideoSource(file.path)) return null;
   final bytes = await file.length();
-  return bytes > maxVideoBytes ? 'Videos must be 10 MB or smaller.' : null;
+  return bytes > maxVideoBytes ? tr('Videos must be 10 MB or smaller.') : null;
 }

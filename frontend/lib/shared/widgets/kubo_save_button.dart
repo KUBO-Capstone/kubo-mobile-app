@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/login/services/auth_service.dart';
 import '../../features/saved/providers/saved_listings_controller.dart';
+import '../../l10n/l10n.dart';
 import '../data/synthetic_records.dart';
 import 'kubo_undo_snackbar.dart';
 
@@ -46,7 +47,7 @@ class KuboSaveButton extends StatelessWidget {
       // Easy to tap by mistake on a card: offer to put it straight back.
       showUndoSnackBarOn(
         messenger,
-        message: '${listing.title} removed from saved',
+        message: tr('{title} removed from saved', {'title': listing.title}),
         onUndo: () async {
           // Saved again, not toggled: it may have been re-saved meanwhile.
           if (await SavedListingsController.instance.ensureSaved(listing) == null) _showSaveError(messenger);
@@ -56,7 +57,7 @@ class KuboSaveButton extends StatelessWidget {
     }
     messenger.showSnackBar(
       SnackBar(
-        content: Text('${listing.title} saved'),
+        content: Text(tr('{title} saved', {'title': listing.title})),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -64,7 +65,7 @@ class KuboSaveButton extends StatelessWidget {
 
   static void _showSaveError(ScaffoldMessengerState messenger) {
     final error = SavedListingsController.instance.errorMessage;
-    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Could not update saved listings')));
+    messenger.showSnackBar(SnackBar(content: Text(error ?? tr('Could not update saved listings'))));
   }
 
   @override
@@ -79,7 +80,7 @@ class KuboSaveButton extends StatelessWidget {
         return Semantics(
           button: true,
           toggled: saved,
-          label: saved ? 'Remove ${listing.title} from saved' : 'Save ${listing.title}',
+          label: saved ? tr('Remove {title} from saved', {'title': listing.title}) : tr('Save {title}', {'title': listing.title}),
           onTap: () => toggle(context, listing),
           excludeSemantics: true,
           child: InkResponse(

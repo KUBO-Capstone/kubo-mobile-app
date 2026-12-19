@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 
 /// Lookups over the `philippines_rpcmb` region -> province -> municipality ->
@@ -50,7 +49,6 @@ class PhAddresses {
 
   /// [name] lowercased, without "City of", a trailing "City", bracketed old
   /// names, accents or extra spaces.
-  @visibleForTesting
   static String comparable(String? name) {
     var text = (name ?? '').trim().toLowerCase();
     const accents = {'ñ': 'n', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u'};

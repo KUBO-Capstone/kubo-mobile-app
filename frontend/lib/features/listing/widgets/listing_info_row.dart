@@ -14,12 +14,14 @@ class ListingInfoRow extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: AppColors.gray),
         const SizedBox(width: 6),
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppColors.gray,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.gray,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],

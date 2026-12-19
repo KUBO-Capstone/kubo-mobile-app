@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_image.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 
 /// Builds the compact notification card used in the notification feed.
 Widget buildNotificationCard({
@@ -21,8 +25,14 @@ Widget buildNotificationCard({
     child: InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(8),
-    child: Container(
-      height: 90,
+    child: Builder(
+    builder: (context) => Container(
+      // The photo beside the text, or the text when the phone's text size
+      // makes it taller: a title, two lines of message and the date.
+      height: math.max(
+        90,
+        22 + kuboLineHeight(context, 16, lineHeight: 1.2) + 4 + 2 * kuboLineHeight(context, 12, lineHeight: 1.25) + 2 + kuboLineHeight(context, 10, lineHeight: 1.1),
+      ),
       decoration: BoxDecoration(
         border: Border.all(color: unread ? AppColors.green : AppColors.border, width: unread ? 1.4 : 1),
         borderRadius: BorderRadius.circular(8),
@@ -39,7 +49,7 @@ Widget buildNotificationCard({
                 children: [
                   if (unread) ...[
                     Semantics(
-                      label: 'Unread',
+                      label: tr('Unread'),
                       child: Container(
                         width: 8,
                         height: 8,
@@ -97,6 +107,7 @@ Widget buildNotificationCard({
         ),
       ],
       ),
+    ),
     ),
     ),
   );

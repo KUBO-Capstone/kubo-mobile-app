@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/bagsakan_service.dart';
 import '../../../shared/data/negotiation_service.dart';
@@ -105,8 +106,8 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
         elevation: 0,
         centerTitle: true,
         leading: const KuboBackButton(),
-        title: const Text(
-          'ARRANGE PICKUP',
+        title: Text(
+          tr('ARRANGE PICKUP'),
           style: TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),
       ),
@@ -115,14 +116,14 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
         children: [
           _SummaryCard(offer: offer),
           const SizedBox(height: 20),
-          const _SectionTitle('How will you get it?'),
+          _SectionTitle(tr('How will you get it?')),
           const SizedBox(height: 8),
           if (_allowsMeetup) ...[
             _MethodTile(
               selected: _method == DeliveryMethod.meetup,
               icon: Icons.warehouse_outlined,
-              title: 'Pick up at a bagsakan center',
-              subtitle: 'The farmer drops it at the center; you collect it there.',
+              title: tr('Pick up at a bagsakan center'),
+              subtitle: tr('The farmer drops it at the center; you collect it there.'),
               onTap: () => setState(() => _method = DeliveryMethod.meetup),
             ),
             const SizedBox(height: 8),
@@ -131,21 +132,21 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
             _MethodTile(
               selected: _method == DeliveryMethod.courier,
               icon: Icons.local_shipping_outlined,
-              title: 'Courier Delivery',
-              subtitle: 'The farmer books a courier and shares the tracking number.',
+              title: tr('Courier Delivery'),
+              subtitle: tr('The farmer books a courier and shares the tracking number.'),
               onTap: () => setState(() => _method = DeliveryMethod.courier),
             ),
           if (!_allowsMeetup || !_allowsCourier)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'The farmer only offers ${_allowsMeetup ? 'bagsakan center pickup' : 'courier delivery'} for this listing.',
+                tr('The farmer only offers {delivery} for this listing.', {'delivery': _allowsMeetup ? tr('bagsakan center pickup') : tr('courier delivery')}),
                 style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
             ),
           if (_method == DeliveryMethod.meetup) ...[
             const SizedBox(height: 20),
-            const _SectionTitle('Which center?'),
+            _SectionTitle(tr('Which center?')),
             const SizedBox(height: 8),
             _buildCenterPicker(),
           ],
@@ -166,14 +167,14 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
                     )
                   : Text(
-                      'Place order · PHP ${formatAmount(offer.total)}',
+                      tr('Place order · PHP {total}', {'total': formatAmount(offer.total)}),
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Payment is settled with the farmer at handover. Kubo does not take payments yet.',
+          Text(
+            tr('Payment is settled with the farmer at handover. Kubo does not take payments yet.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.gray, fontSize: 12),
           ),
@@ -195,15 +196,15 @@ class _PlaceOrderPageState extends State<PlaceOrderPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(error, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
-          TextButton(onPressed: _loadCenters, child: const Text('Retry')),
+          TextButton(onPressed: _loadCenters, child: Text(tr('Retry'))),
         ],
       );
     }
     if (_centers.isEmpty) {
       return Text(
         _allowsCourier
-            ? 'No bagsakan centers are set up yet. Choose courier delivery instead.'
-            : 'No bagsakan centers are set up yet. Message the farmer to arrange the handover.',
+            ? tr('No bagsakan centers are set up yet. Choose courier delivery instead.')
+            : tr('No bagsakan centers are set up yet. Message the farmer to arrange the handover.'),
         style: const TextStyle(color: AppColors.gray, fontSize: 12),
       );
     }
@@ -244,14 +245,14 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'from ${offer.sellerName}',
+            tr('from {sellerName}', {'sellerName': offer.sellerName}),
             style: const TextStyle(color: AppColors.gray, fontSize: 12),
           ),
           const SizedBox(height: 10),
-          _Line('Agreed Price', 'PHP ${formatAmount(offer.offeredPrice)} / ${offer.unit}'),
-          _Line('Quantity', '${formatAmount(offer.offeredQuantity)} ${offer.unit}'),
+          _Line(tr('Agreed Price'), 'PHP ${formatAmount(offer.offeredPrice)} / ${offer.unit}'),
+          _Line(tr('Quantity'), '${formatAmount(offer.offeredQuantity)} ${offer.unit}'),
           const Divider(height: 16, color: AppColors.border),
-          _Line('Total', 'PHP ${formatAmount(offer.total)}', bold: true),
+          _Line(tr('Total'), 'PHP ${formatAmount(offer.total)}', bold: true),
         ],
       ),
     );

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Asks before a form with unsaved edits is left. True means discard them.
 Future<bool> confirmDiscardChanges(
   BuildContext context, {
@@ -8,17 +10,17 @@ Future<bool> confirmDiscardChanges(
   final discard = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Discard Changes?'),
-      content: Text(message),
+      title: Text(tr('Discard Changes?')),
+      content: Text(tr(message)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Keep Editing'),
+          child: Text(tr('Keep Editing')),
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-          child: const Text('Discard'),
+          child: Text(tr('Discard')),
         ),
       ],
     ),

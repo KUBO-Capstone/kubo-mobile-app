@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// Amber used for rating stars across the app.
 const Color kuboStarColor = Color(0xFFF5A623);
@@ -17,7 +18,7 @@ class KuboStarRating extends StatelessWidget {
   Widget build(BuildContext context) {
     final rounded = (rating * 2).round() / 2;
     return Semantics(
-      label: '${rating.toStringAsFixed(1)} out of 5 stars',
+      label: tr('{amount} out of 5 stars', {'amount': rating.toStringAsFixed(1)}),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -49,7 +50,7 @@ class KuboRatingLine extends StatelessWidget {
     final value = average;
     final Widget content;
     if (value == null || count == 0) {
-      content = Text('No reviews yet', style: TextStyle(color: AppColors.gray, fontSize: fontSize));
+      content = Text(tr('No reviews yet'), style: TextStyle(color: AppColors.gray, fontSize: fontSize));
     } else {
       content = Row(
         mainAxisSize: MainAxisSize.min,
@@ -61,7 +62,7 @@ class KuboRatingLine extends StatelessWidget {
             style: TextStyle(color: AppColors.black, fontSize: fontSize, fontWeight: FontWeight.w800),
           ),
           Text(
-            ' · $count review${count == 1 ? '' : 's'}',
+            tr(' · {count} review{s}', {'count': count, 's': count == 1 ? '' : 's'}),
             style: TextStyle(color: AppColors.gray, fontSize: fontSize),
           ),
         ],
@@ -95,7 +96,7 @@ class KuboStarRatingInput extends StatelessWidget {
         return Semantics(
           button: true,
           selected: star == value,
-          label: '$star star${star == 1 ? '' : 's'}',
+          label: tr('{star} star{s}', {'star': star, 's': star == 1 ? '' : 's'}),
           child: InkResponse(
             onTap: () => onChanged(star),
             radius: size * 0.6,

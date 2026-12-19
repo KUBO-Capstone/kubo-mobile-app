@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_svg_icon.dart';
+import '../../l10n/l10n.dart';
 
 /// Circular SVG icon button used for compact app-bar actions.
 class KuboIconActionButton extends StatelessWidget {
@@ -99,7 +100,7 @@ class KuboIconActionButton extends StatelessWidget {
       ),
     );
     if (label == null) return button;
-    final unread = badgeCount > 0 ? ', $badgeCount unread' : '';
+    final unread = badgeCount > 0 ? tr(', {badgeCount} unread', {'badgeCount': badgeCount}) : '';
     return Tooltip(
       message: label,
       excludeFromSemantics: true,

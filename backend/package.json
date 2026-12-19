@@ -10,7 +10,6 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:query": "tsx src/scripts/test-query.ts",
     "seed": "tsx src/scripts/seed.ts",
-    "import:market": "tsx src/scripts/import-market.ts",
     "ddb:create-messages": "tsx src/scripts/create-messages-table.ts",
     "migrate:messages": "tsx src/scripts/migrate-messages-to-dynamo.ts",
     "migrate:uploads": "tsx src/scripts/migrate-local-to-s3.ts",

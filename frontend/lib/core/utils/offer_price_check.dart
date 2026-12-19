@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 
 /// How far an offer's price may stray from the asking price or the market
 /// price before the offer form warns. The warning never blocks the offer: it
@@ -38,10 +40,10 @@ String? offerPriceWarning({
   OfferPriceThresholds thresholds = const OfferPriceThresholds(),
 }) {
   if (price == null || price <= 0) return null;
-  final askingLabel = askingIsMine ? 'your asking price' : 'the asking price';
+  final askingLabel = askingIsMine ? tr('your asking price') : tr('the asking price');
   final comparableMarket = marketUnit == null || marketUnit == unit ? market : null;
-  return _compare(price, asking, askingLabel, unit, thresholds, outcome: askingIsMine ? null : 'The seller may decline it.') ??
-      _compare(price, comparableMarket, 'the market price', unit, thresholds);
+  return _compare(price, asking, askingLabel, unit, thresholds, outcome: askingIsMine ? null : tr('The seller may decline it.')) ??
+      _compare(price, comparableMarket, tr('the market price'), unit, thresholds);
 }
 
 String? _compare(
@@ -55,12 +57,12 @@ String? _compare(
   if (reference == null || reference <= 0) return null;
   final change = (price - reference) / reference * 100;
   final percent = change.abs().round();
-  final of = '$label of PHP ${_money(reference)} / $unit';
+  final of = tr('{label} of PHP {reference} / {unit}', {'label': label, 'reference': _money(reference), 'unit': unit});
   if (thresholds.belowPercent > 0 && change < -thresholds.belowPercent) {
-    return 'This is $percent% below $of.${outcome == null ? '' : ' $outcome'}';
+    return tr('This is {percent}% below {of}.{outcome}', {'percent': percent, 'of': of, 'outcome': outcome == null ? '' : ' $outcome'});
   }
   if (thresholds.abovePercent > 0 && change > thresholds.abovePercent) {
-    return 'This is $percent% above $of. Check the amount before sending.';
+    return tr('This is {percent}% above {of}. Check the amount before sending.', {'percent': percent, 'of': of});
   }
   return null;
 }

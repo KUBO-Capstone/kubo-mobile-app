@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
+import '../../../shared/widgets/language_picker.dart';
+import '../../guide/screens/guide_page.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../legal/screens/legal_document_page.dart';
 import '../../legal/services/legal_service.dart';
@@ -130,7 +133,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
       });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Privacy saved.'), duration: Duration(seconds: 2)));
+        ..showSnackBar(SnackBar(content: Text(tr('Privacy saved.')), duration: Duration(seconds: 2)));
       return true;
     } catch (error) {
       if (mounted) {
@@ -154,45 +157,60 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     return KuboResultOnPop<Map<String, dynamic>>(
       result: _latestUser,
       child: Scaffold(
-      appBar: const KuboPageAppBar(title: 'Account Settings'),
+      appBar: KuboPageAppBar(title: tr('Account Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('Account'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
             icon: Icons.person_outline,
-            title: name.isEmpty ? 'Edit Profile' : name,
-            subtitle: 'Update your name, contact number, bio, or photo',
+            title: name.isEmpty ? tr('Edit Profile') : name,
+            subtitle: tr('Update your name, contact number, bio, or photo'),
             onTap: _editProfile,
           ),
           _SettingsTile(
             icon: Icons.email_outlined,
             title: email,
-            subtitle: 'Email address',
+            subtitle: tr('Email address'),
           ),
           const SizedBox(height: 24),
-          const Text('Privacy', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('App'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
-          const Text(
-            'Changes save as soon as you flip a switch. Your listings stay visible in search either way.',
+          _SettingsTile(
+            icon: Icons.translate,
+            title: tr('Language'),
+            subtitle: AppLanguageController.instance.value.label,
+            onTap: () => showLanguageSheet(context),
+          ),
+          _SettingsTile(
+            icon: Icons.help_outline,
+            title: tr('Help and Guide'),
+            subtitle: tr('How selling and buying on Kubo works'),
+            onTap: () => Navigator.of(context).push(GuidePage.route()),
+          ),
+          const SizedBox(height: 24),
+          Text(tr('Privacy'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          const SizedBox(height: 8),
+          Text(
+            tr('Changes save as soon as you flip a switch. Your listings stay visible in search either way.'),
             style: TextStyle(color: AppColors.gray, fontSize: 12),
           ),
           SwitchListTile(
             value: _privacy['public_profile'] ?? true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            title: const Text('Public Profile'),
-            subtitle: const Text(
-              'Off: others see only your name and photo, with a note that your profile is private.',
+            title: Text(tr('Public Profile')),
+            subtitle: Text(
+              tr('Off: others see only your name and photo, with a note that your profile is private.'),
             ),
             onChanged: _savingPrivacy ? null : (value) => _setPrivacy('public_profile', value),
           ),
           // Only matter while the profile is public; greyed out otherwise.
-          for (final (key, title, subtitle) in const [
-            ('show_bio', 'Show Bio', 'Your bio in the About tab.'),
-            ('show_contact_number', 'Show Contact Number', 'Off unless you turn it on. Shows your number in the About tab, so buyers can call or text you.'),
-            ('show_location', 'Show Location', 'Your town or city on your profile. Your street and exact address are never shown.'),
-            ('show_follow_lists', 'Show Followers & Following', 'Who follows you and whom you follow. You can always see your own.'),
+          for (final (key, title, subtitle) in [
+            ('show_bio', tr('Show Bio'), tr('Your bio in the About tab.')),
+            ('show_contact_number', tr('Show Contact Number'), tr('Off unless you turn it on. Shows your number in the About tab, so buyers can call or text you.')),
+            ('show_location', tr('Show Location'), tr('Your town or city on your profile. Your street and exact address are never shown.')),
+            ('show_follow_lists', tr('Show Followers & Following'), tr('Who follows you and whom you follow. You can always see your own.')),
           ])
             SwitchListTile(
               value: _privacy[key] ?? defaultProfilePrivacy[key] ?? true,
@@ -204,12 +222,12 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                   : (value) => _setPrivacy(key, value),
             ),
           const SizedBox(height: 24),
-          const Text('Selling', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('Selling'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
             icon: Icons.local_shipping_outlined,
-            title: 'Pickup & Delivery',
-            subtitle: 'Bagsakan centers and couriers buyers can choose',
+            title: tr('Pickup & Delivery'),
+            subtitle: tr('Bagsakan centers and couriers buyers can choose'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => FulfillmentSettingsPage.profile(userId: int.parse(_user['user_id'].toString())),
@@ -217,12 +235,12 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             ),
           ),
           const SizedBox(height: 24),
-          const Text('Security', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('Security'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
             icon: Icons.lock_outline,
-            title: 'Change Password',
-            subtitle: 'Update your sign-in password',
+            title: tr('Change Password'),
+            subtitle: tr('Update your sign-in password'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ChangePasswordPage(userId: int.parse(_user['user_id'].toString())),
@@ -230,40 +248,40 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             ),
           ),
           const SizedBox(height: 24),
-          const Text('Legal', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('Legal'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
             icon: Icons.description_outlined,
-            title: 'Terms of Service',
-            subtitle: 'The rules for buying and selling on Kubo',
+            title: tr('Terms of Service'),
+            subtitle: tr('The rules for buying and selling on Kubo'),
             onTap: () => LegalDocumentPage.open(context, LegalDoc.terms),
           ),
           _SettingsTile(
             icon: Icons.privacy_tip_outlined,
-            title: 'Privacy Policy',
-            subtitle: 'What we collect, who sees it, and your rights',
+            title: tr('Privacy Policy'),
+            subtitle: tr('What we collect, who sees it, and your rights'),
             onTap: () => LegalDocumentPage.open(context, LegalDoc.privacy),
           ),
           const SizedBox(height: 24),
-          const Text('Session', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
+          Text(tr('Session'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
           _SettingsTile(
             icon: Icons.logout,
-            title: 'Log Out',
-            subtitle: 'End this session on this device',
+            title: tr('Log Out'),
+            subtitle: tr('End this session on this device'),
             onTap: widget.onLogout,
             destructive: true,
           ),
           _SettingsTile(
             icon: Icons.delete_forever_outlined,
-            title: 'Delete Account',
-            subtitle: 'Permanently delete your account and personal information',
+            title: tr('Delete Account'),
+            subtitle: tr('Permanently delete your account and personal information'),
             onTap: () => confirmAndDeleteAccount(context),
             destructive: true,
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Your account settings are protected by your sign-in session. Contact support before changing account ownership or email details.',
+          Text(
+            tr('Your account settings are protected by your sign-in session. Contact support before changing account ownership or email details.'),
             style: TextStyle(color: AppColors.gray, fontSize: 13, height: 1.4),
           ),
         ],

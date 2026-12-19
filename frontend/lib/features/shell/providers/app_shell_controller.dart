@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../listing/screens/create_listing_page.dart';
@@ -110,7 +111,7 @@ class AppShellController extends ChangeNotifier {
   /// something was posted.
   Future<SyntheticListingRecord?> createListing(BuildContext context) async {
     // An account made with Google has no contact number or address yet.
-    if (!ensureProfileComplete(context, toDo: 'create a listing')) return null;
+    if (!ensureProfileComplete(context, toDo: tr('create a listing'))) return null;
     final created = await Navigator.of(context, rootNavigator: true).push<SyntheticListingRecord>(
       // A regular page, not a full-screen dialog, so it has the same back
       // arrow and iOS edge swipe as every other screen.

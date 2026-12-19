@@ -1,12 +1,11 @@
 import 'dotenv/config'; // must stay first: database/pg reads PG* when imported
 import { PoolClient } from 'pg';
 import { pool, withTransaction } from '#database/pg';
-import { seedMarketWatch } from './seed-market';
 
 // Reference data the app needs before anyone signs up: the bagsakan centers
-// buyers pick up from and the Market Watch prices. There are no demo
-// accounts or listings; people register through the app and farmers post
-// their own listings.
+// buyers pick up from. There are no demo accounts, listings or market prices;
+// people register through the app, farmers post their own listings, and prices
+// come from the kubo-market-price service.
 
 type SeedCenter = {
     name: string;
@@ -44,7 +43,7 @@ async function seedCenter(client: PoolClient, center: SeedCenter): Promise<numbe
     return created.center_id;
 }
 
-/** Bagsakan centers and Market Watch reference prices. Idempotent. */
+/** Bagsakan centers. Idempotent. */
 export async function seed(): Promise<void> {
     const centerIds = await withTransaction(async (client) => {
         const ids: number[] = [];
@@ -52,7 +51,6 @@ export async function seed(): Promise<void> {
         return ids;
     });
     console.log('Seeded bagsakan centers:', centerIds);
-    console.log('Seeded Market Watch reference prices:', await seedMarketWatch());
 }
 
 if (require.main === module) {

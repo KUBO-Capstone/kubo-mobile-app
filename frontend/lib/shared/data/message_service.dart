@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/utils/media_files.dart' show uploadContentType;
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import 'negotiation_service.dart';
 import 'order_service.dart';
@@ -72,7 +73,7 @@ class MessageRecord {
       id: json['message_id'].toString(),
       conversationId: (json['conversation_id'] as num).toInt(),
       senderId: (json['sender_id'] as num).toInt(),
-      senderName: json['sender_name']?.toString() ?? 'User',
+      senderName: json['sender_name']?.toString() ?? tr('User'),
       content: json['content']?.toString() ?? '',
       type: MessageType.parse(json['message_type']?.toString()),
       sentAt: DateTime.tryParse(json['sent_at']?.toString() ?? ''),
@@ -182,10 +183,10 @@ class ConversationRecord {
       id: (json['conversation_id'] as num).toInt(),
       buyerId: (json['buyer_id'] as num).toInt(),
       sellerId: (json['seller_id'] as num).toInt(),
-      buyerName: json['buyer_name']?.toString() ?? 'Buyer',
-      sellerName: json['seller_name']?.toString() ?? 'Seller',
+      buyerName: json['buyer_name']?.toString() ?? tr('Buyer'),
+      sellerName: json['seller_name']?.toString() ?? tr('Seller'),
       productId: (json['product_id'] as num).toInt(),
-      cropName: json['crop_name']?.toString() ?? 'Listing',
+      cropName: json['crop_name']?.toString() ?? tr('Listing'),
       basePrice: (json['base_price'] as num?)?.toDouble() ?? 0,
       unit: json['unit_measurement']?.toString() ?? '',
       productStatus: json['product_status']?.toString() ?? 'available',

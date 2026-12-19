@@ -136,7 +136,7 @@ void main() {
       AuthService.currentUser = <String, dynamic>{'user_id': 7};
       await tester.pump();
       expect(find.byType(KuboImage), findsNothing);
-      expect(find.byType(AppSvgIcon), findsNWidgets(5));
+      expect(find.byType(AppSvgIcon), findsNWidgets(4));
     });
   });
 }

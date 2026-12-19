@@ -32,32 +32,34 @@ class KuboViewToggleButton extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppSvgIcon(assetPath: assetPath, size: 15, color: color),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+      // The underline is as wide as the label.
+      child: IntrinsicWidth(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppSvgIcon(assetPath: assetPath, size: 15, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Container(
-            width: 80,
-            height: 2,
-            color: selected ? AppColors.green : Colors.transparent,
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 2),
+            Container(
+              height: 2,
+              color: selected ? AppColors.green : Colors.transparent,
+            ),
+          ],
+        ),
       ),
     );
   }

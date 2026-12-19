@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The server names this channel too: backend/src/services/push.service.ts. -->
+    <string name="updates_channel_id" translatable="false">kubo_updates</string>
+    <string name="updates_channel_name">Messages, offers and orders</string>
+</resources>

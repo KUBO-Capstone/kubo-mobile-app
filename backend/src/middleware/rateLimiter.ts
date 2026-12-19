@@ -126,6 +126,31 @@ export const passwordChangeLimiter = limiter('Too many wrong passwords. Please w
     keyGenerator: (req) => `user:${req.authUserId}`,
 });
 
+const TOO_MANY_RESETS = 'Too many password reset attempts. Please wait an hour and try again.';
+
+/** Asking for a reset code, per email: each one sends an email and gives 5 more guesses at a code. */
+export const resetRequestAccountLimiter = limiter(TOO_MANY_RESETS, {
+    windowMs: 60 * MINUTE,
+    limit: configured('RESET_PER_ACCOUNT', 5),
+    skip: (req) => typeof req.body?.email !== 'string' || req.body.email.trim() === '',
+    keyGenerator: (req) => `email:${(req.body.email as string).trim().toLowerCase()}`,
+});
+
+/** The same from one IP, for many emails. */
+export const resetRequestIpLimiter = limiter(TOO_MANY_RESETS, {
+    windowMs: 60 * MINUTE,
+    limit: configured('RESET_PER_IP', 30),
+    keyGenerator: clientIp,
+});
+
+/** Typing reset codes back, per IP. Only wrong ones count; each code takes 5 tries of its own. */
+export const resetConfirmLimiter = limiter(TOO_MANY_RESETS, {
+    windowMs: 60 * MINUTE,
+    limit: configured('RESET_CONFIRM_PER_IP', 60),
+    skipSuccessfulRequests: true,
+    keyGenerator: clientIp,
+});
+
 /** Photo and video uploads: each one holds memory and goes to S3. Mounted behind requireAuth. */
 export const uploadLimiter = limiter('Too many uploads. Please wait a while and try again.', {
     windowMs: 60 * MINUTE,

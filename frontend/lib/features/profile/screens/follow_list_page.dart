@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_avatar.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
@@ -65,8 +66,8 @@ class _FollowListPageState extends State<FollowListPage> {
               dividerColor: AppColors.border,
               labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               tabs: [
-                Tab(text: tabLabel('Followers', followersCount)),
-                Tab(text: tabLabel('Following', followingCount)),
+                Tab(text: tabLabel(tr('Followers'), followersCount)),
+                Tab(text: tabLabel(tr('Following'), followingCount)),
               ],
             ),
             Expanded(
@@ -167,7 +168,7 @@ class _FollowListViewState extends State<_FollowListView> with AutomaticKeepAliv
       child: entries == null || entries.isEmpty
           ? _message(
               _error ??
-                  (widget.kind == FollowListKind.followers ? 'No followers yet.' : 'Not following anyone yet.'),
+                  (widget.kind == FollowListKind.followers ? tr('No followers yet.') : tr('Not following anyone yet.')),
             )
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -191,7 +192,7 @@ class _FollowListViewState extends State<_FollowListView> with AutomaticKeepAliv
                     style: const TextStyle(color: AppColors.black, fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   subtitle: entry.isFollowing
-                      ? const Text('Following', style: TextStyle(color: AppColors.green, fontSize: 12))
+                      ? Text(tr('Following'), style: TextStyle(color: AppColors.green, fontSize: 12))
                       : null,
                   trailing: const Icon(Icons.chevron_right, color: AppColors.gray),
                   onTap: () => _openProfile(entry),

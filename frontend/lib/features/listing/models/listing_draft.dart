@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/synthetic_records.dart';
@@ -111,28 +112,28 @@ class ListingDraft {
   /// live listing can be brought down to nothing left.
   Map<DraftField, String> validate({bool allowZeroQuantity = false}) {
     final errors = <DraftField, String>{};
-    if (photos.isEmpty) errors[DraftField.photos] = 'Please add at least one photo.';
-    if (category == null) errors[DraftField.category] = 'Please choose a category.';
-    if (title.text.trim().isEmpty) errors[DraftField.title] = 'Please enter a listing title.';
+    if (photos.isEmpty) errors[DraftField.photos] = tr('Please add at least one photo.');
+    if (category == null) errors[DraftField.category] = tr('Please choose a category.');
+    if (title.text.trim().isEmpty) errors[DraftField.title] = tr('Please enter a listing title.');
 
     final priceValue = double.tryParse(price.text.trim());
     if (price.text.trim().isEmpty) {
-      errors[DraftField.price] = 'Please enter a price.';
+      errors[DraftField.price] = tr('Please enter a price.');
     } else if (priceValue == null || priceValue <= 0) {
-      errors[DraftField.price] = 'Enter a price above zero.';
+      errors[DraftField.price] = tr('Enter a price above zero.');
     }
 
     final quantityValue = double.tryParse(quantity.text.trim());
     if (quantity.text.trim().isEmpty) {
-      errors[DraftField.quantity] = 'Please enter how much you have to sell.';
+      errors[DraftField.quantity] = tr('Please enter how much you have to sell.');
     } else if (quantityValue == null || quantityValue < 0 || (!allowZeroQuantity && quantityValue == 0)) {
-      errors[DraftField.quantity] = 'Enter a quantity above zero.';
+      errors[DraftField.quantity] = tr('Enter a quantity above zero.');
     }
 
     if (isPreorder && harvestDate == null) {
-      errors[DraftField.harvestDate] = 'Please pick the expected harvest date.';
+      errors[DraftField.harvestDate] = tr('Please pick the expected harvest date.');
     }
-    if (!allowsMeetup && !allowsDelivery) errors[DraftField.dealMethod] = 'Please choose a deal method';
+    if (!allowsMeetup && !allowsDelivery) errors[DraftField.dealMethod] = tr('Please choose a deal method');
     return errors;
   }
 

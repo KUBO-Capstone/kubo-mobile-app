@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 
 /// Shared plumbing for the API clients: one timeout, one "server unreachable"
 /// message, and one place that turns a non-2xx body into an [Exception] carrying
@@ -101,9 +102,7 @@ String? resolveMediaUrl(String? path) {
 }
 
 String get unreachableServerMessage =>
-    'Cannot reach the Kubo server at ${ApiConfig.baseUrl}. Check that the '
-    'backend is running (`npm run dev` in backend/) and, on a physical phone, '
-    'that API_BASE_URL points at the LAN IP of this machine.';
+    tr('Cannot reach the Kubo server at {baseUrl}. Check that the ' 'backend is running (`npm run dev` in backend/) and, on a physical phone, ' 'that API_BASE_URL points at the LAN IP of this machine.', {'baseUrl': ApiConfig.baseUrl});
 
 Future<http.Response> sendRequest(
   Future<http.Response> Function() send, {
@@ -154,11 +153,11 @@ class _ProgressRequest extends http.BaseRequest {
 /// Throws with the backend's `message` for any non-2xx response.
 void checkResponse(http.Response response) {
   if (response.statusCode >= 200 && response.statusCode < 300) return;
-  String message = 'Request failed (${response.statusCode})';
+  String message = tr('Request failed ({statusCode})', {'statusCode': response.statusCode});
   try {
     final body = jsonDecode(response.body);
     if (body is Map<String, dynamic> && body['message'] is String) {
-      message = body['message'] as String;
+      message = trServer(body['message'] as String);
     }
   } on FormatException {
     // Non-JSON error page; keep the status-code message.

@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// How every map in the app answers touch: drag to pan, pinch, double-tap or
 /// scroll to zoom, and nothing else. The map never rotates, so north stays
@@ -243,13 +244,13 @@ class _KuboMapZoomControlsState extends State<KuboMapZoomControls> with SingleTi
           children: [
             KuboMapButton(
               icon: Icons.add,
-              tooltip: 'Zoom in',
+              tooltip: tr('Zoom in'),
               onTap: zoom != null && zoom >= kuboMapMaxZoom - 0.01 ? null : () => _zoomBy(1),
             ),
             const SizedBox(height: 8),
             KuboMapButton(
               icon: Icons.remove,
-              tooltip: 'Zoom out',
+              tooltip: tr('Zoom out'),
               onTap: zoom != null && zoom <= minZoom + 0.01 ? null : () => _zoomBy(-1),
             ),
           ],

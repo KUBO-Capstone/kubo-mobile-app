@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 import '../../../shared/widgets/kubo_video.dart';
 
@@ -83,7 +84,7 @@ class ReviewCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      ReviewTags.labelOf(tag),
+                      tr(ReviewTags.labelOf(tag)),
                       style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -181,8 +182,8 @@ class _ReviewPhotosState extends State<_ReviewPhotos> {
             ? KuboVideoTile(source: photos[index], width: _size, height: _size)
             : Semantics(
           button: true,
-          label: 'Review photo ${index + 1} of ${photos.length}',
-          onTapHint: 'view full screen',
+          label: tr('Review photo {index} of {photos}', {'index': index + 1, 'photos': photos.length}),
+          onTapHint: tr('view full screen'),
           excludeSemantics: true,
           child: KuboPressable(
             onTap: () => _open(index, decodeWidth),
@@ -245,7 +246,7 @@ class _RoleChip extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: Text(
-        role == ReviewerRole.buyer ? 'Buyer' : 'Seller',
+        role == ReviewerRole.buyer ? tr('Buyer') : tr('Seller'),
         style: const TextStyle(color: AppColors.gray, fontSize: 10, fontWeight: FontWeight.w700),
       ),
     );

@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_config.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/api_request.dart';
 import '../../../shared/data/chat_socket.dart';
+import '../../../shared/data/push_notifications.dart';
 import '../../../shared/data/session_store.dart';
 import 'google_auth.dart';
 
@@ -95,8 +97,8 @@ class AuthService {
     final user = currentUser;
     if (user == null) return const <String>[];
     return <String>[
-      if ((user['contact_number']?.toString().trim() ?? '').isEmpty) 'contact number',
-      if (user['preferred_address_id'] == null) 'address',
+      if ((user['contact_number']?.toString().trim() ?? '').isEmpty) tr('contact number'),
+      if (user['preferred_address_id'] == null) tr('address'),
     ];
   }
 
@@ -118,6 +120,8 @@ class AuthService {
     _refreshedAt = DateTime.now();
     // The server closed this device's chat socket along with every other.
     ChatSocket.connect(token);
+    // It forgot every phone to notify, too.
+    unawaited(PushNotifications.sync());
     _save();
   }
 
@@ -128,6 +132,7 @@ class AuthService {
   static Future<void> logout() async {
     // Everything up to the first await happens at once, so callers that do
     // not wait are signed out in memory straight away.
+    final ended = ApiSession.token;
     currentUser = null;
     ApiSession.token = null;
     _refreshedAt = null;
@@ -136,6 +141,7 @@ class AuthService {
     // Not waited for, and harmless for an email account: the next "Continue
     // with Google" shows the account picker instead of reusing this account.
     unawaited(GoogleAuth.signOut());
+    unawaited(PushNotifications.signOut(ended));
     try {
       await store.clear();
     } catch (error) {
@@ -224,7 +230,10 @@ class AuthService {
     ApiSession.token = token;
     currentUser = sameUser ? {...previous, ...user} : user;
     _refreshedAt = DateTime.now();
-    if (token != null) ChatSocket.connect(token);
+    if (token != null) {
+      ChatSocket.connect(token);
+      unawaited(PushNotifications.sync());
+    }
     _save();
     return user;
   }
@@ -267,6 +276,29 @@ class AuthService {
     return _signIn(() => _post('/auth/login', {
       'email': email,
       'password': password,
+    }));
+  }
+
+  /// Emails a code for [resetPassword]. Answers the same whether or not
+  /// [email] has an account.
+  Future<void> requestPasswordReset(String email) async {
+    checkResponse(await _post('/auth/password-reset', {
+      'email': email,
+      'language': AppLanguageController.instance.value.code,
+    }));
+  }
+
+  /// Sets a new password with the emailed [code], and signs in with it like
+  /// [login]. Every other device is signed out.
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    return _signIn(() => _post('/auth/password-reset/confirm', {
+      'email': email,
+      'code': code,
+      'new_password': newPassword,
     }));
   }
 

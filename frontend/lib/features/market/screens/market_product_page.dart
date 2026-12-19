@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/data/market_service.dart';
 import '../providers/market_product_controller.dart';
@@ -10,8 +11,8 @@ import '../widgets/market_summary_card.dart';
 import '../widgets/region_markets_sheet.dart';
 import '../widgets/market_view_pill.dart';
 
-/// One product's price per area (PPA 3–6): a summary card and a region /
-/// province table in Dashboard view, or pins with a region picker in Map view.
+/// One product's price per area (PPA 3–6): a summary card and a region
+/// table in Dashboard view, or pins with a region picker in Map view.
 class MarketProductPage extends StatefulWidget {
   const MarketProductPage({super.key, required this.productId, required this.productName});
 
@@ -28,6 +29,13 @@ class MarketProductPage extends StatefulWidget {
 
 class _MarketProductPageState extends State<MarketProductPage> {
   late final MarketProductController _controller;
+
+  /// The map's price card is minimized. Kept while other pins are picked:
+  /// it was minimized to see the map, and that has not changed.
+  bool _mapCardCollapsed = false;
+
+  /// The map's region and province dropdowns are hidden, for the same reason.
+  bool _mapFiltersCollapsed = false;
 
   @override
   void initState() {
@@ -72,25 +80,20 @@ class _MarketProductPageState extends State<MarketProductPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Row(
                     children: [
-                      // The wireframe keeps the search box here with the
-                      // product name in it; tapping it goes back to search.
                       Expanded(
-                        child: _SearchEcho(
-                          text: product?.name ?? widget.productName,
-                          onTap: () => Navigator.of(context).pop(),
+                        child: MarketViewPill(
+                          label: tr('Dashboard'),
+                          selected: !isMap,
+                          onTap: () => _controller.showView(MarketDetailView.dashboard),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      MarketViewPill(
-                        label: 'Dashboard',
-                        selected: !isMap,
-                        onTap: () => _controller.showView(MarketDetailView.dashboard),
-                      ),
-                      const SizedBox(width: 6),
-                      MarketViewPill(
-                        label: 'Map',
-                        selected: isMap,
-                        onTap: () => _controller.showView(MarketDetailView.map),
+                      Expanded(
+                        child: MarketViewPill(
+                          label: tr('Map'),
+                          selected: isMap,
+                          onTap: () => _controller.showView(MarketDetailView.map),
+                        ),
                       ),
                     ],
                   ),
@@ -116,8 +119,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(error ?? 'No data for this product.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
-              TextButton(onPressed: _controller.load, child: const Text('Retry')),
+              Text(error ?? tr('No data for this product.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
+              TextButton(onPressed: _controller.load, child: Text(tr('Retry'))),
             ],
           ),
         ),
@@ -127,6 +130,8 @@ class _MarketProductPageState extends State<MarketProductPage> {
   }
 
   Widget _buildDashboard(MarketProductDetail product) {
+    // A region OpenSTAT has no figure for shows DA's, marked.
+    bool isFilledIn(MarketAreaPrice area) => product.isMonthly && !area.isMonthly;
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
@@ -136,20 +141,20 @@ class _MarketProductPageState extends State<MarketProductPage> {
           child: MarketSummaryCard(product: product),
         ),
         const SizedBox(height: 8),
-        const MarketTableHeader(labels: ['Region', 'Markets', 'Avg. Price (Php)', 'Unit', '+/-']),
+        MarketTableHeader(labels: [tr('Region'), tr('Markets'), tr('Avg. Price (Php)'), tr('Unit'), '+/-']),
         const Divider(height: 1, color: AppColors.border),
         if (product.areas.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24),
-            child: Text('No area prices recorded yet.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
+            child: Text(tr('No area prices recorded yet.'), textAlign: TextAlign.center, style: TextStyle(color: AppColors.gray)),
           ),
-        // One row per region: the average across its monitored markets, and
-        // how many markets that is. Tapping the count lists those markets.
+        // One row per region: its price, and how many markets DA monitors
+        // there. Tapping the count lists those markets.
         for (final area in product.areas)
           MarketTableRow(
-            leading: area.region,
-            secondary: '${area.sampleSize} ${area.sampleSize == 1 ? 'market' : 'markets'}',
-            onSecondaryTap: () => showRegionMarketsSheet(context, product: product, region: area),
+            leading: isFilledIn(area) ? '${area.region} *' : area.region,
+            secondary: area.sampleSize == 0 ? '—' : '${area.sampleSize} ${area.sampleSize == 1 ? tr('market') : tr('markets')}',
+            onSecondaryTap: area.sampleSize == 0 ? null : () => showRegionMarketsSheet(context, product: product, region: area),
             price: area.avgPrice,
             unit: area.unit,
             changePct: area.changePct,
@@ -158,8 +163,9 @@ class _MarketProductPageState extends State<MarketProductPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              '+/- compares with the same region a week earlier. Regions record on different days; '
-              'each row shows its own latest date on the map.',
+              product.isMonthly
+                  ? tr('Prices are PSA OpenSTAT monthly {priceType} averages; +/- compares with the month before. ' 'Markets are from DA Bantay Presyo, with their own daily prices.' '{earlier}', {'priceType': tr(product.priceType), 'earlier': product.areas.any(isFilledIn) ? tr('\n* No OpenSTAT price for this region: the average of its DA markets, +/- vs a week earlier.') : ''})
+                  : tr('+/- compares with the same region a week earlier. Regions record on different days; ' 'each row shows its own latest date on the map.'),
               style: const TextStyle(color: AppColors.gray, fontSize: 10, height: 1.4),
             ),
           ),
@@ -174,48 +180,22 @@ class _MarketProductPageState extends State<MarketProductPage> {
       regionNames: product.regionNames,
       selectedRegionName: _controller.selectedRegionName,
       selectedArea: selected,
+      note: _controller.mapNote,
       onRegionChanged: _controller.selectRegion,
+      provinces: _controller.provinces,
+      selectedProvinceCode: _controller.selectedProvinceCode,
+      onProvinceChanged: _controller.selectProvince,
+      filtersCollapsed: _mapFiltersCollapsed,
+      onFiltersCollapsedChanged: (collapsed) => setState(() => _mapFiltersCollapsed = collapsed),
       onAreaSelected: _controller.selectArea,
-      infoCard: selected == null ? null : MarketSummaryCard(product: product, area: selected),
-    );
-  }
-}
-
-/// Read-only search box echoing the product name, as in PPA 3–6.
-class _SearchEcho extends StatelessWidget {
-  const _SearchEcho({required this.text, required this.onTap});
-
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Ink(
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.softBackground,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, size: 18, color: AppColors.gray),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.black, fontSize: 13),
-              ),
+      infoCard: selected == null
+          ? null
+          : MarketSummaryCard(
+              product: product,
+              area: selected,
+              collapsed: _mapCardCollapsed,
+              onCollapsedChanged: (collapsed) => setState(() => _mapCardCollapsed = collapsed),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

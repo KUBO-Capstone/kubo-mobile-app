@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/chat_socket.dart';
 import '../../../shared/data/message_service.dart';
 import '../../login/services/auth_service.dart';
@@ -36,7 +37,7 @@ class MessagesController extends ChangeNotifier {
     final id = userId;
     if (id == null) {
       if (silent) return;
-      errorMessage = 'Log in to see your messages.';
+      errorMessage = tr('Log in to see your messages.');
       notifyListeners();
       return;
     }

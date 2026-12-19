@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 import 'kubo_listing_card.dart';
 
 const Color _skeletonColor = Color(0xFFEFECE6);
@@ -73,19 +74,19 @@ class _ListingGridSkeletonState extends State<ListingGridSkeleton> with SingleTi
       return SliverFadeTransition(
         opacity: _pulse,
         sliver: SliverGrid(
-          gridDelegate: kuboListingGridDelegate,
+          gridDelegate: kuboListingGridDelegate(context),
           delegate: SliverChildBuilderDelegate(_card, childCount: widget.itemCount),
         ),
       );
     }
     return Semantics(
-      label: 'Loading listings',
+      label: tr('Loading listings'),
       child: FadeTransition(
         opacity: _pulse,
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: kuboListingGridDelegate,
+          gridDelegate: kuboListingGridDelegate(context),
           itemCount: widget.itemCount,
           itemBuilder: _card,
         ),
@@ -158,7 +159,7 @@ class _ListRowsSkeletonState extends State<ListRowsSkeleton> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Loading',
+      label: tr('Loading'),
       child: FadeTransition(
         opacity: _pulse,
         child: ExcludeSemantics(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// One row of the list that follows the text as it is typed: an icon saying
 /// what kind of suggestion it is, the suggestion with the typed part set
@@ -36,7 +37,7 @@ class SearchSuggestionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: semanticLabel ?? 'Search for $text',
+      label: semanticLabel ?? tr('Search for {text}', {'text': text}),
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(

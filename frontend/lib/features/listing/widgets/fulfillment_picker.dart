@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/fulfillment_service.dart';
 import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/order_service.dart';
@@ -69,7 +70,7 @@ class FulfillmentPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Label('How will it change hands?', error: error != null),
+        _Label(tr('How will it change hands?'), error: error != null),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -77,7 +78,7 @@ class FulfillmentPicker extends StatelessWidget {
               Expanded(
                 child: _MethodChoice(
                   icon: Icons.warehouse_outlined,
-                  label: 'Pickup',
+                  label: tr('Pickup'),
                   selected: method == DeliveryMethod.meetup,
                   error: missingMethod,
                   onTap: enabled ? () => _chooseMethod(DeliveryMethod.meetup) : null,
@@ -88,7 +89,7 @@ class FulfillmentPicker extends StatelessWidget {
               Expanded(
                 child: _MethodChoice(
                   icon: Icons.local_shipping_outlined,
-                  label: 'Courier Delivery',
+                  label: tr('Courier Delivery'),
                   selected: method == DeliveryMethod.courier,
                   error: missingMethod,
                   onTap: enabled ? () => _chooseMethod(DeliveryMethod.courier) : null,
@@ -162,11 +163,11 @@ class FulfillmentPicker extends StatelessWidget {
     final entries = [...reach.centers]
       ..sort((a, b) => (b.supported ? 1 : 0) - (a.supported ? 1 : 0));
     if (entries.isEmpty) {
-      return const [_Note('No bagsakan centers are set up yet. Choose courier delivery instead.')];
+      return [_Note(tr('No bagsakan centers are set up yet. Choose courier delivery instead.'))];
     }
     return [
       if (_isBuyer && reach.configuredCenters)
-        const _Note('Showing the centers this seller drops off at.'),
+        _Note(tr('Showing the centers this seller drops off at.')),
       for (final entry in entries)
         _OptionTile(
           icon: Icons.location_on_outlined,
@@ -178,8 +179,8 @@ class FulfillmentPicker extends StatelessWidget {
           unavailableNote: entry.supported
               ? null
               : _isBuyer
-                  ? "Not serviceable in seller's area"
-                  : 'Outside your usual centers',
+                  ? tr("Not serviceable in seller's area")
+                  : tr('Outside your usual centers'),
           onTap: !enabled || (!entry.supported && _isBuyer)
               ? null
               : () => onChanged(OfferFulfillment.pickup(centerId: int.parse(entry.center.id), centerName: entry.center.name)),
@@ -200,7 +201,7 @@ class FulfillmentPicker extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Pickup from ${reach.originLabel}',
+                  tr('Pickup from {originLabel}', {'originLabel': reach.originLabel}),
                   style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -217,8 +218,8 @@ class FulfillmentPicker extends StatelessWidget {
           unavailableNote: entry.supported
               ? null
               : _isBuyer
-                  ? "Not serviceable in seller's area"
-                  : 'Not one you usually book',
+                  ? tr("Not serviceable in seller's area")
+                  : tr('Not one you usually book'),
           onTap: !enabled || (!entry.supported && _isBuyer) ? null : () => onChanged(OfferFulfillment.courier(courierName: entry.name)),
         ),
     ];
@@ -228,9 +229,9 @@ class FulfillmentPicker extends StatelessWidget {
 /// What is still missing from [value] before an offer can be sent, worded
 /// for the red line under the picker; null when it is complete.
 String? fulfillmentError(OfferFulfillment? value) {
-  if (value == null) return 'Please select a pickup or delivery option.';
+  if (value == null) return tr('Please select a pickup or delivery option.');
   if (isCompleteFulfillment(value)) return null;
-  return value.isPickup ? 'Please select a bagsakan center for pickup.' : 'Please select a courier.';
+  return value.isPickup ? tr('Please select a bagsakan center for pickup.') : tr('Please select a courier.');
 }
 
 /// Whether [value] names a real center or courier, not just a method.

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/widgets/kubo_image.dart';
+import '../../../shared/widgets/kubo_photo_grid.dart';
 
 /// Grid card for one popular search: the cover photo of a listing that
 /// matches it, and the words it searches for.
@@ -12,6 +14,10 @@ class SearchSuggestionCard extends StatelessWidget {
     required this.suggestion,
     required this.onTap,
   });
+
+  /// Height of the border and the label under the photo.
+  static double textHeight(BuildContext context) =>
+      2 + 6 + kuboLineHeight(context, 13) + 1 + kuboLineHeight(context, 11) + 8;
 
   /// Data used to render the suggestion tile.
   final ListingSuggestion suggestion;
@@ -26,7 +32,7 @@ class SearchSuggestionCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Search for ${suggestion.text}',
+      label: tr('Search for {text}', {'text': suggestion.text}),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -73,7 +79,7 @@ class SearchSuggestionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      '$count listing${count == 1 ? '' : 's'}',
+                      tr('{count} listing{s}', {'count': count, 's': count == 1 ? '' : 's'}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,

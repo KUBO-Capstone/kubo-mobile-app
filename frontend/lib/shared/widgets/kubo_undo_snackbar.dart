@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
+
 /// How long an Undo stays on screen.
 const Duration kuboUndoDuration = Duration(seconds: 5);
 
@@ -38,7 +40,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndoSnackBarOn(
       persist: false,
       // Run once the action has hidden this snackbar, so a message [onUndo]
       // shows (say, that the photo could not go back) is not hidden with it.
-      action: SnackBarAction(label: 'Undo', onPressed: () => scheduleMicrotask(onUndo)),
+      action: SnackBarAction(label: tr('Undo'), onPressed: () => scheduleMicrotask(onUndo)),
     ),
   );
 }

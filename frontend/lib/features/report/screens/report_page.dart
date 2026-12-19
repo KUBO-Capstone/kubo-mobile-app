@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../providers/report_provider.dart';
 
 class ReportPage extends StatefulWidget {
@@ -39,7 +40,7 @@ class _ReportPageState extends State<ReportPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Report submitted successfully.')),
+        SnackBar(content: Text(tr('Report submitted successfully.'))),
       );
       Navigator.of(context).pop();
     } catch (error) {
@@ -61,8 +62,8 @@ class _ReportPageState extends State<ReportPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'REPORT',
+        title: Text(
+          tr('REPORT'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 14,
@@ -77,13 +78,13 @@ class _ReportPageState extends State<ReportPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
             children: [
-              const Text(
-                'Help us improve Kubo',
+              Text(
+                tr('Help us improve Kubo'),
                 style: TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Share feedback or tell us about a problem.',
+              Text(
+                tr('Share feedback or tell us about a problem.'),
                 style: TextStyle(color: AppColors.gray, fontSize: 14),
               ),
               const SizedBox(height: 20),
@@ -91,24 +92,24 @@ class _ReportPageState extends State<ReportPage> {
                 controller: _subjectController,
                 maxLength: 120,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Subject',
-                  hintText: 'What is this report about?',
+                decoration: InputDecoration(
+                  labelText: tr('Subject'),
+                  hintText: tr('What is this report about?'),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => value == null || value.trim().isEmpty ? 'Enter a subject' : null,
+                validator: (value) => value == null || value.trim().isEmpty ? tr('Enter a subject') : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: _category,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
+                decoration: InputDecoration(
+                  labelText: tr('Category'),
                   border: OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'feedback', child: Text('Feedback')),
-                  DropdownMenuItem(value: 'bug', child: Text('Bug Report')),
-                  DropdownMenuItem(value: 'other', child: Text('Other')),
+                items: [
+                  DropdownMenuItem(value: 'feedback', child: Text(tr('Feedback'))),
+                  DropdownMenuItem(value: 'bug', child: Text(tr('Bug Report'))),
+                  DropdownMenuItem(value: 'other', child: Text(tr('Other'))),
                 ],
                 onChanged: _isSubmitting ? null : (value) => setState(() => _category = value ?? 'feedback'),
               ),
@@ -118,13 +119,13 @@ class _ReportPageState extends State<ReportPage> {
                 maxLength: 2000,
                 maxLines: 7,
                 textInputAction: TextInputAction.newline,
-                decoration: const InputDecoration(
-                  labelText: 'Message',
-                  hintText: 'Describe your feedback or issue',
+                decoration: InputDecoration(
+                  labelText: tr('Message'),
+                  hintText: tr('Describe your feedback or issue'),
                   alignLabelWithHint: true,
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => value == null || value.trim().isEmpty ? 'Enter a message' : null,
+                validator: (value) => value == null || value.trim().isEmpty ? tr('Enter a message') : null,
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -139,7 +140,7 @@ class _ReportPageState extends State<ReportPage> {
                   ),
                   child: _isSubmitting
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                      : const Text('Submit Report', style: TextStyle(fontWeight: FontWeight.w700)),
+                      : Text(tr('Submit Report'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
             ],

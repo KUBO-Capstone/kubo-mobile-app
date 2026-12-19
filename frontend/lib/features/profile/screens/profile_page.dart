@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_bottom_navigation_bar.dart';
@@ -226,10 +227,10 @@ class _ProfilePageState extends State<ProfilePage> {
       SnackBar(
         content: Text(
           outcome.removed
-              ? 'Listing removed.'
+              ? tr('Listing removed.')
               : outcome.listing!.isSoldOut
-                  ? 'Marked as sold out.'
-                  : 'Listing updated.',
+                  ? tr('Marked as sold out.')
+                  : tr('Listing updated.'),
         ),
       ),
     );
@@ -254,11 +255,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final userId = _profileUserId;
     if (userId == null) return;
     final shareText = [
-      '${profile.displayName} on Kubo',
+      tr('{displayName} on Kubo', {'displayName': profile.displayName}),
       if (profile.about.isNotEmpty) profile.about,
-      'View this profile: https://kubo.app/profile/$userId',
+      tr('View this profile: https://kubo.app/profile/{userId}', {'userId': userId}),
     ].join('\n\n');
-    await Share.share(shareText, subject: '${profile.displayName} on Kubo');
+    await Share.share(shareText, subject: tr('{displayName} on Kubo', {'displayName': profile.displayName}));
   }
 
   /// The kebab menu at the top right: Share, and Report on anyone else's
@@ -267,11 +268,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final userId = _profileUserId;
     if (userId == null) return const [];
     return [
-      KuboMenuAction(icon: Icons.share_outlined, label: 'Share', onSelected: _openShare),
+      KuboMenuAction(icon: Icons.share_outlined, label: tr('Share'), onSelected: _openShare),
       if (!widget.isOwnProfile)
         KuboMenuAction(
           icon: Icons.flag_outlined,
-          label: 'Report This Profile',
+          label: tr('Report This Profile'),
           isWarning: true,
           onSelected: () => ReportTargetPage.open(
             context,
@@ -309,9 +310,9 @@ class _ProfilePageState extends State<ProfilePage> {
     if (userId == null) return;
     final profile = _controller.profile;
     if (!_controller.isViewingOwnAccount && profile.hidesFollowLists) {
-      await _showUnavailable(
-        title: 'List not available',
-        message: '${profile.displayName} turned off their ${kind.name} list.',
+      _showUnavailable(
+        title: tr('List not available'),
+        message: tr('{displayName} turned off their {name} list.', {'displayName': profile.displayName, 'name': kind == FollowListKind.followers ? tr('followers') : tr('following')}),
       );
       return;
     }
@@ -334,8 +335,8 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showListings() {
     if (!widget.isOwnProfile && _controller.profile.isPrivate) {
       _showUnavailable(
-        title: 'Listings not available',
-        message: 'This profile is private. Their listings still show in search and on the map.',
+        title: tr('Listings not available'),
+        message: tr('This profile is private. Their listings still show in search and on the map.'),
       );
       return;
     }
@@ -349,23 +350,31 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _showUnavailable({required String title, required String message}) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.white,
-        icon: const Icon(Icons.lock_outline, color: AppColors.gray),
-        title: Text(title),
-        content: Text(message, textAlign: TextAlign.center),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            style: TextButton.styleFrom(foregroundColor: AppColors.green),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
+  // A pop-up at the bottom that goes away by itself, not a dialog to
+  // dismiss: it only explains why nothing opened.
+  void _showUnavailable({required String title, required String message}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        key: const Key('profile-unavailable'),
+        content: Row(
+          children: [
+            const Icon(Icons.lock_outline, color: AppColors.white, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(message),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ));
   }
 
   // Chats belong to a listing, so messaging a seller means asking about one
@@ -375,7 +384,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final messenger = ScaffoldMessenger.of(context);
     final name = _controller.profile.displayName;
     if (AuthService.currentUserId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('Log in to message sellers.')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Log in to message sellers.'))));
       return;
     }
     if (_controller.listings.isEmpty) await _controller.loadListings();
@@ -384,7 +393,7 @@ class _ProfilePageState extends State<ProfilePage> {
         .where((listing) => listing.productId != null && !listing.isSoldOut)
         .toList(growable: false);
     if (listings.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text('$name has no listings to ask about yet.')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('{name} has no listings to ask about yet.', {'name': name}))));
       return;
     }
     final listing = listings.length == 1
@@ -491,22 +500,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 // Your own private profile: a reminder of what others see.
                 if (widget.isOwnProfile && _controller.profile.isPrivate)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: _PrivateNote(
-                        text: 'Your profile is private. Others see only your name and photo. '
-                            'Change it in Account settings.',
+                        text: tr('Your profile is private. Others see only your name and photo. ' 'Change it in Account settings.'),
                       ),
                     ),
                   ),
                 // Someone else's private profile: nothing past the header.
                 if (!widget.isOwnProfile && _controller.profile.isPrivate)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: _PrivateNote(
-                        text: 'This profile is private. Their listings still show in search and on the map.',
+                        text: tr('This profile is private. Their listings still show in search and on the map.'),
                         large: true,
                       ),
                     ),
@@ -565,18 +573,13 @@ class _ProfilePageState extends State<ProfilePage> {
   // A message, spinner or empty state in place of a list.
   static List<Widget> _boxSliver(Widget child) => [SliverToBoxAdapter(child: child)];
 
-  // Two listing cards a row, built as they scroll into view.
-  static Widget _listingGridSliver(int count, Widget Function(int index) card) {
+  // A grid of listing cards, built as they scroll into view.
+  Widget _listingGridSliver(int count, Widget Function(int index) card) {
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
       sliver: SliverGrid.builder(
         itemCount: count,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 18,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
-        ),
+        gridDelegate: kuboListingGridDelegate(context),
         itemBuilder: (context, index) => card(index),
       ),
     );
@@ -594,17 +597,17 @@ class _ProfilePageState extends State<ProfilePage> {
     final error = _orders.errorMessage;
     if (error != null && orders.isEmpty) {
       return _boxSliver(ProfileEmptyState(
-        title: 'Could not load orders',
+        title: tr('Could not load orders'),
         message: error,
-        actionLabel: 'Retry',
+        actionLabel: tr('Retry'),
         onActionPressed: _orders.load,
       ));
     }
     if (orders.isEmpty) {
       return _boxSliver(ProfileEmptyState(
-        title: 'No orders yet',
-        message: 'When an offer is accepted, arrange pickup or delivery from the chat and it shows up here.',
-        actionLabel: 'Browse Listings',
+        title: tr('No orders yet'),
+        message: tr('When an offer is accepted, arrange pickup or delivery from the chat and it shows up here.'),
+        actionLabel: tr('Browse Listings'),
         onActionPressed: _navigateHomeToExplore,
       ));
     }
@@ -627,14 +630,14 @@ class _ProfilePageState extends State<ProfilePage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: PopupMenuButton<OrderSideFilter>(
-                  tooltip: 'Filter orders',
+                  tooltip: tr('Filter orders'),
                   initialValue: _orderFilter,
                   onSelected: (filter) => setState(() => _orderFilter = filter),
                   itemBuilder: (_) => [
                     for (final filter in OrderSideFilter.values)
                       PopupMenuItem(value: filter, child: Text(_orderFilterLabel(filter))),
                   ],
-                  child: _PillButton(label: 'Show: ${_orderFilterLabel(_orderFilter)}', fontSize: 12),
+                  child: _PillButton(label: tr('Show: {orderFilter}', {'orderFilter': _orderFilterLabel(_orderFilter)}), fontSize: 12),
                 ),
               ),
               const SizedBox(height: 14),
@@ -643,8 +646,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     _orderFilter == OrderSideFilter.bought
-                        ? 'You have not bought anything yet.'
-                        : 'You have not sold anything yet.',
+                        ? tr('You have not bought anything yet.')
+                        : tr('You have not sold anything yet.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.gray, fontSize: 13),
                   ),
@@ -671,20 +674,20 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   String _orderFilterLabel(OrderSideFilter filter) => switch (filter) {
-        OrderSideFilter.all => 'All',
-        OrderSideFilter.bought => 'Bought',
-        OrderSideFilter.sold => 'Sold',
+        OrderSideFilter.all => tr('All'),
+        OrderSideFilter.bought => tr('Bought'),
+        OrderSideFilter.sold => tr('Sold'),
       };
 
   List<Widget> _buildListingsSection() {
     final listings = _controller.listings;
     if (listings.isEmpty) {
       return _boxSliver(ProfileEmptyState(
-        title: 'No listings yet',
+        title: tr('No listings yet'),
         message: widget.isOwnProfile
-            ? 'Your listings will appear here once you add them.'
-            : 'This profile has not posted any listings yet.',
-        actionLabel: widget.isOwnProfile ? 'Create Listing' : null,
+            ? tr('Your listings will appear here once you add them.')
+            : tr('This profile has not posted any listings yet.'),
+        actionLabel: widget.isOwnProfile ? tr('Create Listing') : null,
         onActionPressed: widget.isOwnProfile ? _openCreateListing : null,
       ));
     }
@@ -713,11 +716,11 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (!_controller.hasAnyReviews) {
       return _boxSliver(ProfileEmptyState(
-        title: 'No reviews yet',
+        title: tr('No reviews yet'),
         message: widget.isOwnProfile
-            ? 'After a completed order, buyers and sellers you deal with can rate you here.'
-            : 'This profile has no reviews yet.',
-        actionLabel: widget.isOwnProfile ? 'Share Profile' : null,
+            ? tr('After a completed order, buyers and sellers you deal with can rate you here.')
+            : tr('This profile has no reviews yet.'),
+        actionLabel: widget.isOwnProfile ? tr('Share Profile') : null,
         onActionPressed: widget.isOwnProfile ? _openShare : null,
       ));
     }
@@ -742,9 +745,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   for (final filter in ReviewerFilter.values) ...[
                     _FilterChoice(
                       label: switch (filter) {
-                        ReviewerFilter.all => 'All',
-                        ReviewerFilter.buyers => 'From Buyers',
-                        ReviewerFilter.sellers => 'From Sellers',
+                        ReviewerFilter.all => tr('All'),
+                        ReviewerFilter.buyers => tr('From Buyers'),
+                        ReviewerFilter.sellers => tr('From Sellers'),
                       },
                       selected: _controller.reviewerFilter == filter,
                       onTap: () => _controller.setReviewFilters(reviewer: filter),
@@ -752,32 +755,32 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(width: 8),
                   ],
                   PopupMenuButton<int>(
-                    tooltip: 'Filter by stars',
+                    tooltip: tr('Filter by stars'),
                     initialValue: stars ?? 0,
                     onSelected: (value) => _controller.setReviewFilters(stars: () => value == 0 ? null : value),
                     itemBuilder: (_) => [
-                      const PopupMenuItem<int>(value: 0, child: Text('All Stars')),
+                      PopupMenuItem<int>(value: 0, child: Text(tr('All Stars'))),
                       for (var star = 5; star >= 1; star--)
-                        PopupMenuItem<int>(value: star, child: Text('$star star${star == 1 ? '' : 's'}')),
+                        PopupMenuItem<int>(value: star, child: Text(tr('{star} star{s}', {'star': star, 's': star == 1 ? '' : 's'}))),
                     ],
-                    child: _PillButton(label: stars == null ? '★ All stars' : '★ $stars', fontSize: 12),
+                    child: _PillButton(label: stars == null ? tr('★ All stars') : '★ $stars', fontSize: 12),
                   ),
                   const SizedBox(width: 8),
                   PopupMenuButton<ReviewSort>(
-                    tooltip: 'Sort reviews',
+                    tooltip: tr('Sort reviews'),
                     initialValue: _controller.reviewSort,
                     onSelected: (sort) => _controller.setReviewFilters(sort: sort),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: ReviewSort.newest, child: Text('Newest')),
-                      PopupMenuItem(value: ReviewSort.highest, child: Text('Highest Rated')),
-                      PopupMenuItem(value: ReviewSort.lowest, child: Text('Lowest Rated')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: ReviewSort.newest, child: Text(tr('Newest'))),
+                      PopupMenuItem(value: ReviewSort.highest, child: Text(tr('Highest Rated'))),
+                      PopupMenuItem(value: ReviewSort.lowest, child: Text(tr('Lowest Rated'))),
                     ],
                     child: _PillButton(
-                      label: 'Sort: ${switch (_controller.reviewSort) {
-                        ReviewSort.newest => 'Newest',
-                        ReviewSort.highest => 'Highest',
-                        ReviewSort.lowest => 'Lowest',
-                      }}',
+                      label: tr('Sort: {order}', {'order': switch (_controller.reviewSort) {
+                        ReviewSort.newest => tr('Newest'),
+                        ReviewSort.highest => tr('Highest'),
+                        ReviewSort.lowest => tr('Lowest'),
+                      }}),
                       fontSize: 12,
                     ),
                   ),
@@ -786,9 +789,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 14),
             if (reviews.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Text('No reviews match these filters.', style: TextStyle(color: AppColors.gray, fontSize: 13)),
+                child: Text(tr('No reviews match these filters.'), style: TextStyle(color: AppColors.gray, fontSize: 13)),
               ),
           ],
         ),
@@ -805,17 +808,17 @@ class _ProfilePageState extends State<ProfilePage> {
     // Only what the account has filled in gets a row.
     final details = <Widget>[
       if (profile.joinedLabel.isNotEmpty)
-        _DetailRow(icon: Icons.calendar_today_outlined, label: 'Date Joined', value: profile.joinedLabel),
+        _DetailRow(icon: Icons.calendar_today_outlined, label: tr('Date Joined'), value: profile.joinedLabel),
       if (profile.businessName.isNotEmpty)
-        _DetailRow(icon: Icons.storefront_outlined, label: 'Business', value: profile.businessName),
+        _DetailRow(icon: Icons.storefront_outlined, label: tr('Business'), value: profile.businessName),
       if (profile.businessType.isNotEmpty)
-        _DetailRow(icon: Icons.category_outlined, label: 'Type', value: profile.businessType),
+        _DetailRow(icon: Icons.category_outlined, label: tr('Type'), value: profile.businessType),
       if (profile.locationLabel.isNotEmpty)
         _DetailRow(icon: Icons.location_on_outlined, value: profile.locationLabel),
       // Only there when the account shows it (the server leaves it out
       // otherwise); on your own profile, whatever you saved.
       if (profile.contactNumber.isNotEmpty)
-        _DetailRow(icon: Icons.phone_outlined, label: 'Contact', value: profile.contactNumber),
+        _DetailRow(icon: Icons.phone_outlined, label: tr('Contact'), value: profile.contactNumber),
       if (profile.username.isNotEmpty)
         _DetailRow(icon: Icons.person_outline, value: profile.username),
     ];
@@ -825,8 +828,8 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'About',
+          Text(
+            tr('About'),
             style: TextStyle(
               color: AppColors.black,
               fontSize: 18,
@@ -848,8 +851,8 @@ class _ProfilePageState extends State<ProfilePage> {
             // way to add one.
             Text(
               widget.isOwnProfile
-                  ? 'You have not written a bio yet. Tell buyers what you grow and where.'
-                  : 'No bio yet.',
+                  ? tr('You have not written a bio yet. Tell buyers what you grow and where.')
+                  : tr('No bio yet.'),
               style: const TextStyle(color: AppColors.gray, fontSize: 15, height: 1.3),
             ),
             if (widget.isOwnProfile && AuthService.currentUser != null)
@@ -861,14 +864,14 @@ class _ProfilePageState extends State<ProfilePage> {
                     foregroundColor: AppColors.green,
                     padding: EdgeInsets.zero,
                   ),
-                  child: const Text('Add a Bio', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(tr('Add a Bio'), style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
           ],
           if (details.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const Text(
-              'Account Details',
+            Text(
+              tr('Account Details'),
               style: TextStyle(
                 color: AppColors.black,
                 fontSize: 18,
@@ -882,8 +885,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ],
           const SizedBox(height: 24),
-          const Text(
-            'Profile Analytics',
+          Text(
+            tr('Profile Analytics'),
             style: TextStyle(
               color: AppColors.black,
               fontSize: 18,
@@ -895,7 +898,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Followers',
+                  label: tr('Followers'),
                   value: _controller.profile.followersCount.toString(),
                   accent: AppColors.green,
                 ),
@@ -903,7 +906,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 12),
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Listings',
+                  label: tr('Listings'),
                   value: _controller.profile.listingCount.toString(),
                   accent: AppColors.black,
                 ),
@@ -915,7 +918,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Rating',
+                  label: tr('Rating'),
                   value: _controller.ratingSummary.hasReviews
                       ? _controller.ratingSummary.average!.toStringAsFixed(1)
                       : '—',
@@ -925,7 +928,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 12),
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Reviews',
+                  label: tr('Reviews'),
                   value: _controller.profile.reviewCount.toString(),
                   accent: AppColors.gray,
                 ),
@@ -938,7 +941,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Completed Orders',
+                  label: tr('Completed Orders'),
                   value: _controller.profile.completedOrders.toString(),
                   accent: AppColors.green,
                 ),
@@ -946,7 +949,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 12),
               Expanded(
                 child: _AnalyticsCard(
-                  label: 'Member Since',
+                  label: tr('Member Since'),
                   value: _controller.profile.joinedLabel.isEmpty ? '—' : _controller.profile.joinedLabel,
                   accent: AppColors.black,
                 ),
@@ -967,9 +970,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final savedListings = _controller.savedListings;
     if (savedListings.isEmpty) {
       return _boxSliver(ProfileEmptyState(
-        title: 'No saved listings yet',
-        message: 'Saved items will appear here when you favorite a listing.',
-        actionLabel: 'Browse Listings',
+        title: tr('No saved listings yet'),
+        message: tr('Saved items will appear here when you favorite a listing.'),
+        actionLabel: tr('Browse Listings'),
         onActionPressed: _navigateHomeToExplore,
       ));
     }
@@ -1135,17 +1138,20 @@ class _EarningsBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Lifetime Earnings', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text(tr('Lifetime Earnings'), style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
-                    Text(
-                      formatPeso(total),
-                      style: const TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w900),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatPeso(total),
+                        style: const TextStyle(color: AppColors.black, fontSize: 20, fontWeight: FontWeight.w900),
+                      ),
                     ),
                   ],
                 ),
               ),
               Text(
-                completedOrders == 0 ? 'See Details' : '$completedOrders sold',
+                completedOrders == 0 ? tr('See Details') : tr('{completedOrders} sold', {'completedOrders': completedOrders}),
                 style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w700),
               ),
               const Icon(Icons.chevron_right, color: AppColors.green),

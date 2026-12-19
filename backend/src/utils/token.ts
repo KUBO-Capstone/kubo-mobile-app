@@ -64,6 +64,9 @@ const secret = (): string => {
     return configured.trim() ? configured : DEV_SECRET;
 };
 
+/** The key password reset codes are hashed with (services/password-reset.service.ts); never the token key itself. */
+export const resetCodeSecret = (): string => `password-reset:${secret()}`;
+
 const sign = (encodedPayload: string): Buffer =>
     createHmac('sha256', secret()).update(encodedPayload).digest();
 

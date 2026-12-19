@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 /// About how far a buyer and a seller are from each other, as the server
 /// estimates it: town centres (the seller's farm when it is mapped), a detour
 /// factor for the roads, and an average speed. A guide, not a route.
@@ -40,11 +42,11 @@ class TripEstimate {
   /// "15 min", "1 hr 45 min", "6 hr": to 5 min under an hour, to 15 after,
   /// since an estimate this rough should not look exact.
   String get durationLabel {
-    if (minutes < 60) return '${(minutes / 5).round().clamp(1, 12) * 5} min';
+    if (minutes < 60) return tr('{minutes} min', {'minutes': (minutes / 5).round().clamp(1, 12) * 5});
     final rounded = (minutes / 15).round() * 15;
     final hours = rounded ~/ 60;
     final rest = rounded % 60;
-    return rest == 0 ? '$hours hr' : '$hours hr $rest min';
+    return rest == 0 ? tr('{hours} hr', {'hours': hours}) : tr('{hours} hr {rest} min', {'hours': hours, 'rest': rest});
   }
 }
 

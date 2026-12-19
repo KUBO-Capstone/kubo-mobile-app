@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// A form field that looks like a dropdown and opens a searchable list. Used
 /// where a plain dropdown would be too long to scroll (a town can have
@@ -68,7 +69,7 @@ class KuboPickerField extends StatelessWidget {
             labelText: label,
             errorText: errorText,
             enabled: _enabled,
-            hintText: _enabled ? null : (loading ? 'Loading...' : disabledHint),
+            hintText: _enabled ? null : (loading ? tr('Loading...') : disabledHint),
             suffixIcon: loading
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -149,7 +150,7 @@ class _PickerSheetState extends State<_PickerSheet> {
                 textInputAction: TextInputAction.search,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Search ${widget.title.toLowerCase()}',
+                  hintText: tr('Search {name}', {'name': widget.title.toLowerCase()}),
                   prefixIcon: const Icon(Icons.search),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -158,7 +159,7 @@ class _PickerSheetState extends State<_PickerSheet> {
             ),
           Expanded(
             child: shown.isEmpty
-                ? const Center(child: Text('No matches', style: TextStyle(color: AppColors.gray)))
+                ? Center(child: Text(tr('No matches'), style: TextStyle(color: AppColors.gray)))
                 : ListView.builder(
                     controller: scroll,
                     itemCount: shown.length,

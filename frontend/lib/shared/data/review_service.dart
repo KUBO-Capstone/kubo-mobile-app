@@ -6,6 +6,7 @@ import '../../core/utils/media_files.dart' show uploadContentType;
 
 import '../../core/constants/api_config.dart';
 import '../../core/utils/formatters.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 
 /// The reviewer's side of the order. A [buyer] review rates a seller.
@@ -85,7 +86,7 @@ class ReviewRecord {
       orderId: (json['order_id'] as num).toInt(),
       reviewerId: (json['reviewer_id'] as num).toInt(),
       revieweeId: (json['reviewee_id'] as num).toInt(),
-      reviewerName: json['reviewer_name']?.toString() ?? 'Kubo user',
+      reviewerName: json['reviewer_name']?.toString() ?? tr('Kubo user'),
       reviewerPhotoUrl: resolveMediaUrl(json['reviewer_photo_url']?.toString()),
       reviewerRole: json['reviewer_role'] == 'seller' ? ReviewerRole.seller : ReviewerRole.buyer,
       rating: (json['rating'] as num).toInt(),
@@ -97,7 +98,7 @@ class ReviewRecord {
           .whereType<String>()
           .toList(growable: false),
       productId: (json['product_id'] as num?)?.toInt() ?? 0,
-      cropName: json['crop_name']?.toString() ?? 'Listing',
+      cropName: json['crop_name']?.toString() ?? tr('Listing'),
       productImage: resolveMediaUrl(json['product_image']?.toString()),
       createdAt: parseServerTime(json['created_at']?.toString()),
     );

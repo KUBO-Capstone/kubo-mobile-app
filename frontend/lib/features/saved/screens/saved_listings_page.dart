@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_listing_card.dart';
 import '../../profile/widgets/profile_empty_state.dart';
@@ -38,8 +39,8 @@ class _SavedListingsPageState extends State<SavedListingsPage> {
         elevation: 0,
         centerTitle: true,
         leading: const KuboBackButton(),
-        title: const Text(
-          'SAVED',
+        title: Text(
+          tr('SAVED'),
           style: TextStyle(
             color: AppColors.black,
             fontSize: 14,
@@ -60,9 +61,9 @@ class _SavedListingsPageState extends State<SavedListingsPage> {
           if (error != null && listings.isEmpty) {
             return Center(
               child: ProfileEmptyState(
-                title: 'Could not load saved listings',
+                title: tr('Could not load saved listings'),
                 message: error,
-                actionLabel: 'Try Again',
+                actionLabel: tr('Try Again'),
                 onActionPressed: _controller.load,
               ),
             );
@@ -70,9 +71,9 @@ class _SavedListingsPageState extends State<SavedListingsPage> {
           if (listings.isEmpty) {
             return Center(
               child: ProfileEmptyState(
-                title: 'No saved listings yet',
-                message: 'Tap the heart on a listing to keep track of it here.',
-                actionLabel: 'Browse Listings',
+                title: tr('No saved listings yet'),
+                message: tr('Tap the heart on a listing to keep track of it here.'),
+                actionLabel: tr('Browse Listings'),
                 onActionPressed: () => Navigator.of(context).pop(),
               ),
             );
@@ -84,12 +85,7 @@ class _SavedListingsPageState extends State<SavedListingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: listings.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 18,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
-              ),
+              gridDelegate: kuboListingGridDelegate(context),
               itemBuilder: (context, index) => KuboListingCard(listing: listings[index]),
             ),
           );

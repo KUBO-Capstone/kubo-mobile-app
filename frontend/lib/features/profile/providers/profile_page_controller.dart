@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/earnings_service.dart';
@@ -138,8 +139,8 @@ class ProfilePageController extends ChangeNotifier {
     final displayName = name.isNotEmpty
         ? name
         : isOwnProfile
-            ? (user == null ? 'Guest' : 'Kubo member')
-            : (visitor?.displayName ?? 'Kubo member');
+            ? (user == null ? tr('Guest') : tr('Kubo member'))
+            : (visitor?.displayName ?? tr('Kubo member'));
 
     // The town of the preferred address, when the profile carries addresses
     // (a visited profile that hides its location has had them taken out, see
@@ -212,7 +213,7 @@ class ProfilePageController extends ChangeNotifier {
   Future<String?> toggleFollow() async {
     final userId = subject?.userId;
     if (isOwnProfile || userId == null) return null;
-    if (AuthService.currentUserId == null) return 'Log in to follow sellers.';
+    if (AuthService.currentUserId == null) return tr('Log in to follow sellers.');
     if (isFollowBusy) return null;
 
     final wasFollowing = isFollowing;

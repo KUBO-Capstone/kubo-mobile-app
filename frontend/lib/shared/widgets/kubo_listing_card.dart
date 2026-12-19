@@ -1,20 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../features/listing/screens/listing_page.dart';
 import '../../features/shell/providers/app_shell_controller.dart';
+import '../../l10n/l10n.dart';
 import '../data/synthetic_records.dart';
 import 'kubo_page_route.dart';
 import 'kubo_image.dart';
+import 'kubo_photo_grid.dart';
 import 'kubo_save_button.dart';
 
-/// Two-column layout every grid of [KuboListingCard]s uses.
-const SliverGridDelegate kuboListingGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
-  crossAxisCount: 2,
-  mainAxisSpacing: 18,
-  crossAxisSpacing: 12,
-  childAspectRatio: 0.72,
-);
+/// Layout every grid of [KuboListingCard]s uses.
+SliverGridDelegate kuboListingGridDelegate(BuildContext context) =>
+    KuboPhotoGridDelegate(textHeight: KuboListingCard.textHeight(context));
 
 /// Shared listing card used across explore and search result grids.
 class KuboListingCard extends StatelessWidget {
@@ -24,6 +24,18 @@ class KuboListingCard extends StatelessWidget {
     this.onManage,
     this.onChanged,
   });
+
+  /// Height of the lines under the square photo. Keep in step with [build].
+  static double textHeight(BuildContext context) =>
+      8 +
+      kuboLineHeight(context, 13, lineHeight: 1.15) +
+      5 +
+      kuboLineHeight(context, 11, lineHeight: 1.2) +
+      4 +
+      // The seller's line, or the heart beside it when that is taller.
+      math.max(_buttonSize, kuboLineHeight(context, 11, lineHeight: 1.2));
+
+  static const double _buttonSize = 26;
 
   /// Listing data source used to populate the card layout.
   final SyntheticListingRecord listing;
@@ -79,8 +91,8 @@ class KuboListingCard extends StatelessWidget {
                           color: AppColors.black,
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text(
-                          'Sold Out',
+                        child: Text(
+                          tr('Sold Out'),
                           style: TextStyle(
                             color: AppColors.white,
                             fontSize: 10,
@@ -163,8 +175,8 @@ class _ManageButton extends StatelessWidget {
       onTap: onPressed,
       radius: 22,
       child: const SizedBox(
-        width: 26,
-        height: 26,
+        width: KuboListingCard._buttonSize,
+        height: KuboListingCard._buttonSize,
         child: Icon(Icons.more_vert, size: 18, color: AppColors.gray),
       ),
     );

@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 /// Names of the fields [ProfileValidationResult.fieldErrors] can point at.
 enum ProfileField { firstName, lastName, contactNumber, bio, location, businessName, businessType }
 
@@ -36,33 +38,33 @@ class ProfileValidation {
     }
 
     if (firstName.trim().isEmpty) {
-      add(ProfileField.firstName, 'First name is required.');
+      add(ProfileField.firstName, tr('First name is required.'));
     }
     if (lastName.trim().isEmpty) {
-      add(ProfileField.lastName, 'Last name is required.');
+      add(ProfileField.lastName, tr('Last name is required.'));
     }
     final digits = contactNumber.replaceAll(RegExp(r'\D'), '').length;
     if (contactNumber.trim().isEmpty) {
-      add(ProfileField.contactNumber, 'Contact number is required.');
+      add(ProfileField.contactNumber, tr('Contact number is required.'));
     } else if (contactNumber.split('').any((c) => !contactNumberCharacters.hasMatch(c))) {
-      add(ProfileField.contactNumber, 'Use numbers only, e.g. 0917 123 4567.');
+      add(ProfileField.contactNumber, tr('Use numbers only, e.g. 0917 123 4567.'));
     } else if (digits < 7) {
-      add(ProfileField.contactNumber, 'This number looks too short.');
+      add(ProfileField.contactNumber, tr('This number looks too short.'));
     }
     if (contactNumber.length > 15) {
-      add(ProfileField.contactNumber, 'Contact number must be 15 characters or fewer.');
+      add(ProfileField.contactNumber, tr('Contact number must be 15 characters or fewer.'));
     }
     if (bio.length > 500) {
-      add(ProfileField.bio, 'Bio must be 500 characters or fewer.');
+      add(ProfileField.bio, tr('Bio must be 500 characters or fewer.'));
     }
     if (location.length > 80) {
-      add(ProfileField.location, 'Location must be 80 characters or fewer.');
+      add(ProfileField.location, tr('Location must be 80 characters or fewer.'));
     }
     if (businessName.length > 80) {
-      add(ProfileField.businessName, 'Business name must be 80 characters or fewer.');
+      add(ProfileField.businessName, tr('Business name must be 80 characters or fewer.'));
     }
     if (businessType.length > 40) {
-      add(ProfileField.businessType, 'Business type must be 40 characters or fewer.');
+      add(ProfileField.businessType, tr('Business type must be 40 characters or fewer.'));
     }
 
     return ProfileValidationResult(

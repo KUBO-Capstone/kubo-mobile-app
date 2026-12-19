@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import '../../market/screens/market_product_page.dart';
 
 /// One line under the asking price: the Market Watch reference for this crop
-/// in the seller's region, with an above / below market tag. This is the
-/// buyer's overprice check. Renders nothing when there is no reference or
+/// in the seller's city, else province, else region, with an above / below
+/// market tag. This is the buyer's overprice check. Renders nothing when there is no reference or
 /// the units differ (a per-piece listing against a per-kg price says nothing).
 class MarketReferenceLine extends StatelessWidget {
   const MarketReferenceLine({
@@ -36,16 +37,15 @@ class MarketReferenceLine extends StatelessWidget {
     final String tag;
     final Color tagColor;
     if (diff > _tolerance) {
-      tag = '${(diff * 100).toStringAsFixed(0)}% above market';
+      tag = tr('{amount}% above market', {'amount': (diff * 100).toStringAsFixed(0)});
       tagColor = Colors.redAccent;
     } else if (diff < -_tolerance) {
-      tag = '${(diff.abs() * 100).toStringAsFixed(0)}% below market';
+      tag = tr('{amount}% below market', {'amount': (diff.abs() * 100).toStringAsFixed(0)});
       tagColor = AppColors.green;
     } else {
-      tag = 'At Market Price';
+      tag = tr('At Market Price');
       tagColor = AppColors.gray;
     }
-    final scope = ref.region != null && ref.regionAvg != null ? 'in ${ref.region}' : 'nationwide';
 
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -72,12 +72,20 @@ class MarketReferenceLine extends StatelessWidget {
                 style: TextStyle(color: tagColor, fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
-            Text(
-              'Market avg PHP ${comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2)}/${ref.unit} $scope · ${ref.name}'
-              '${ref.source == marketSourceDa ? ' · DA Bantay Presyo' : ''}',
+            // The chevron rides on the text's last line, right after the last
+            // word, instead of dropping to a line of its own when the text wraps.
+            Text.rich(
+              TextSpan(
+                text: tr('Market avg PHP {price}/{unit} {scopeLabel} · {name}' '{source}', {'price': comparison.toStringAsFixed(comparison == comparison.roundToDouble() ? 0 : 2), 'unit': ref.unit, 'scopeLabel': ref.scopeLabel, 'name': ref.name, 'source': isMarketData(ref.source) ? ' · ${marketSourceLabel(ref.source)}' : ''}),
+                children: const [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(Icons.chevron_right, size: 16, color: AppColors.gray),
+                  ),
+                ],
+              ),
               style: const TextStyle(color: AppColors.gray, fontSize: 12),
             ),
-            const Icon(Icons.chevron_right, size: 14, color: AppColors.gray),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -119,8 +120,8 @@ class _PhotoTile extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     color: AppColors.green.withValues(alpha: 0.9),
-                    child: const Text(
-                      'Cover',
+                    child: Text(
+                      tr('Cover'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.white, fontSize: 11, fontWeight: FontWeight.w700),
                     ),
@@ -167,7 +168,10 @@ class _AddPhotoTile extends StatelessWidget {
               if (showLabel) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Add Photos',
+                  tr('Add Photos'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: hasError ? listingErrorColor : AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],

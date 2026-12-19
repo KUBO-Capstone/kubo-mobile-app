@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import 'kubo_image.dart';
 
 /// Hero tag for photo [index] of one [gallery] on screen. The gallery object
@@ -188,7 +189,7 @@ class _KuboPhotoViewerState extends State<KuboPhotoViewer> with SingleTickerProv
                     source: widget.photos[index],
                     heroTag: widget.heroTagFor?.call(index),
                     placeholder: widget.placeholderFor?.call(index),
-                    semanticLabel: count > 1 ? 'Photo ${index + 1} of $count' : 'Photo',
+                    semanticLabel: count > 1 ? tr('Photo {index} of {count}', {'index': index + 1, 'count': count}) : tr('Photo'),
                     onTap: _toggleChrome,
                     onZoomChanged: (zoomed) {
                       if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
@@ -252,7 +253,7 @@ class _ViewerChrome extends StatelessWidget {
                   children: [
                     IconButton(
                       onPressed: onClose,
-                      tooltip: 'Close',
+                      tooltip: tr('Close'),
                       icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
                     ),
                     const Spacer(),

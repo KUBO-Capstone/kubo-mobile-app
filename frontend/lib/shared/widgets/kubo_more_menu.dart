@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// One row of a [KuboMoreMenu].
 class KuboMenuAction {
@@ -47,7 +48,7 @@ class KuboMoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final menu = PopupMenuButton<int>(
-      tooltip: tooltip,
+      tooltip: tr(tooltip),
       iconSize: iconSize,
       padding: size == null ? const EdgeInsets.all(8) : EdgeInsets.zero,
       icon: Icon(Icons.more_vert, color: AppColors.black, size: iconSize),

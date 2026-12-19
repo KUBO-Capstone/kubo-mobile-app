@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../l10n/l10n.dart';
+
 class ProfilePhotoEditorPage extends StatefulWidget {
   const ProfilePhotoEditorPage({super.key, required this.source});
 
@@ -98,12 +100,12 @@ class _ProfilePhotoEditorPageState extends State<ProfilePhotoEditorPage> {
       final avatar = await _createAvatar(viewportSize);
       if (!mounted) return;
       if (avatar == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This image could not be edited.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('This image could not be edited.'))));
         return;
       }
       Navigator.of(context).pop(avatar);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not edit image: $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not edit image: {error}', {'error': error}))));
     } finally {
       if (mounted) setState(() => _processing = false);
     }
@@ -133,10 +135,10 @@ class _ProfilePhotoEditorPageState extends State<ProfilePhotoEditorPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Adjust Profile Photo'),
+        title: Text(tr('Adjust Profile Photo')),
         actions: [
           IconButton(
-            tooltip: 'Use this photo',
+            tooltip: tr('Use this photo'),
             onPressed: _processing ? null : () => _confirm(_viewportSize),
             icon: _processing
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -189,7 +191,7 @@ class _ProfilePhotoEditorPageState extends State<ProfilePhotoEditorPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton.filledTonal(
-                    tooltip: 'Rotate left',
+                    tooltip: tr('Rotate left'),
                     onPressed: _processing ? null : () => setState(() {
                       _quarterTurns = (_quarterTurns + 3) % 4;
                       _offset = Offset.zero;
@@ -198,7 +200,7 @@ class _ProfilePhotoEditorPageState extends State<ProfilePhotoEditorPage> {
                   ),
                   const SizedBox(width: 40),
                   IconButton.filledTonal(
-                    tooltip: 'Rotate right',
+                    tooltip: tr('Rotate right'),
                     onPressed: _processing ? null : () => setState(() {
                       _quarterTurns = (_quarterTurns + 1) % 4;
                       _offset = Offset.zero;

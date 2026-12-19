@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_config.dart';
+import '../../l10n/l10n.dart';
 import 'api_request.dart';
 import 'order_service.dart';
 
@@ -86,8 +87,8 @@ class OfferFulfillment {
 
   /// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery".
   String get label => isPickup
-      ? 'Pickup at ${centerName ?? 'a bagsakan center'}'
-      : '${courierName ?? 'Courier'} delivery';
+      ? tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')})
+      : tr('{courier} delivery', {'courier': courierName ?? tr('Courier')});
 
   Map<String, Object?> toJson() => {
         'delivery_method': method.name,
@@ -138,11 +139,11 @@ class NegotiationRecord {
       offeredPrice: (json['offered_price'] as num).toDouble(),
       offeredQuantity: (json['offered_quantity'] as num).toDouble(),
       status: NegotiationStatus.parse(json['status']?.toString()),
-      cropName: json['crop_name']?.toString() ?? 'Listing',
+      cropName: json['crop_name']?.toString() ?? tr('Listing'),
       unit: json['unit_measurement']?.toString() ?? '',
       basePrice: (json['base_price'] as num?)?.toDouble() ?? 0,
-      buyerName: json['buyer_name']?.toString() ?? 'Buyer',
-      sellerName: json['seller_name']?.toString() ?? 'Seller',
+      buyerName: json['buyer_name']?.toString() ?? tr('Buyer'),
+      sellerName: json['seller_name']?.toString() ?? tr('Seller'),
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
       allowsMeetup: json['allows_meetup'] != false,
       allowsDelivery: json['allows_delivery'] != false,

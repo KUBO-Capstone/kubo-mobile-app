@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/saved_listing_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../login/services/auth_service.dart';
@@ -61,7 +62,7 @@ class SavedListingsController extends ChangeNotifier {
     final id = userId;
     if (id == null) {
       _reset();
-      errorMessage = 'Log in to see your saved listings.';
+      errorMessage = tr('Log in to see your saved listings.');
       notifyListeners();
       return;
     }

@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 /// A place the user can centre the radius filter on.
 class LocationResult {
   const LocationResult({
@@ -24,7 +26,7 @@ class LocationResult {
             .map((part) => part.trim())
             .where((part) => part.isNotEmpty)
             .toList();
-    if (parts.isEmpty) return 'Selected location';
+    if (parts.isEmpty) return tr('Selected location');
     if (parts.length == 1) return parts.first;
     return '${parts.first}, ${parts[1]}';
   }

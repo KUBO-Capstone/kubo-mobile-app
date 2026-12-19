@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_svg_icon.dart';
+import '../../l10n/l10n.dart';
 
 /// Compact green location label shared by explore and search result screens.
 class KuboLocationBadge extends StatelessWidget {
@@ -24,14 +25,16 @@ class KuboLocationBadge extends StatelessWidget {
           color: AppColors.green,
         ),
         const SizedBox(width: 4),
-        Text(
-          _displayLabel,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.green,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            _displayLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.green,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -39,6 +42,7 @@ class KuboLocationBadge extends StatelessWidget {
   }
 
   String get _displayLabel {
+    final label = tr(this.label);
     if (label.length <= maxLabelLength) {
       return label;
     }

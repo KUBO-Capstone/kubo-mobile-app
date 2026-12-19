@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 import '../screens/market_detail_page.dart';
 import 'market_price_table.dart';
 
 /// Lists the markets behind one region row of a product's dashboard, with
 /// each market's price, grouped by city. Tapping a market opens its page.
+///
+/// The markets and their prices are DA's. A city heading also shows the
+/// city's own price where there is one: OpenSTAT's, or for cities it does not
+/// report (NCR's) the average of the markets listed.
 ///
 /// DA names its markets but not their cities; those come from a hand-kept
 /// list on the server. A market it has not placed goes under "Location
@@ -77,6 +82,7 @@ class RegionMarketsList extends StatelessWidget {
     final groups = groupMarketsByCity(markets);
     final hasCities = groups.any((group) => group.city != null);
     final count = markets.length;
+    final asOf = markets.map((m) => m.asOf).nonNulls.fold<DateTime?>(null, (latest, d) => latest == null || d.isAfter(latest) ? d : latest);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -85,23 +91,24 @@ class RegionMarketsList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
           child: Text(
-            'Markets in ${region.regionName.isEmpty ? region.region : region.regionName}',
+            tr('Markets in {regionName}', {'regionName': region.regionName.isEmpty ? region.region : region.regionName}),
             style: const TextStyle(color: AppColors.black, fontSize: 18, fontWeight: FontWeight.w800),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Text(
-            '${product.name} · $count ${count == 1 ? 'market' : 'markets'} · as of ${formatDate(region.asOf)}',
+            '${product.name} · $count ${count == 1 ? tr('market') : tr('markets')}'
+            '${asOf == null ? '' : tr(' · DA Bantay Presyo, {asOf}', {'asOf': formatDate(asOf)})}',
             style: const TextStyle(color: AppColors.gray, fontSize: 13),
           ),
         ),
         const Divider(height: 1, color: AppColors.border),
         if (markets.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 24, 20, 32),
             child: Text(
-              'DA lists no individual markets for this region yet.',
+              tr('DA lists no individual markets for this region yet.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.gray, fontSize: 13),
             ),
@@ -115,9 +122,10 @@ class RegionMarketsList extends StatelessWidget {
                 for (final group in groups) ...[
                   if (hasCities)
                     _CityHeading(
-                      city: group.city ?? 'Location unknown',
+                      city: group.city ?? tr('Location unknown'),
                       province: group.province,
                       count: group.markets.length,
+                      price: group.city == null ? null : product.cityPrice(region.regionName, group.city!),
                     ),
                   for (final market in group.markets) _MarketTile(market: market),
                 ],
@@ -130,14 +138,16 @@ class RegionMarketsList extends StatelessWidget {
 }
 
 class _CityHeading extends StatelessWidget {
-  const _CityHeading({required this.city, required this.province, required this.count});
+  const _CityHeading({required this.city, required this.province, required this.count, this.price});
 
   final String city;
   final String? province;
   final int count;
+  final MarketAreaPrice? price;
 
   @override
   Widget build(BuildContext context) {
+    final price = this.price;
     return Container(
       color: AppColors.softBackground,
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
@@ -168,6 +178,15 @@ class _CityHeading extends StatelessWidget {
               ],
             ),
           ),
+          if (price != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(
+                '${price.isMonthly ? 'OpenSTAT' : tr('avg')} ₱${formatPeso(price.avgPrice)}',
+                style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          const SizedBox(width: 10),
           Text('$count', style: const TextStyle(color: AppColors.gray, fontSize: 12)),
         ],
       ),

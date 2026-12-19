@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_top_banner.dart';
 import '../../notification/services/notification_router.dart';
 import '../../saved/providers/saved_listings_controller.dart';
@@ -14,17 +15,17 @@ Future<void> confirmAndLogOut(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Log out?'),
-      content: const Text('You will need to sign in again to make offers or message sellers.'),
+      title: Text(tr('Log out?')),
+      content: Text(tr('You will need to sign in again to make offers or message sellers.')),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-          child: const Text('Log Out'),
+          child: Text(tr('Log Out')),
         ),
       ],
     ),

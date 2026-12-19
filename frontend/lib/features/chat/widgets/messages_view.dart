@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/message_service.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_skeleton.dart';
@@ -55,10 +56,10 @@ class _MessagesViewState extends State<MessagesView> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await _controller.delete(thread);
-      messenger.showSnackBar(const SnackBar(content: Text('Chat deleted')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Chat deleted'))));
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Could not delete the chat. ${error.toString().replaceFirst('Exception: ', '')}')),
+        SnackBar(content: Text(tr('Could not delete the chat. {reason}', {'reason': error.toString().replaceFirst('Exception: ', '')}))),
       );
     }
   }
@@ -86,7 +87,7 @@ class _MessagesViewState extends State<MessagesView> {
         }
         if (_controller.conversations.isEmpty || userId == null) {
           return _Empty(
-            message: 'No conversations yet. Make an offer or message a seller from a listing to start one.',
+            message: tr('No conversations yet. Make an offer or message a seller from a listing to start one.'),
             onRetry: _controller.load,
           );
         }
@@ -128,13 +129,13 @@ String inboxTimeLabel(DateTime? sentAt, {DateTime? now}) {
   final local = sentAt.toLocal();
   final current = now ?? DateTime.now();
   final difference = current.difference(local);
-  if (difference.inMinutes < 1) return 'now';
+  if (difference.inMinutes < 1) return tr('now');
   if (difference.inMinutes < 60) return '${difference.inMinutes}m';
   final sameDay = local.year == current.year && local.month == current.month && local.day == current.day;
   if (sameDay) return '${difference.inHours}h';
   if (difference.inDays < 7) {
     const weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return weekdays[local.weekday - 1];
+    return tr(weekdays[local.weekday - 1]);
   }
   const months = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   if (local.year == current.year) return '${months[local.month - 1]} ${local.day}';
@@ -151,12 +152,12 @@ class _DeleteSwipeBackground extends StatelessWidget {
       color: Colors.red.shade600,
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.delete_outline_rounded, color: Colors.white, size: 24),
           SizedBox(height: 2),
-          Text('Delete', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(tr('Delete'), style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -178,7 +179,7 @@ class _ConversationTile extends StatelessWidget {
   String get _preview {
     final last = thread.lastMessage;
     if (last == null) return thread.cropName;
-    return last;
+    return trEvent(last);
   }
 
   @override
@@ -189,9 +190,9 @@ class _ConversationTile extends StatelessWidget {
     final name = thread.counterpartyName(userId);
 
     return Semantics(
-      label: unread ? 'Unread conversation with $name' : 'Conversation with $name',
+      label: unread ? tr('Unread conversation with {name}', {'name': name}) : tr('Conversation with {name}', {'name': name}),
       customSemanticsActions: {
-        const CustomSemanticsAction(label: 'Delete chat'): onDelete,
+        CustomSemanticsAction(label: tr('Delete chat')): onDelete,
       },
       child: InkWell(
         onTap: onTap,
@@ -299,7 +300,7 @@ class _Empty extends StatelessWidget {
               style: const TextStyle(color: AppColors.gray, fontSize: 14, height: 1.45),
             ),
             const SizedBox(height: 8),
-            TextButton(onPressed: onRetry, child: const Text('Refresh')),
+            TextButton(onPressed: onRetry, child: Text(tr('Refresh'))),
           ],
         ),
       ),

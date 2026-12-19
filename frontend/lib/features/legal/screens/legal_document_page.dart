@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../services/legal_service.dart';
 
@@ -26,9 +27,9 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
   late Future<LegalDocument> _document = _service.fetch(widget.doc);
 
   String get _fallbackTitle => switch (widget.doc) {
-        LegalDoc.terms => 'Terms of Service',
-        LegalDoc.privacy => 'Privacy Policy',
-        LegalDoc.accountDeletion => 'Deleting your account',
+        LegalDoc.terms => tr('Terms of Service'),
+        LegalDoc.privacy => tr('Privacy Policy'),
+        LegalDoc.accountDeletion => tr('Deleting your account'),
       };
 
   @override
@@ -61,7 +62,7 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
                       onPressed: () => setState(() {
                         _document = _service.fetch(widget.doc);
                       }),
-                      child: const Text('Try again'),
+                      child: Text(tr('Try again')),
                     ),
                   ],
                 ),

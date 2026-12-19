@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 /// The flat white top bar of a full page (Notifications, Market, Saved,
 /// Account Settings): the title in small spaced capitals, centred, with a
@@ -26,7 +27,7 @@ class KuboPageAppBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: false,
       leading: canPop
           ? IconButton(
-              tooltip: 'Back',
+              tooltip: tr('Back'),
               icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: AppColors.black),
               // maybePop, so a page that guards unsaved changes still asks.
               onPressed: () => Navigator.of(context).maybePop(),

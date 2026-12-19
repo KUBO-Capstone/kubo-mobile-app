@@ -26,15 +26,16 @@ class KuboSectionHeader extends StatelessWidget {
 
     return Row(
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.black,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.black,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
-        const Spacer(),
         if (hasAction)
           TextButton(
             onPressed: onActionPressed,

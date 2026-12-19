@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// Composer pinned to the bottom of the chat: photo button, text field, send.
 /// The field grows with what is typed, up to five lines, then scrolls.
@@ -74,7 +75,7 @@ class ChatInputBar extends StatelessWidget {
                         ),
                       )
                       : IconButton(
-                        tooltip: 'Send a photo',
+                        tooltip: tr('Send a photo'),
                         onPressed: onAttachPhoto,
                         icon: const Icon(
                           Icons.image_outlined,
@@ -105,8 +106,8 @@ class ChatInputBar extends StatelessWidget {
                       // Enter starts a new line; the send button sends.
                       textInputAction: TextInputAction.newline,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Write a message',
+                      decoration: InputDecoration(
+                        hintText: tr('Write a message'),
                         hintStyle: TextStyle(
                           color: AppColors.gray,
                           fontSize: 13,
@@ -128,7 +129,7 @@ class ChatInputBar extends StatelessWidget {
                   builder: (_, value, __) {
                     final canSend = !sending && value.text.trim().isNotEmpty;
                     return IconButton(
-                      tooltip: 'Send',
+                      tooltip: tr('Send'),
                       onPressed: canSend ? onSend : null,
                       icon: Icon(
                         Icons.send_outlined,
@@ -164,8 +165,8 @@ class _UploadProgress extends StatelessWidget {
         children: [
           Text(
             done
-                ? 'Finishing up…'
-                : 'Sending ${video ? 'video' : 'photo'}… $percent%',
+                ? tr('Finishing up…')
+                : tr('Sending {photo}… {percent}%', {'photo': video ? tr('video') : tr('photo'), 'percent': percent}),
             style: const TextStyle(
               color: AppColors.black,
               fontSize: 12,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 import 'package:flutter/services.dart';
 
@@ -85,7 +86,7 @@ class _OrderPageState extends State<OrderPage> {
     await Clipboard.setData(ClipboardData(text: trackingNumber));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Tracking number copied'), duration: Duration(seconds: 2)),
+      SnackBar(content: Text(tr('Tracking number copied')), duration: Duration(seconds: 2)),
     );
   }
 
@@ -93,9 +94,9 @@ class _OrderPageState extends State<OrderPage> {
   // the review opens while the produce is in the buyer's hands.
   Future<void> _deliver(OrderRecord order) async {
     final confirmed = await _confirm(
-      title: 'Order received?',
-      body: 'Only confirm once you have the produce in hand. This closes the deal and cannot be undone.',
-      action: 'Order Received',
+      title: tr('Order received?'),
+      body: tr('Only confirm once you have the produce in hand. This closes the deal and cannot be undone.'),
+      action: tr('Order Received'),
     );
     if (!confirmed) return;
     final error = await _controller.respond(OrderAction.deliver);
@@ -145,10 +146,9 @@ class _OrderPageState extends State<OrderPage> {
 
   Future<void> _cancel(OrderRecord order) async {
     final confirmed = await _confirm(
-      title: 'Cancel this order?',
-      body: 'The ${formatAmount(order.quantity)} ${order.unit} go back on the listing and '
-          '${order.counterpartyName(_controller.userId ?? 0)} will see it was cancelled.',
-      action: 'Cancel Order',
+      title: tr('Cancel this order?'),
+      body: tr('The {quantity} {unit} go back on the listing and ' '{userId} will see it was cancelled.', {'quantity': formatAmount(order.quantity), 'unit': order.unit, 'userId': order.counterpartyName(_controller.userId ?? 0)}),
+      action: tr('Cancel Order'),
     );
     if (!confirmed) return;
     _showError(await _controller.respond(OrderAction.cancel));
@@ -161,7 +161,7 @@ class _OrderPageState extends State<OrderPage> {
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Back')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Back'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.green),
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -198,7 +198,7 @@ class _OrderPageState extends State<OrderPage> {
               centerTitle: true,
               leading: const KuboBackButton(),
               title: Text(
-                'ORDER #${widget.orderId}',
+                tr('ORDER #{orderId}', {'orderId': widget.orderId}),
                 style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2),
               ),
             ),
@@ -222,9 +222,9 @@ class _OrderPageState extends State<OrderPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(error ?? 'Order not found.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
+              Text(error ?? tr('Order not found.'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.gray)),
               const SizedBox(height: 12),
-              TextButton(onPressed: _controller.load, child: const Text('Retry')),
+              TextButton(onPressed: _controller.load, child: Text(tr('Retry'))),
             ],
           ),
         ),
@@ -249,53 +249,53 @@ class _OrderPageState extends State<OrderPage> {
         ),
         const SizedBox(height: 4),
         Text(
-          isBuyer ? 'Sold by ${order.sellerName}' : 'Bought by ${order.buyerName}',
+          isBuyer ? tr('Sold by {sellerName}', {'sellerName': order.sellerName}) : tr('Bought by {buyerName}', {'buyerName': order.buyerName}),
           style: const TextStyle(color: AppColors.gray, fontSize: 12),
         ),
         const SizedBox(height: 20),
         OrderStatusSteps(order: order),
         const SizedBox(height: 24),
         _Panel(
-          title: 'Order',
+          title: tr('Order'),
           children: [
-            _Row('Quantity', '${formatAmount(order.quantity)} ${order.unit}'),
-            _Row('Agreed Price', 'PHP ${formatAmount(order.price)} / ${order.unit}'),
-            _Row('Total', 'PHP ${formatAmount(order.total)}', bold: true),
-            _Row('Placed', formatDate(order.orderDate)),
+            _Row(tr('Quantity'), '${formatAmount(order.quantity)} ${order.unit}'),
+            _Row(tr('Agreed Price'), 'PHP ${formatAmount(order.price)} / ${order.unit}'),
+            _Row(tr('Total'), 'PHP ${formatAmount(order.total)}', bold: true),
+            _Row(tr('Placed'), formatDate(order.orderDate)),
           ],
         ),
         const SizedBox(height: 12),
         _Panel(
-          title: order.isMeetup ? 'Pickup' : 'Delivery',
+          title: order.isMeetup ? tr('Pickup') : tr('Delivery'),
           children: [
             if (order.isMeetup) ...[
-              _Row('Center', order.centerName ?? '—'),
+              _Row(tr('Center'), order.centerName ?? '—'),
               _Row(
-                'Address',
+                tr('Address'),
                 [
                   if ((order.centerAddress ?? '').isNotEmpty) order.centerAddress!,
                   if ((order.centerLocation ?? '').isNotEmpty) order.centerLocation!,
                 ].join(', '),
               ),
             ] else ...[
-              _Row('Method', 'Courier'),
+              _Row(tr('Method'), tr('Courier')),
               // Agreed in the offer; older orders name it when shipped, or in the chat.
-              _Row('Courier', order.courierName ?? (order.status == OrderStatus.pending ? 'Not booked yet' : 'See chat')),
+              _Row(tr('Courier'), order.courierName ?? (order.status == OrderStatus.pending ? tr('Not booked yet') : tr('See chat'))),
               if ((order.trackingNumber ?? '').isNotEmpty)
                 _TrackingRow(trackingNumber: order.trackingNumber!, onCopy: () => _copyTracking(order.trackingNumber!))
               else
-                _Row('Tracking no.', order.status == OrderStatus.pending ? '—' : 'See chat'),
+                _Row(tr('Tracking no.'), order.status == OrderStatus.pending ? '—' : tr('See chat')),
             ],
             if (order.shippedAt != null)
-              _Row(order.isMeetup ? 'Dropped Off' : 'Shipped', formatDate(order.shippedAt)),
+              _Row(order.isMeetup ? tr('Dropped Off') : tr('Shipped'), formatDate(order.shippedAt)),
             if (order.tripEstimate != null) ...[
               const SizedBox(height: 8),
-              TripEstimateLine(estimate: order.tripEstimate, otherParty: isBuyer ? 'the seller' : 'the buyer'),
+              TripEstimateLine(estimate: order.tripEstimate, otherParty: isBuyer ? tr('the seller') : tr('the buyer')),
             ],
             if (order.handoverPhotos.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                order.isMeetup ? 'Photos at Drop-off' : 'Photos at Handover',
+                order.isMeetup ? tr('Photos at Drop-off') : tr('Photos at Handover'),
                 style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
               const SizedBox(height: 6),
@@ -318,7 +318,7 @@ class _OrderPageState extends State<OrderPage> {
           TextButton(
             onPressed: () => _openChat(order),
             style: TextButton.styleFrom(foregroundColor: AppColors.green),
-            child: Text('Open Chat with ${order.counterpartyName(userId)}'),
+            child: Text(tr('Open Chat with {userId}', {'userId': order.counterpartyName(userId)})),
           ),
         ],
       ],
@@ -332,28 +332,28 @@ class _OrderPageState extends State<OrderPage> {
 
     if (order.canShip(userId)) {
       buttons.add(_Primary(
-        label: order.isMeetup ? 'Mark as Dropped Off at Center' : 'Hand Over to Courier',
+        label: order.isMeetup ? tr('Mark as Dropped Off at Center') : tr('Hand Over to Courier'),
         onTap: busy ? null : () => _ship(order),
       ));
     } else if (order.canDeliver(userId)) {
       buttons.add(_Primary(
-        label: 'Order Received',
+        label: tr('Order Received'),
         onTap: busy ? null : () => _deliver(order),
       ));
       buttons.add(const SizedBox(height: 6));
-      buttons.add(const Text(
-        'Tap once you have the produce. Then you can rate the seller.',
+      buttons.add(Text(
+        tr('Tap once you have the produce. Then you can rate the seller.'),
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.gray, fontSize: 12),
       ));
     } else if (order.status == OrderStatus.pending) {
       buttons.add(_Hint(order.isBuyer(userId)
-          ? '${order.sellerName} is preparing your order for ${order.isMeetup ? 'drop-off at ${order.centerName ?? 'the center'}' : order.handoverLabel.toLowerCase()}.'
-          : 'Once you drop it off or hand it to the courier, mark it here.'));
+          ? tr('{sellerName} is preparing your order for {name}.', {'sellerName': order.sellerName, 'name': order.isMeetup ? tr('drop-off at {center}', {'center': order.centerName ?? tr('the center')}) : order.handoverLabel.toLowerCase()})
+          : tr('Once you drop it off or hand it to the courier, mark it here.')));
     } else if (order.status == OrderStatus.inTransit) {
       buttons.add(_Hint(order.isMeetup
-          ? 'Waiting for ${order.buyerName} to pick it up and confirm.'
-          : 'Waiting for ${order.buyerName} to confirm the order arrived.'));
+          ? tr('Waiting for {buyerName} to pick it up and confirm.', {'buyerName': order.buyerName})
+          : tr('Waiting for {buyerName} to confirm the order arrived.', {'buyerName': order.buyerName})));
     }
 
     if (order.canCancel(userId)) {
@@ -366,7 +366,7 @@ class _OrderPageState extends State<OrderPage> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        child: const Text('Cancel Order', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        child: Text(tr('Cancel Order'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
       ));
     }
     return buttons;
@@ -387,32 +387,32 @@ class _ReviewPanel extends StatelessWidget {
     final mine = order.myReview;
     final theirs = order.theirReview;
     return _Panel(
-      title: 'Reviews',
+      title: tr('Reviews'),
       children: [
         if (mine == null) ...[
           Text(
-            order.isBuyer(userId) ? 'How was your order from $other?' : 'How was dealing with $other?',
+            order.isBuyer(userId) ? tr('How was your order from {other}?', {'other': other}) : tr('How was dealing with {other}?', {'other': other}),
             style: const TextStyle(color: AppColors.black, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           KuboStarRatingInput(value: 0, size: 36, onChanged: onRate),
           const SizedBox(height: 2),
-          const Center(
-            child: Text('Tap a star to rate', style: TextStyle(color: AppColors.gray, fontSize: 12)),
+          Center(
+            child: Text(tr('Tap a star to rate'), style: TextStyle(color: AppColors.gray, fontSize: 12)),
           ),
         ] else ...[
-          const Text('Your Review', style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(tr('Your Review'), style: TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           ReviewCard(review: mine, showProduct: false, margin: EdgeInsets.zero),
         ],
         const SizedBox(height: 12),
         if (theirs != null) ...[
-          Text("$other's review of you", style: const TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(tr("{other}'s review of you", {'other': other}), style: const TextStyle(color: AppColors.gray, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           ReviewCard(review: theirs, showProduct: false, margin: EdgeInsets.zero),
         ] else
           Text(
-            '$other has not reviewed you yet.',
+            tr('{other} has not reviewed you yet.', {'other': other}),
             style: const TextStyle(color: AppColors.gray, fontSize: 12),
           ),
       ],
@@ -504,9 +504,9 @@ class _TrackingRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 100,
-            child: Text('Tracking no.', style: TextStyle(color: AppColors.gray, fontSize: 12)),
+            child: Text(tr('Tracking no.'), style: TextStyle(color: AppColors.gray, fontSize: 12)),
           ),
           Expanded(
             child: SelectableText(
@@ -515,7 +515,7 @@ class _TrackingRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Copy tracking number',
+            tooltip: tr('Copy tracking number'),
             onPressed: onCopy,
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.green),
@@ -554,8 +554,8 @@ class _HandoverPhotosState extends State<_HandoverPhotos> {
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) => Semantics(
           button: true,
-          label: 'Handover photo ${index + 1} of ${photos.length}',
-          onTapHint: 'view full screen',
+          label: tr('Handover photo {index} of {photos}', {'index': index + 1, 'photos': photos.length}),
+          onTapHint: tr('view full screen'),
           excludeSemantics: true,
           child: KuboPressable(
             onTap: () => KuboPhotoViewer.open(

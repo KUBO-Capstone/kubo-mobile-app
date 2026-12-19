@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../l10n/l10n.dart';
 import '../data/trip_estimate.dart';
 
 /// How far the other side of a deal is and about how long the trip takes,
@@ -22,12 +23,12 @@ class TripEstimateLine extends StatelessWidget {
     if (trip == null) return const SizedBox.shrink();
 
     final summary = trip.sameTown
-        ? 'In the same town as $otherParty'
-        : 'About ${trip.kmLabel} from $otherParty';
+        ? tr('In the same town as {otherParty}', {'otherParty': otherParty})
+        : tr('About {kmLabel} from {otherParty}', {'kmLabel': trip.kmLabel, 'otherParty': otherParty});
     final (String? caution, Color color) = switch (trip.distance) {
       TripDistance.near => (null, AppColors.gray),
-      TripDistance.long => ('A long trip for fresh produce. Agree on how it will be packed and kept cool.', _amber),
-      TripDistance.far => ('Far away: perishable produce may lose quality on the way.', Colors.redAccent),
+      TripDistance.long => (tr('A long trip for fresh produce. Agree on how it will be packed and kept cool.'), _amber),
+      TripDistance.far => (tr('Far away: perishable produce may lose quality on the way.'), Colors.redAccent),
     };
 
     return Column(

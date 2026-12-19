@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_svg_icon.dart';
+import '../../../l10n/l10n.dart';
 import '../models/explore_listing.dart';
 
 /// Card widget that presents one explore listing with image, title, and seller details.
@@ -72,7 +73,7 @@ class ExploreListingCard extends StatelessWidget {
             _SaveButton(
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${listing.title} saved')),
+                  SnackBar(content: Text(tr('{title} saved', {'title': listing.title}))),
                 );
               },
             ),

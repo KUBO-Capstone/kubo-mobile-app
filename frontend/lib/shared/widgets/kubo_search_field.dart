@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/app_svg_icon.dart';
+import '../../l10n/l10n.dart';
 
 /// Shared search field used by Search and Search Results pages.
 class KuboSearchField extends StatelessWidget {
@@ -60,7 +61,7 @@ class KuboSearchField extends StatelessWidget {
               textInputAction: TextInputAction.search,
               onSubmitted: onSubmitted,
               decoration: InputDecoration(
-                hintText: hintText,
+                hintText: tr(hintText),
                 hintStyle: const TextStyle(color: AppColors.gray, fontSize: 14),
                 border: InputBorder.none,
                 isDense: true,
@@ -77,7 +78,7 @@ class KuboSearchField extends StatelessWidget {
 
               return Semantics(
                 button: true,
-                label: 'Clear search',
+                label: tr('Clear search'),
                 onTap: onClear,
                 excludeSemantics: true,
                 child: InkResponse(

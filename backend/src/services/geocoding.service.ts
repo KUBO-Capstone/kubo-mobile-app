@@ -1,5 +1,4 @@
-import { DA_REGIONS } from "#market/bantay-presyo";
-import { REGION_CENTROIDS } from "#market/market-areas";
+import { REGION_CENTROIDS, REGION_NAMES } from "#market/market-areas";
 import { Place, PlaceModel, PlacePoint } from "#models/place.model";
 import { kmBetween } from "#services/trip-estimate";
 
@@ -78,7 +77,7 @@ const OSM_REGION_NAMES: Record<string, string[]> = {
 const regionNames = (region: string): string[] => {
     const label = regionLabel(region);
     if (!label) return [];
-    const official = DA_REGIONS.find((entry) => entry.region === label)?.regionName;
+    const official = REGION_NAMES[label];
     return [...(official ? [official] : []), ...(OSM_REGION_NAMES[label] ?? [])].map(fold);
 };
 

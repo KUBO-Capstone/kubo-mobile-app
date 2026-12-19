@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../shared/data/market_service.dart';
 
 /// State for the Market tab: the full product table, narrowed by the search
-/// box and the classification chips, in one section per DA category.
+/// box and the group chips, in one section per [MarketGroup].
 /// Everything is fetched once and filtered locally so typing feels instant.
 class MarketWatchController extends ChangeNotifier {
   MarketWatchController({MarketService? service}) : _service = service ?? MarketService();
@@ -19,21 +20,18 @@ class MarketWatchController extends ChangeNotifier {
 
   String query = '';
 
-  /// Null means the "All" chip.
-  String? classification;
+  /// The chip picked; null means "All".
+  MarketGroup? group;
 
   /// Sections the user expanded past [collapsedRowLimit].
-  final Set<String> expanded = <String>{};
+  final Set<MarketGroup> expanded = <MarketGroup>{};
 
-  /// Products whose current figures come from the DA import (vs. the seed).
-  int get realDataCount => _all.where((p) => p.isRealData).length;
-
-  /// Newest DA date across products; null until the importer has run.
-  DateTime? get latestRealAsOf {
+  /// Newest date of the prices from [source]; null when none are.
+  DateTime? latestFrom(String source) {
     DateTime? latest;
     for (final p in _all) {
       final date = p.asOf;
-      if (p.isRealData && date != null && (latest == null || date.isAfter(latest))) latest = date;
+      if (p.source == source && date != null && (latest == null || date.isAfter(latest))) latest = date;
     }
     return latest;
   }
@@ -59,13 +57,26 @@ class MarketWatchController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setClassification(String? value) {
-    if (value == classification) return;
-    classification = value;
+  void setGroup(MarketGroup? value) {
+    if (value == group) return;
+    group = value;
     notifyListeners();
   }
 
-  void toggleExpanded(String section) {
+  /// Whether [section] shows every product: the user opened it, or asked for
+  /// it alone, or is searching, where a hidden match would look missing.
+  bool isExpanded(MarketGroup section) => group != null || query.isNotEmpty || expanded.contains(section);
+
+  /// Whether "See more" has anything to do.
+  bool get canCollapse => group == null && query.isEmpty;
+
+  /// Chips to offer: only groups with a product.
+  List<MarketGroup> get groups {
+    final present = _all.map((p) => p.group).toSet();
+    return MarketGroup.values.where(present.contains).toList(growable: false);
+  }
+
+  void toggleExpanded(MarketGroup section) {
     if (!expanded.remove(section)) {
       expanded.add(section);
     }
@@ -73,41 +84,28 @@ class MarketWatchController extends ChangeNotifier {
   }
 
   bool _matches(MarketProductSummary product) {
-    if (classification != null && product.classification != classification) return false;
+    if (group != null && product.group != group) return false;
     if (query.isEmpty) return true;
     final needle = query.toLowerCase();
     return product.name.toLowerCase().contains(needle) ||
+        product.group.label.toLowerCase().contains(needle) ||
+        tr(product.group.label).toLowerCase().contains(needle) ||
         (product.category?.toLowerCase().contains(needle) ?? false) ||
         product.groups.any((g) => g.toLowerCase().contains(needle));
   }
 
-  /// The section a product is listed under: its DA category, one per
-  /// product. Products without one (Kubo's own tables, the seed) fall back
-  /// to their classification. Not `groups`: a product can have several.
-  static String sectionOf(MarketProductSummary product) => product.category ?? product.classification;
-
-  // DA categories in DA's order, then categories DA may add, then the
-  // classifications, then anything else.
-  static int _sectionRank(String name) {
-    final category = marketCategories.indexOf(name);
-    if (category >= 0) return category;
-    final classification = marketClassifications.indexOf(name);
-    return classification >= 0 ? 200 + classification : 100;
-  }
-
-  /// Matching products by section, sections in [_sectionRank] order, only
-  /// sections with at least one match. Products keep the server's order.
-  List<MapEntry<String, List<MarketProductSummary>>> get grouped {
-    final bySection = <String, List<MarketProductSummary>>{};
+  /// Matching products by group, in [MarketGroup] order, only groups with a
+  /// match. A to Z within each.
+  List<MapEntry<MarketGroup, List<MarketProductSummary>>> get grouped {
+    final byGroup = <MarketGroup, List<MarketProductSummary>>{};
     for (final product in _all.where(_matches)) {
-      bySection.putIfAbsent(sectionOf(product), () => []).add(product);
+      byGroup.putIfAbsent(product.group, () => []).add(product);
     }
-    final names = bySection.keys.toList()
-      ..sort((a, b) {
-        final byRank = _sectionRank(a).compareTo(_sectionRank(b));
-        return byRank != 0 ? byRank : a.toLowerCase().compareTo(b.toLowerCase());
-      });
-    return [for (final name in names) MapEntry(name, bySection[name]!)];
+    return [
+      for (final section in MarketGroup.values)
+        if (byGroup[section] case final products?)
+          MapEntry(section, products..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))),
+    ];
   }
 
   bool get hasData => _all.isNotEmpty;

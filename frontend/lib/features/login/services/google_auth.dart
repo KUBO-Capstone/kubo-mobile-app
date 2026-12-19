@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/constants/google_auth_config.dart';
+import '../../../l10n/l10n.dart';
 
 /// The user closed Google's sign-in without picking an account. Not an
 /// error: the login screen just stays as it was.
@@ -52,21 +53,21 @@ abstract final class GoogleAuth {
     final fake = pickerForTests;
     if (fake != null) return fake();
     if (!isSupported) {
-      throw Exception('Google sign-in is not available on this device.');
+      throw Exception(tr('Google sign-in is not available on this device.'));
     }
     if (!GoogleAuthConfig.isConfigured) {
       debugPrint('Google sign-in: GOOGLE_SERVER_CLIENT_ID was not passed with --dart-define.');
-      throw Exception('Google sign-in is not set up in this version of the app.');
+      throw Exception(tr('Google sign-in is not set up in this version of the app.'));
     }
     try {
       await _ensureInitialized();
       if (!GoogleSignIn.instance.supportsAuthenticate()) {
-        throw Exception('Google sign-in is not available on this device.');
+        throw Exception(tr('Google sign-in is not available on this device.'));
       }
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google did not confirm your account. Please try again.');
+        throw Exception(tr('Google did not confirm your account. Please try again.'));
       }
       return idToken;
     } on GoogleSignInException catch (error) {
@@ -97,31 +98,31 @@ abstract final class GoogleAuth {
         // by itself.
         return const GoogleSignInCancelled();
       case GoogleSignInExceptionCode.interrupted:
-        return Exception('Google sign-in was interrupted. Please try again.');
+        return Exception(tr('Google sign-in was interrupted. Please try again.'));
       case GoogleSignInExceptionCode.providerConfigurationError:
         // Android: Google Play services missing, disabled or too old.
         return Exception(
           defaultTargetPlatform == TargetPlatform.android
-              ? 'Google sign-in needs an up-to-date Google Play services. Update it from the Play Store, then try again.'
-              : 'Google sign-in is not available on this device.',
+              ? tr('Google sign-in needs an up-to-date Google Play services. Update it from the Play Store, then try again.')
+              : tr('Google sign-in is not available on this device.'),
         );
       case GoogleSignInExceptionCode.clientConfigurationError:
-        return Exception('Google sign-in is not set up correctly in this version of the app.');
+        return Exception(tr('Google sign-in is not set up correctly in this version of the app.'));
       case GoogleSignInExceptionCode.uiUnavailable:
-        return Exception('Could not open Google sign-in. Please try again.');
+        return Exception(tr('Could not open Google sign-in. Please try again.'));
       default:
         // unknownError, userMismatch, and any code a later version adds.
         break;
     }
     // Android's Credential Manager has no account to offer.
     if (description.startsWith('No credential available')) {
-      return Exception('There is no Google account on this device. Add one in your phone\'s Settings, then try again.');
+      return Exception(tr('There is no Google account on this device. Add one in your phone\'s Settings, then try again.'));
     }
     // Credential Manager's "[28444] Developer console is not set up
     // correctly": this build's package name + SHA-1 is not registered.
     if (description.contains('28444') || description.toLowerCase().contains('developer console')) {
-      return Exception('Google sign-in is not set up correctly in this version of the app.');
+      return Exception(tr('Google sign-in is not set up correctly in this version of the app.'));
     }
-    return Exception('Google sign-in failed. Check your connection and try again.');
+    return Exception(tr('Google sign-in failed. Check your connection and try again.'));
   }
 }

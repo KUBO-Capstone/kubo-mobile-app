@@ -479,7 +479,7 @@ class _ListingsMapState extends State<ListingsMap> {
                                 urlTemplate:
                                     'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                 // Required by the OpenStreetMap tile usage policy.
-                                userAgentPackageName: 'com.example.frontend',
+                                userAgentPackageName: 'com.kubo.app',
                               ),
                               // Shows how far the distance filter reaches.
                               if (widget.focusLocation != null)

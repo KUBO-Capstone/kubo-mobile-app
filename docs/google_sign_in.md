@@ -39,8 +39,8 @@ Use one project for the app. All three OAuth clients below must be in the
 | Client type | Fill in | Where its ID goes |
 |---|---|---|
 | **Web application** | Name only. No origins or redirect URIs needed | `backend/.env` → `GOOGLE_CLIENT_IDS`, **and** `frontend/dart_defines.json` → `GOOGLE_SERVER_CLIENT_ID` |
-| **Android** | Package name `com.example.frontend` + one SHA-1 (see §2). Create **one Android client per SHA-1** | Nowhere in the code. Google matches the app by package name + signing certificate |
-| **iOS** | Bundle ID `com.example.frontend` | `frontend/dart_defines.json` → `GOOGLE_IOS_CLIENT_ID`, and reversed in `ios/Flutter/GoogleSignIn.xcconfig` (see §3) |
+| **Android** | Package name `com.kubo.app` + one SHA-1 (see §2). Create **one Android client per SHA-1** | Nowhere in the code. Google matches the app by package name + signing certificate |
+| **iOS** | Bundle ID `com.kubo.app` | `frontend/dart_defines.json` → `GOOGLE_IOS_CLIENT_ID`, and reversed in `ios/Flutter/GoogleSignIn.xcconfig` (see §3) |
 
 Why the Web client matters: both phones ask Google for an ID token *for the
 Web client* (`serverClientId`). So the token's `aud` is the Web client ID, and
@@ -50,7 +50,7 @@ the backend log.
 
 ## 2. Android
 
-- Package name: `com.example.frontend` (`android/app/build.gradle.kts`, `applicationId`).
+- Package name: `com.kubo.app` (`android/app/build.gradle.kts`, `applicationId`).
 - `minSdk`: 24, Flutter's default. No `google-services.json` is needed,
   because the Web client ID is passed in from Dart.
 - Register an Android OAuth client for **every key that signs a build people
@@ -67,18 +67,21 @@ the backend log.
 
 Current state of this repo: `release` is signed with the **debug key**
 (`signingConfig = signingConfigs.getByName("debug")`), so today a release build
-on a given machine uses that machine's debug SHA-1. Before publishing:
+on a given machine uses that machine's debug SHA-1.
 
-1. Pick a real application ID. Play rejects `com.example.*`. Change
-   `applicationId`/`namespace` and the iOS bundle ID, then create new Android
-   and iOS OAuth clients for them. A new ID installs as a separate app, and
-   existing installs lose their saved login.
-2. Create an upload keystore, sign `release` with it, and register its SHA-1.
-3. After the first Play upload, register the Play App Signing SHA-1 as well.
+The application ID was `com.example.frontend` until 2026-12-19. Android OAuth
+clients made for that name no longer match: create them again for
+`com.kubo.app`, same SHA-1s. Phones with the old build installed see the new
+one as a separate app, so uninstall the old one.
+
+Before publishing:
+
+1. Create an upload keystore, sign `release` with it, and register its SHA-1.
+2. After the first Play upload, register the Play App Signing SHA-1 as well.
 
 ## 3. iOS
 
-- Bundle ID: `com.example.frontend` (Runner target). It must match the iOS
+- Bundle ID: `com.kubo.app` (Runner target). It must match the iOS
   OAuth client.
 - Deployment target 12.0 or later (already 12.0).
 - The iOS client ID is passed to `initialize()` from `GOOGLE_IOS_CLIENT_ID`, so

@@ -10,8 +10,9 @@ import '../../../shared/widgets/kubo_password_field.dart';
 import '../../shell/screens/app_shell.dart';
 import '../services/auth_service.dart';
 
-/// Forgot password, in two steps on one page: the email to send a code to,
-/// then the code with a new password, which signs straight in.
+/// Forgot password, in three steps on one page: the email to send a code to,
+/// the code, checked before going on, then the new password, which signs
+/// straight in. Back goes to the step before.
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key, this.email = '', this.service});
 
@@ -25,6 +26,9 @@ class ForgotPasswordPage extends StatefulWidget {
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
+/// The server's answer to a wrong or expired code (password-reset.controller.ts).
+const _wrongCode = 'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.';
+
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   late final TextEditingController _email = TextEditingController(text: widget.email);
   final _code = TextEditingController();
@@ -34,9 +38,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   /// Where the code went; null until one was asked for.
   String? _sentTo;
+
+  /// The code the server said is right; null until then.
+  String? _checkedCode;
   bool _busy = false;
 
-  /// Set by the button; before that no field complains.
+  /// Set by the step's button; before that no field complains.
   bool _submitted = false;
 
   @override
@@ -82,6 +89,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       final again = _sentTo != null;
       setState(() {
         _sentTo = email;
+        _checkedCode = null;
         _submitted = false;
         _code.clear();
       });
@@ -89,14 +97,53 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     });
   }
 
+  Future<void> _checkCode() async {
+    setState(() => _submitted = true);
+    if (_codeError != null) return;
+    final code = _code.text.trim();
+    await _run(() async {
+      await _service.verifyResetCode(email: _sentTo!, code: code);
+      if (!mounted) return;
+      setState(() {
+        _checkedCode = code;
+        _submitted = false;
+      });
+    });
+  }
+
   Future<void> _resetPassword() async {
     setState(() => _submitted = true);
-    if (_codeError != null || _passwordError != null || _confirmationError != null) return;
+    if (_passwordError != null || _confirmationError != null) return;
     await _run(() async {
-      await _service.resetPassword(email: _sentTo!, code: _code.text.trim(), newPassword: _password.text);
+      try {
+        await _service.resetPassword(email: _sentTo!, code: _checkedCode!, newPassword: _password.text);
+      } catch (error) {
+        // The code ran out while the password was being typed: back to it.
+        if (mounted && error.toString().contains(trServer(_wrongCode))) {
+          setState(() {
+            _checkedCode = null;
+            _submitted = false;
+            _code.clear();
+          });
+        }
+        rethrow;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Password updated successfully.'))));
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(AppShell.route(), (_) => false);
+    });
+  }
+
+  /// Back from the code goes to the email, back from the password to the code.
+  void _stepBack() {
+    if (_busy) return;
+    setState(() {
+      _submitted = false;
+      if (_checkedCode != null) {
+        _checkedCode = null;
+      } else {
+        _sentTo = null;
+      }
     });
   }
 
@@ -123,22 +170,29 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final sentTo = _sentTo;
-    return Scaffold(
-      appBar: KuboPageAppBar(title: tr('Forgot Password')),
-      body: AutofillGroup(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: sentTo == null ? _emailStep() : _codeStep(sentTo),
+    return PopScope(
+      canPop: sentTo == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stepBack();
+      },
+      child: Scaffold(
+        appBar: KuboPageAppBar(title: tr('Forgot Password')),
+        body: AutofillGroup(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: sentTo == null
+                ? _emailStep()
+                : _checkedCode == null
+                    ? _codeStep(sentTo)
+                    : _passwordStep(sentTo),
+          ),
         ),
       ),
     );
   }
 
   List<Widget> _emailStep() => [
-        Text(
-          tr('Enter the email of your Kubo account. We will send you a code to set a new password.'),
-          style: const TextStyle(color: AppColors.black, fontSize: 14, height: 1.45),
-        ),
+        _intro(tr('Enter the email of your Kubo account. We will send you a code to set a new password.')),
         const SizedBox(height: 20),
         TextField(
           controller: _email,
@@ -154,21 +208,29 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   List<Widget> _codeStep(String sentTo) => [
         // "If": the server does not say whether the email has an account.
-        Text(
-          tr('If {email} has a Kubo account, a 6-digit code is on its way. Check your Spam folder too. The code works for 15 minutes.', {'email': sentTo}),
-          style: const TextStyle(color: AppColors.black, fontSize: 14, height: 1.45),
-        ),
+        _intro(tr('If {email} has a Kubo account, a 6-digit code is on its way. Check your Spam folder too. The code works for 15 minutes.', {'email': sentTo})),
         const SizedBox(height: 20),
         TextField(
           controller: _code,
+          autofocus: true,
           keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.next,
+          textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          onSubmitted: (_) => _checkCode(),
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 6),
           decoration: InputDecoration(labelText: tr('6-Digit Code'), errorText: _codeError),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
+        _button(tr('Verify Code'), _checkCode),
+        const SizedBox(height: 8),
+        TextButton(onPressed: _busy ? null : _sendCode, child: Text(tr('Send a New Code'))),
+        TextButton(onPressed: _busy ? null : _stepBack, child: Text(tr('Use a Different Email'))),
+      ];
+
+  List<Widget> _passwordStep(String sentTo) => [
+        _intro(tr('Code verified. Create a new password for {email}.', {'email': sentTo})),
+        const SizedBox(height: 20),
         KuboPasswordField(
           controller: _password,
           textInputAction: TextInputAction.next,
@@ -187,13 +249,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 24),
         _button(tr('Set New Password'), _resetPassword),
-        const SizedBox(height: 8),
-        TextButton(onPressed: _busy ? null : _sendCode, child: Text(tr('Send a New Code'))),
-        TextButton(
-          onPressed: _busy ? null : () => setState(() => _sentTo = null),
-          child: Text(tr('Use a Different Email')),
-        ),
       ];
+
+  Widget _intro(String text) =>
+      Text(text, style: const TextStyle(color: AppColors.black, fontSize: 14, height: 1.45));
 
   Widget _button(String label, VoidCallback onPressed) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 50),

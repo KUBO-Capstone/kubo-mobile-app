@@ -13,20 +13,18 @@ export const PasswordResetModel: PasswordResetStore = {
         `, [userId, codeHash, ttlSeconds]);
     },
 
-    // Counted before the code is compared, in one statement, so tries sent
-    // at the same moment cannot get past the limit together.
-    async takeAttempt(userId, maxAttempts) {
-        const { rows } = await pool.query<{ code_hash: string }>(`
-            UPDATE password_reset_codes SET attempts = attempts + 1
-            WHERE user_id = $1 AND attempts < $2 AND expires_at > now()
-            RETURNING code_hash
-        `, [userId, maxAttempts]);
-        return rows[0]?.code_hash;
-    },
-
-    async returnAttempt(userId) {
-        await pool.query(
-            'UPDATE password_reset_codes SET attempts = attempts - 1 WHERE user_id = $1 AND attempts > 0', [userId]);
+    // Compared and counted in one statement, on the row as it is at that
+    // moment: wrong guesses sent together cannot get past the limit, right
+    // ones sent together all pass, and a code that has just been replaced is
+    // never the one compared or counted.
+    async tryCode(userId, codeHash, maxAttempts) {
+        const { rows } = await pool.query<{ matches: boolean }>(`
+            UPDATE password_reset_codes
+            SET attempts = attempts + CASE WHEN code_hash = $2 THEN 0 ELSE 1 END
+            WHERE user_id = $1 AND attempts < $3 AND expires_at > now()
+            RETURNING code_hash = $2 AS matches
+        `, [userId, codeHash, maxAttempts]);
+        return rows[0]?.matches === true;
     },
 
     // Deleting the code is what claims it: of two requests with the same

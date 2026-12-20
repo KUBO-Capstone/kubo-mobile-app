@@ -138,6 +138,21 @@ class _ListingPageState extends State<ListingPage> {
     SyntheticListingRecord listing, {
     required bool profileIncomplete,
   }) {
+    return _dealButton(context) ??
+        ActionButton(
+          label: tr('Make Offer'),
+          color: AppColors.green,
+          textColor: AppColors.white,
+          dimmed: profileIncomplete,
+          onPressed: () => _makeOffer(context, listing),
+        );
+  }
+
+  /// The button for what the buyer already has going on this listing (every
+  /// case of [_offerButton] but Make Offer), or null when there is nothing.
+  /// Shown on a sold-out listing too: the deal that took the last of the
+  /// stock still needs its pickup and its order.
+  Widget? _dealButton(BuildContext context) {
     final thread = _controller.thread;
     final userId = AuthService.currentUserId;
     if (thread != null && userId != null) {
@@ -173,13 +188,7 @@ class _ListingPageState extends State<ListingPage> {
         );
       }
     }
-    return ActionButton(
-      label: tr('Make Offer'),
-      color: AppColors.green,
-      textColor: AppColors.white,
-      dimmed: profileIncomplete,
-      onPressed: () => _makeOffer(context, listing),
-    );
+    return null;
   }
 
   Widget _openThreadButton(
@@ -626,8 +635,9 @@ class _ListingPageState extends State<ListingPage> {
                           textColor: AppColors.white,
                           onPressed: () => _manage(context, listing),
                         )
-                        : listing.isSoldOut
-                        // Nothing left to ask about or offer on.
+                        // Nothing left to ask about or offer on, unless the
+                        // buyer has a deal here (_dealButton).
+                        : listing.isSoldOut && _dealButton(context) == null
                         ? SizedBox(
                           width: double.infinity,
                           child: ActionButton(

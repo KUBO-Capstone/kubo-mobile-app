@@ -1,6 +1,8 @@
 import { Request, RequestHandler, Response } from "express";
 import { isVideoUrl, readStoredImages } from "#controllers/upload.controller";
 import { ConversationModel, ConversationSummary } from "#models/conversation.model";
+import { NegotiationModel } from "#models/negotiation.model";
+import { isRowId } from "#database/pg";
 import { ProductModel } from "#models/product.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { isMessageId } from "#models/message.model";
@@ -50,15 +52,24 @@ export const getConversation = async (req: Request, res: Response): Promise<void
 // offer waits on the seller, Make Offer once nothing is open. Null when they
 // have no thread there. Found even if they deleted the chat, since an offer
 // in it can still be open.
+// An unfinished deal there (accepted, not yet received or cancelled) is the
+// negotiation shown, even when a later offer exists (made before one deal
+// per listing was enforced): it is what blocks a new offer, so the page
+// shows Arrange Pickup or View Order rather than Make Offer.
 export const getListingConversation = async (req: Request, res: Response): Promise<void> => {
     const buyerId = authUserId(res);
     const productId = readId(req.params.productId);
-    if (!productId) {
+    if (!productId || !isRowId(productId)) {
         res.status(400).json({ success: false, message: 'Invalid listing id' });
         return;
     }
     const conversationId = await ConversationModel.findBuyerThreadId(buyerId, productId);
-    const conversation = conversationId === undefined ? undefined : await ConversationModel.findById(conversationId, buyerId);
+    if (conversationId === undefined) {
+        res.json({ success: true, data: null });
+        return;
+    }
+    const deal = await NegotiationModel.findUnfinishedDealForBuyer(buyerId, productId);
+    const conversation = await ConversationModel.findById(conversationId, buyerId, deal?.negotiation_id);
     res.json({ success: true, data: conversation ?? null });
 };
 

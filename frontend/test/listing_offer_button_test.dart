@@ -60,9 +60,9 @@ Map<String, dynamic> _thread({
   ],
 };
 
-Future<void> _open(WidgetTester tester, FakeApi api) async {
+Future<void> _open(WidgetTester tester, FakeApi api, {SyntheticListingRecord listing = _listing}) async {
   await api.run(() async {
-    await tester.pumpWidget(const MaterialApp(home: ListingPage(listing: _listing)));
+    await tester.pumpWidget(MaterialApp(home: ListingPage(listing: listing)));
     await tester.pumpAndSettle();
   });
 }
@@ -209,6 +209,8 @@ void main() {
     expect(find.text('Make Offer'), findsNothing);
   });
 
+  group('sold out', soldOutTests);
+
   testWidgets('signed out, the page does not look up a thread', (tester) async {
     AuthService.currentUser = null;
     final api = FakeApi();
@@ -223,5 +225,57 @@ void main() {
     await _open(tester, api);
     expect(api.requests.where((r) => r.url.path.contains('/conversations/')), isEmpty);
     expect(find.text('Manage Listing'), findsOneWidget);
+  });
+}
+
+// The offer that took the last of the stock leaves the listing sold out; the
+// buyer still needs a way to their deal. Nobody else can offer.
+void soldOutTests() {
+  const soldOut = SyntheticListingRecord(
+    id: '12',
+    title: 'Calamansi',
+    price: 'PHP 80 / kg',
+    locationLabel: 'Malolos',
+    regionLabel: 'Region III',
+    sellerLabel: 'Maria Santos',
+    imageAssetPath: 'assets/images/Placeholder_img.png',
+    productId: 12,
+    sellerId: 99,
+    status: 'out of stock',
+  );
+
+  testWidgets('sold out with no deal there: Sold, and no Make Offer', (tester) async {
+    await _open(tester, FakeApi({'GET /conversations/listing/12': (_) => null}), listing: soldOut);
+    expect(find.text('Sold'), findsOneWidget);
+    expect(find.text('Make Offer'), findsNothing);
+    expect(find.text('Message'), findsNothing);
+  });
+
+  testWidgets('sold out once the deal is done: Sold again', (tester) async {
+    await _open(
+      tester,
+      FakeApi({'GET /conversations/listing/12': (_) => _thread(status: 'accepted', orderStatus: 'delivered')}),
+      listing: soldOut,
+    );
+    expect(find.text('Sold'), findsOneWidget);
+    expect(find.text('Make Offer'), findsNothing);
+  });
+
+  testWidgets('sold out by the buyer\'s own deal: Arrange Pickup', (tester) async {
+    await _open(tester, FakeApi({'GET /conversations/listing/12': (_) => _thread(status: 'accepted')}), listing: soldOut);
+    expect(find.text('Arrange Pickup'), findsOneWidget);
+    expect(find.text('Message'), findsOneWidget);
+    expect(find.text('Sold'), findsNothing);
+  });
+
+  testWidgets('sold out with the buyer\'s order on its way: View Order', (tester) async {
+    await _open(
+      tester,
+      FakeApi({'GET /conversations/listing/12': (_) => _thread(status: 'accepted', orderStatus: 'in transit')}),
+      listing: soldOut,
+    );
+    expect(find.text('View Order'), findsOneWidget);
+    expect(find.text('Sold'), findsNothing);
+    expect(find.text('Make Offer'), findsNothing);
   });
 }

@@ -20,12 +20,15 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/message_service.dart';
+import '../../../shared/data/share_service.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
 import '../../../shared/widgets/trip_estimate_line.dart';
 import '../../chat/screens/chat_page.dart';
+import '../../chat/widgets/withdraw_offer_dialog.dart';
 import '../../login/services/auth_service.dart';
+import '../../orders/screens/order_page.dart';
 import '../../report/screens/report_target_page.dart';
 import '../../saved/providers/saved_listings_controller.dart';
 import '../../shell/providers/app_shell_controller.dart';
@@ -119,6 +122,122 @@ class _ListingPageState extends State<ListingPage> {
     _controller.refresh();
   }
 
+  /// The main button beside Message, from the buyer's thread on this
+  /// listing, so it never offers what the server would refuse:
+  /// - Make Offer when nothing is open there (or there is no thread yet).
+  /// - Withdraw Offer while their offer waits on the seller; View Offer
+  ///   instead once their withdrawals on this listing are used up.
+  /// - View Counter when the seller has countered and it is their move.
+  /// - Arrange Pickup for an accepted deal that still needs its handover.
+  /// - View Order while their order is not yet received or cancelled: one
+  ///   deal per listing at a time, so no new offer until then.
+  /// View Offer, View Counter and Arrange Pickup open the chat, where the
+  /// offer card has every option; View Order opens the order.
+  Widget _offerButton(
+    BuildContext context,
+    SyntheticListingRecord listing, {
+    required bool profileIncomplete,
+  }) {
+    return _dealButton(context) ??
+        ActionButton(
+          label: tr('Make Offer'),
+          color: AppColors.green,
+          textColor: AppColors.white,
+          dimmed: profileIncomplete,
+          onPressed: () => _makeOffer(context, listing),
+        );
+  }
+
+  /// The button for what the buyer already has going on this listing (every
+  /// case of [_offerButton] but Make Offer), or null when there is nothing.
+  /// Shown on a sold-out listing too: the deal that took the last of the
+  /// stock still needs its pickup and its order.
+  Widget? _dealButton(BuildContext context) {
+    final thread = _controller.thread;
+    final userId = AuthService.currentUserId;
+    if (thread != null && userId != null) {
+      if (thread.hasOpenOffer && !thread.isOfferTurnOf(userId)) {
+        final left = thread.withdrawalsLeft;
+        if (left == null || left > 0) {
+          return ActionButton(
+            label: tr('Withdraw Offer'),
+            color: Colors.redAccent,
+            textColor: Colors.redAccent,
+            outlined: true,
+            onPressed:
+                _controller.isOfferBusy
+                    ? null
+                    : () => _withdrawOffer(context, thread, userId),
+          );
+        }
+        return _openThreadButton(context, tr('View Offer'), thread);
+      }
+      if (thread.hasOpenOffer) {
+        return _openThreadButton(context, tr('View Counter'), thread);
+      }
+      if (thread.canPlaceOrder(userId)) {
+        return _openThreadButton(context, tr('Arrange Pickup'), thread);
+      }
+      final orderId = thread.orderId;
+      if (orderId != null && thread.hasOpenOrder) {
+        return ActionButton(
+          label: tr('View Order'),
+          color: AppColors.green,
+          textColor: AppColors.white,
+          onPressed: () => _openOrder(context, orderId),
+        );
+      }
+    }
+    return null;
+  }
+
+  Widget _openThreadButton(
+    BuildContext context,
+    String label,
+    ConversationRecord thread,
+  ) {
+    return ActionButton(
+      label: label,
+      color: AppColors.green,
+      textColor: AppColors.white,
+      onPressed: () => _openThread(context, thread.id),
+    );
+  }
+
+  Future<void> _openThread(BuildContext context, int conversationId) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatPage(conversationId: conversationId),
+      ),
+    );
+    // Whatever was done in there (accepted, countered, withdrawn) shows here.
+    _controller.refresh();
+  }
+
+  Future<void> _openOrder(BuildContext context, int orderId) async {
+    await Navigator.of(context).push<bool>(
+      KuboPageRoute<bool>(builder: (_) => OrderPage(orderId: orderId)),
+    );
+    // Received or cancelled in there: Make Offer comes back.
+    _controller.refresh();
+  }
+
+  Future<void> _withdrawOffer(
+    BuildContext context,
+    ConversationRecord thread,
+    int userId,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    // The offer the dialog describes; the server refuses if another has
+    // taken its place by the time it is confirmed.
+    final offerId = thread.activeOfferId;
+    if (!await confirmWithdrawOffer(context, thread, userId)) return;
+    final error = await _controller.withdrawOffer(offerId: offerId);
+    messenger.showSnackBar(
+      SnackBar(content: Text(error ?? tr('Offer withdrawn.'))),
+    );
+  }
+
   // Opens (or creates) the buyer's thread on this listing without an offer.
   Future<void> _message(
     BuildContext context,
@@ -188,11 +307,37 @@ class _ListingPageState extends State<ListingPage> {
     ];
   }
 
+  /// The listing's share link, once the server has given it.
+  Uri? _shareLink;
+  bool _gettingShareLink = false;
+
+  // The link is https://<server>/s/<code>, with a random code: it shows a
+  // preview card in chats and opens the app on a phone that has it.
   Future<void> _share(SyntheticListingRecord listing) async {
+    final productId = listing.productId;
+    if (productId == null || _gettingShareLink) return;
+    final messenger = ScaffoldMessenger.of(context);
+    var link = _shareLink;
+    if (link == null) {
+      _gettingShareLink = true;
+      final service = ShareService();
+      try {
+        link = _shareLink = await service.linkTo(ShareTargetType.listing, productId);
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr('Could not make a share link. {reason}', {'reason': error.toString().replaceFirst('Exception: ', '')}))),
+        );
+        return;
+      } finally {
+        _gettingShareLink = false;
+        service.dispose();
+      }
+    }
+    if (!mounted) return;
     final where =
         listing.locationLabel.isEmpty ? '' : tr(' in {locationLabel}', {'locationLabel': listing.locationLabel});
     await Share.share(
-      tr('{title}, {price}{where}.\n\n' 'See it on Kubo: https://kubo.app/listing/{productId}', {'title': listing.title, 'price': listing.price, 'where': where, 'productId': listing.productId}),
+      tr('{title}, {price}{where}.\n\n' 'See it on Kubo: {link}', {'title': listing.title, 'price': listing.price, 'where': where, 'link': link}),
       subject: tr('{title} on Kubo', {'title': listing.title}),
     );
   }
@@ -490,8 +635,9 @@ class _ListingPageState extends State<ListingPage> {
                           textColor: AppColors.white,
                           onPressed: () => _manage(context, listing),
                         )
-                        : listing.isSoldOut
-                        // Nothing left to ask about or offer on.
+                        // Nothing left to ask about or offer on, unless the
+                        // buyer has a deal here (_dealButton).
+                        : listing.isSoldOut && _dealButton(context) == null
                         ? SizedBox(
                           width: double.infinity,
                           child: ActionButton(
@@ -522,12 +668,10 @@ class _ListingPageState extends State<ListingPage> {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: ActionButton(
-                                    label: tr('Make Offer'),
-                                    color: AppColors.green,
-                                    textColor: AppColors.white,
-                                    dimmed: profileIncomplete,
-                                    onPressed: () => _makeOffer(context, listing),
+                                  child: _offerButton(
+                                    context,
+                                    listing,
+                                    profileIncomplete: profileIncomplete,
                                   ),
                                 ),
                               ],

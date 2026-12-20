@@ -29,6 +29,23 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Share links (https://<shareHost>/s/<code>) open the app at the
+                 listing or profile (lib/features/share). autoVerify: Android
+                 checks the server's /.well-known/assetlinks.json and, when it
+                 names this app's signing key, opens such links here without
+                 asking. shareHost is set in build.gradle.kts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="${shareHost}" android:pathPrefix="/s/"/>
+            </intent-filter>
+            <!-- Links are handled by app_links (ShareLinkRouter), not by
+                 Flutter's own deep linking, which would push the link's path
+                 as a route in place of the login screen. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
         </activity>
         <!-- How notifications look. MainActivity creates the channel. -->
         <meta-data

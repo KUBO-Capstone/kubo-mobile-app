@@ -40,7 +40,7 @@ before(async () => {
     app.post('/login', limits.loginIpLimiter, limits.loginAccountLimiter, (req, res) => {
         res.status(req.body.password === 'right' ? 200 : 401).json({});
     });
-    await new Promise<void>((ok) => { server = app.listen(0, '127.0.0.1', ok); });
+    await new Promise<void>((ok) => { server = app.listen(0, '127.0.0.1', () => ok()); });
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
@@ -80,7 +80,7 @@ test('wrong passwords for one account are cut off; email case does not reset the
     for (let i = 0; i < 4; i++) assert.equal((await login(i % 2 ? 'Victim@Example.com' : 'victim@example.com ', 'wrong')).status, 401);
     const limited = await login('victim@example.com', 'right');
     assert.equal(limited.status, 429);
-    assert.match((await limited.json()).message, /Too many sign-in attempts/);
+    assert.match(((await limited.json()) as { message: string }).message, /Too many sign-in attempts/);
     // Other accounts can still sign in.
     assert.equal((await login('someone@example.com', 'right')).status, 200);
 });
@@ -126,7 +126,7 @@ test('an email gets 3 reset codes an hour, however it is typed', async () => {
     }
     const limited = await askForCode('maria@example.com');
     assert.equal(limited.status, 429);
-    assert.match((await limited.json()).message, /Too many password reset attempts/);
+    assert.match(((await limited.json()) as { message: string }).message, /Too many password reset attempts/);
     assert.ok(Number(limited.headers.get('retry-after')) > 0);
     // Someone else's email is not held back.
     assert.equal((await askForCode('juan@example.com')).status, 200);

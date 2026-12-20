@@ -4,6 +4,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_top_banner.dart';
 import '../../notification/services/notification_router.dart';
 import '../../saved/providers/saved_listings_controller.dart';
+import '../../share/share_link_router.dart';
 import '../screens/login_page.dart';
 import '../services/auth_service.dart';
 
@@ -40,8 +41,10 @@ Future<void> confirmAndLogOut(BuildContext context) async {
 void endSessionAndShowLogin(NavigatorState navigator) {
   AuthService.logout();
   SavedListingsController.instance.clear();
-  // A notification tapped for the old account must not open for the next.
+  // A notification tapped for the old account must not open for the next,
+  // nor a share link.
   NotificationRouter.clearPending();
+  ShareLinkRouter.clearPending();
   KuboTopBanner.dismiss();
   navigator.pushNamedAndRemoveUntil(LoginPage.routeName, (_) => false);
 }

@@ -8,6 +8,7 @@ import '../../../shared/data/negotiation_service.dart';
 import '../../../shared/data/order_service.dart';
 import '../../../shared/widgets/kubo_image.dart';
 import 'counter_offer_dialog.dart';
+import 'withdraw_offer_dialog.dart';
 
 /// Sends a response to the offer on the table. [fulfillment] only goes with
 /// a counter that changes the handover; [reason] only with a seller's
@@ -252,60 +253,13 @@ class _OfferControl extends StatelessWidget {
     onRespond(NegotiationAction.decline, reason: reason);
   }
 
-  // Withdrawals are limited per listing, so say how many are left and what
-  // happens to the negotiation before taking the offer back.
   Future<void> _withdraw(BuildContext context) async {
     // Only the offer this dialog describes is withdrawn; if it is no longer
     // the one on the table by the time it is confirmed, the server refuses.
     final offerId = conversation.activeOfferId;
-    final left = conversation.withdrawalsLeft;
-    final previous = conversation.offerBeforeCurrent;
-    final isCounter = conversation.isSeller(userId) || previous != null;
-    final what = isCounter ? tr('counter-offer') : tr('offer');
-    final outcome =
-        previous == null
-            ? tr('This closes the negotiation. You can make a new offer afterwards.')
-            : tr('The previous offer of PHP {price} × ' '{quantity} {unit} goes back on the table, ' 'and the history stays in the chat.', {'price': formatAmount(previous.price), 'quantity': formatAmount(previous.quantity), 'unit': conversation.unit});
-    final allowance =
-        left == null
-            ? null
-            : left <= 1
-            ? tr('This is your last withdrawal on this listing.')
-            : tr('You can withdraw {left} more {times} on this listing after this.', {'left': left - 1, 'times': left - 1 == 1 ? tr('time') : tr('times')});
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text(tr('Withdraw your {what}?', {'what': what})),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(outcome),
-                if (allowance != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    allowance,
-                    style: TextStyle(
-                      color: left! <= 1 ? Colors.redAccent : AppColors.gray,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Keep It'))),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                child: Text(tr('Withdraw {what}', {'what': isCounter ? tr('Counter') : tr('Offer')})),
-              ),
-            ],
-          ),
-    );
-    if (confirmed == true) onRespond(NegotiationAction.withdraw, offerId: offerId);
+    if (await confirmWithdrawOffer(context, conversation, userId)) {
+      onRespond(NegotiationAction.withdraw, offerId: offerId);
+    }
   }
 
   // Calling off an agreed deal lets the other person down, so ask first.

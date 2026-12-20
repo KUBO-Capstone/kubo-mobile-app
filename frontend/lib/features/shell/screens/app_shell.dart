@@ -10,6 +10,7 @@ import '../../legal/screens/legal_update_page.dart';
 import '../../login/services/auth_service.dart';
 import '../../market/screens/market_page.dart';
 import '../../notification/services/notification_router.dart';
+import '../../share/share_link_router.dart';
 import '../../profile/screens/profile_page.dart';
 import '../../search/screens/search_page.dart';
 import '../providers/app_shell_controller.dart';
@@ -72,16 +73,20 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _controller.addListener(_handleTabChanged);
     AuthService.currentUserListenable.addListener(_handleUserChanged);
-    // Every sign-in lands here: a notification tapped while signed out
-    // opens now, on top of the shell, so Back from it returns to the app.
-    // Not over the Terms screen (openPending waits for acceptance).
+    // Every sign-in lands here: a notification or share link tapped while
+    // signed out opens now, on top of the shell, so Back from it returns to
+    // the app. Not over the Terms screen (openPending waits for acceptance).
     _openPendingNotification();
   }
 
   void _openPendingNotification() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!NotificationRouter.openPending(Navigator.of(context))) _welcome();
+      final navigator = Navigator.of(context);
+      // Both, if both are waiting: the link ends up on top.
+      final openedNotification = NotificationRouter.openPending(navigator);
+      final openedLink = ShareLinkRouter.openPending(navigator);
+      if (!openedNotification && !openedLink) _welcome();
     });
   }
 

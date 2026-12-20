@@ -32,7 +32,7 @@ before(async () => {
         (_req, res) => { res.json({ urls: res.locals.uploadedImages }); });
     app.post('/media', receiveImages({ field: 'photos', folder: 'chats', maxFiles: 1, maxBytes: 8 * 1024 * 1024, maxVideoBytes: 1024 * 1024, messages: {} }),
         (_req, res) => { res.json({ urls: res.locals.uploadedImages }); });
-    await new Promise<void>((ok) => { server = app.listen(0, '127.0.0.1', ok); });
+    await new Promise<void>((ok) => { server = app.listen(0, '127.0.0.1', () => ok()); });
     const address = server.address();
     base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
 });

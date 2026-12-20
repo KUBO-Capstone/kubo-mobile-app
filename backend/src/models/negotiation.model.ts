@@ -247,6 +247,27 @@ export const NegotiationModel = {
         return rows[0] ? mapNegotiation(rows[0]) : undefined;
     },
 
+    // The buyer's deal on a listing that is still under way: an accepted
+    // offer whose order is not yet received or cancelled, or (from before
+    // offers carried the handover) one with no order yet. A buyer has one
+    // deal per listing at a time, so the controller refuses a new offer
+    // while there is one. No race: the buyer's open offer blocks a new one
+    // until it is accepted, and accepting writes the order in the same
+    // transaction, so this always sees it.
+    async findUnfinishedDealForBuyer(buyerId: number, productId: number): Promise<{ negotiation_id: number; order_id: number | null } | undefined> {
+        const { rows } = await pool.query(`
+            SELECT n.negotiation_id, o.order_id
+            FROM negotiations n
+            LEFT JOIN orders o ON o.negotiation_id = n.negotiation_id
+            WHERE n.buyer_id = $1 AND n.product_id = $2 AND n.status = 'accepted'
+              AND (o.order_id IS NULL OR o.order_status IN ('pending', 'in transit'))
+            ORDER BY n.negotiation_id DESC
+            LIMIT 1
+        `, [buyerId, productId]);
+        if (!rows[0]) return undefined;
+        return { negotiation_id: Number(rows[0].negotiation_id), order_id: rows[0].order_id === null ? null : Number(rows[0].order_id) };
+    },
+
     // An offer always lives inside the buyer/seller thread for that listing
     // (negotiations.conversation_id is NOT NULL), so the chat screen can show
     // it as the first message the way Carousell does. Read back inside the

@@ -381,11 +381,16 @@ class ConversationRecord {
   }
 
   /// Whether [userId] can open a fresh offer: only the buyer, only when the
-  /// last one is closed (or there is none) and the listing is still up. An
-  /// accepted offer that has not been ordered yet blocks a new one — the
-  /// buyer should place the order (or the seller should wait) instead.
+  /// last one is closed (or there is none) and the listing is still up. A
+  /// buyer has one deal per listing at a time, so an accepted offer that has
+  /// not been ordered yet blocks a new one (the buyer should place the order,
+  /// or the seller should wait), and so does an order not yet received or
+  /// cancelled. The server refuses both too.
   bool canMakeOffer(int userId) =>
-      isBuyer(userId) && !hasOpenOffer && !canPlaceOrder(userId) && isProductAvailable;
+      isBuyer(userId) && !hasOpenOffer && !canPlaceOrder(userId) && !hasOpenOrder && isProductAvailable;
+
+  /// The latest deal has an order that is not yet received or cancelled.
+  bool get hasOpenOrder => orderId != null && (orderStatus?.isOpen ?? true);
 
   /// Accepted and not yet ordered: only an offer from before terms carried
   /// the handover, whose buyer still has to arrange pickup or delivery. The
@@ -465,6 +470,18 @@ class MessageService {
       ),
     );
     return ConversationRecord.fromJson(readData(response) as Map<String, dynamic>);
+  }
+
+  /// The signed-in buyer's thread on a listing, without starting one (the
+  /// listing page reads its offer). Null when they have none, or when the
+  /// server is older than this lookup and answers 404.
+  Future<ConversationRecord?> findListingThread({required int productId}) async {
+    final response = await sendRequest(
+      () => _client.get(Uri.parse('$_baseUrl/conversations/listing/$productId')),
+    );
+    if (response.statusCode == 404) return null;
+    final data = readData(response);
+    return data is Map<String, dynamic> ? ConversationRecord.fromJson(data) : null;
   }
 
   /// The whole thread, or only messages newer than [afterId] (used to catch

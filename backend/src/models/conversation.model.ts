@@ -94,10 +94,15 @@ const PREVIEW_LENGTH = 200;
 // The caller's own "deleted this chat" time; $1 is the caller.
 const callerHiddenAt = 'CASE WHEN c.buyer_id = $1 THEN c.buyer_hidden_at ELSE c.seller_hidden_at END';
 
+// The thread's latest negotiation, open or closed: the one a thread shows.
+const latestNegotiation =
+    '(SELECT negotiation_id FROM negotiations WHERE conversation_id = c.conversation_id ORDER BY negotiation_id DESC LIMIT 1)';
+
 // $1 is the caller: it drives is_unread, celebration_pending,
 // my_review_rating and my_hidden_at; every other column is the same for
-// both parties.
-const conversationQuery = `
+// both parties. [negotiation] picks the negotiation shown: the latest
+// unless findById is given one.
+const conversationQuery = (negotiation: string = latestNegotiation) => `
     SELECT c.*,
            ${callerHiddenAt} AS my_hidden_at,
            b.first_name || ' ' || b.last_name AS buyer_name,
@@ -140,9 +145,7 @@ const conversationQuery = `
     -- place the listing shows (sellerPlaceJoins in product.model.ts).
     LEFT JOIN farmer_profiles fp ON fp.farmer_id = c.seller_id
     LEFT JOIN addresses a ON a.address_id = COALESCE(fp.address_id, s.preferred_address_id)
-    LEFT JOIN negotiations n ON n.negotiation_id = (
-        SELECT negotiation_id FROM negotiations WHERE conversation_id = c.conversation_id ORDER BY negotiation_id DESC LIMIT 1
-    )
+    LEFT JOIN negotiations n ON n.negotiation_id = ${negotiation} AND n.conversation_id = c.conversation_id
     LEFT JOIN orders o ON o.negotiation_id = n.negotiation_id
     LEFT JOIN bagsakan_centers bc ON bc.center_id = n.drop_off_center_id
 `;
@@ -200,12 +203,18 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
 }
 
 export const ConversationModel = {
-    async findById(conversationId: number, userId: number): Promise<ConversationSummary | undefined> {
+    // [negotiationId], one of this thread's, is shown in place of the latest
+    // (the listing page's unfinished deal).
+    async findById(conversationId: number, userId: number, negotiationId?: number): Promise<ConversationSummary | undefined> {
         if (!isRowId(conversationId)) return undefined;
+        const pinned = negotiationId !== undefined && isRowId(negotiationId);
         // One snapshot for both reads, so the history always matches the
         // status and terms (a withdrawal between them would not).
         const read = await withTransaction(async (client) => {
-            const { rows } = await client.query(`${conversationQuery} WHERE c.conversation_id = $2`, [userId, conversationId]);
+            const { rows } = await client.query(
+                `${conversationQuery(pinned ? '$3::integer' : undefined)} WHERE c.conversation_id = $2`,
+                pinned ? [userId, conversationId, negotiationId] : [userId, conversationId],
+            );
             if (!rows[0]) return undefined;
             const { rows: history } = await client.query(`
                 SELECT o.offer_id, o.negotiation_id, o.actor_role, o.offered_price, o.offered_quantity, o.status
@@ -239,7 +248,7 @@ export const ConversationModel = {
     // it is not compared with the app-clock cut-off).
     async findForUser(userId: number): Promise<ConversationSummary[]> {
         const { rows } = await pool.query(`
-            ${conversationQuery}
+            ${conversationQuery()}
             WHERE (c.buyer_id = $1 OR c.seller_id = $1)
               AND (${callerHiddenAt} IS NULL OR c.last_message_at > ${callerHiddenAt})
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.conversation_id DESC
@@ -266,6 +275,16 @@ export const ConversationModel = {
             WHERE conversation_id = $1 AND (buyer_id = $2 OR seller_id = $2)
         `, [conversationId, userId, new Date().toISOString()]);
         return (rowCount ?? 0) > 0;
+    },
+
+    // The thread [buyerId] has on a listing, if any. A listing has one
+    // seller, so there is at most one (uq_conversations_thread).
+    async findBuyerThreadId(buyerId: number, productId: number): Promise<number | undefined> {
+        const { rows } = await pool.query(
+            'SELECT conversation_id FROM conversations WHERE buyer_id = $1 AND product_id = $2',
+            [buyerId, productId],
+        );
+        return rows[0] ? Number(rows[0].conversation_id) : undefined;
     },
 
     async parties(conversationId: number): Promise<{ buyer_id: number; seller_id: number; product_id: number | null } | undefined> {

@@ -502,13 +502,17 @@ const Map<String, String> filipino = <String, String>{
   'Marked as sold out. Buyers can no longer make offers.':
       'Minarkahang sold out. Hindi na makakapag-alok ang mga buyer.',
   'Listing updated.': 'Na-update ang listing.',
+  'Withdraw Offer': 'Bawiin ang Alok',
+  'View Offer': 'Tingnan ang Alok',
+  'View Counter': 'Tingnan ang Counter',
+  'Offer withdrawn.': 'Binawi na ang alok.',
   'Log in to message the seller.': 'Mag-log in para mag-message sa seller.',
   'This listing cannot be messaged.': 'Hindi puwedeng mag-message sa listing na ito.',
   'Share': 'I-share',
   'Report This Listing': 'I-report ang Listing na Ito',
   ' in {locationLabel}': ' sa {locationLabel}',
-  '{title}, {price}{where}.\n\nSee it on Kubo: https://kubo.app/listing/{productId}':
-      '{title}, {price}{where}.\n\nTingnan sa Kubo: https://kubo.app/listing/{productId}',
+  '{title}, {price}{where}.\n\nSee it on Kubo: {link}': '{title}, {price}{where}.\n\nTingnan sa Kubo: {link}',
+  'Could not make a share link. {reason}': 'Hindi makagawa ng share link. {reason}',
   '{title} on Kubo': '{title} sa Kubo',
   'Sold Out': 'Sold Out',
   'you': 'mo',
@@ -1131,8 +1135,7 @@ const Map<String, String> filipino = <String, String>{
   'Listing removed.': 'Inalis ang listing.',
   'Marked as sold out.': 'Minarkahang sold out.',
   '{displayName} on Kubo': '{displayName} sa Kubo',
-  'View this profile: https://kubo.app/profile/{userId}':
-      'Tingnan ang profile na ito: https://kubo.app/profile/{userId}',
+  'View this profile: {link}': 'Tingnan ang profile na ito: {link}',
   'Report This Profile': 'I-report ang Profile na Ito',
   'List not available': 'Hindi available ang listahan',
   '{displayName} turned off their {name} list.':
@@ -1834,6 +1837,13 @@ const Map<String, String> serverFilipino = <String, String>{
   'Offer not found': 'Hindi nahanap ang alok',
   'You are not part of this offer': 'Hindi ka kasali sa alok na ito',
   'You already have an open offer on this listing': 'May bukas ka nang alok sa listing na ito',
+  'This listing is no longer on Kubo': 'Wala na sa Kubo ang listing na ito',
+  'This profile is no longer on Kubo': 'Wala na sa Kubo ang profile na ito',
+  'This link does not work': 'Hindi gumagana ang link na ito',
+  'You already have an order on this listing. You can make a new offer once you have received it or it is cancelled.':
+      'May order ka na sa listing na ito. Puwede kang mag-alok ulit kapag natanggap mo na ito o na-cancel.',
+  'You already have an accepted offer on this listing. Arrange pickup or delivery for it, or cancel it, before making another.':
+      'May tinanggap ka nang alok sa listing na ito. Ayusin muna ang pickup o delivery nito, o i-cancel ito, bago mag-alok ulit.',
   'You cannot make an offer on your own listing':
       'Hindi ka puwedeng mag-alok sa sarili mong listing',
   'This offer was just updated. Refresh to see the latest.':

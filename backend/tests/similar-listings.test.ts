@@ -26,6 +26,7 @@ const listing = (overrides: Partial<ProductListing>): ProductListing => ({
     seller_name: 'Grower',
     location_label: 'Baguio City',
     region_label: 'CAR',
+    province_label: null,
     latitude: 16.4023,
     longitude: 120.596,
     images: [],

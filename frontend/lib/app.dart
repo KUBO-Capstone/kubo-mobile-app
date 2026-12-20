@@ -18,6 +18,7 @@ import 'features/market/screens/market_page.dart';
 import 'features/notification/providers/notification_provider.dart';
 import 'features/notification/screens/notification_page.dart';
 import 'features/notification/services/notification_router.dart';
+import 'features/share/share_link_router.dart';
 import 'features/profile/screens/profile_page.dart';
 import 'features/report/screens/report_page.dart';
 import 'features/saved/providers/saved_listings_controller.dart';
@@ -140,6 +141,10 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     // after login when nobody is signed in.
     NotificationRouter.navigatorKey = _navigatorKey;
     NotificationRouter.loginRouteName = LoginPage.routeName;
+    // A tapped share link opens its listing or profile the same way.
+    ShareLinkRouter.navigatorKey = _navigatorKey;
+    ShareLinkRouter.messengerKey = _messengerKey;
+    ShareLinkRouter.listen();
     _pushTaps = PushNotifications.taps.listen(_openPush);
     AppLanguageController.instance.addListener(_handleLanguageChanged);
     _focusedFieldScroller.attach();

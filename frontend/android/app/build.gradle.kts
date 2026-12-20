@@ -35,6 +35,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The server whose share links (https://<host>/s/<code>) open the app
+        // (AndroidManifest.xml). The hosted backend unless built with
+        // -PkuboShareHost=<host>; it must serve /.well-known/assetlinks.json
+        // for links to open the app without asking (docs/share_links.md).
+        manifestPlaceholders["shareHost"] =
+            (project.findProperty("kuboShareHost") as String?) ?: "kubo-mobile-app.onrender.com"
     }
 
     buildTypes {

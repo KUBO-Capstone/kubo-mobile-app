@@ -5,6 +5,7 @@ import { errorHandler } from "./middleware/error.middleware";
 import { exposeMediaUrls } from "./middleware/media.middleware";
 import { ipLimiter, userLimiter } from "./middleware/rateLimiter";
 import { getLegalPage } from "./controllers/legal.controller";
+import { getAssetLinks, getSharePage, getSharePageImage } from "./controllers/share.controller";
 
 const app: Application = express();
 
@@ -39,6 +40,11 @@ app.use("/api", routes);
 // public web pages: the URLs to give the app stores. See legal/legal-documents.ts.
 app.get("/legal", (_req, res) => { res.redirect(302, "/legal/privacy"); });
 app.get("/legal/:slug", getLegalPage);
+// Share links (controllers/share.controller.ts): the page anyone with a link
+// sees, its preview photo, and what lets a tapped link open the app.
+app.get("/s/:code", getSharePage);
+app.get("/s/:code/image", getSharePageImage);
+app.get("/.well-known/assetlinks.json", getAssetLinks);
 app.use(errorHandler);
 
 export default app;

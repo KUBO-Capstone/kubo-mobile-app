@@ -33,6 +33,7 @@ import '../widgets/profile_empty_state.dart';
 import '../widgets/profile_header_card.dart';
 import '../widgets/profile_section_tab_bar.dart';
 import '../../../shared/data/profile_service.dart';
+import '../../../shared/data/share_service.dart';
 import '../../../shared/widgets/kubo_hide_on_scroll.dart';
 import 'edit_profile_page.dart';
 import 'account_settings_page.dart';
@@ -250,14 +251,38 @@ class _ProfilePageState extends State<ProfilePage> {
   /// The account this page shows: yours, or the seller's.
   int? get _profileUserId => widget.isOwnProfile ? AuthService.currentUserId : widget.subject?.userId;
 
+  /// The profile's share link, once the server has given it.
+  Uri? _shareLink;
+  bool _gettingShareLink = false;
+
+  // The link is https://<server>/s/<code>, with a random code: it shows a
+  // preview card in chats and opens the app on a phone that has it.
   Future<void> _openShare() async {
-    final profile = _controller.profile;
     final userId = _profileUserId;
-    if (userId == null) return;
+    if (userId == null || _gettingShareLink) return;
+    final messenger = ScaffoldMessenger.of(context);
+    var link = _shareLink;
+    if (link == null) {
+      _gettingShareLink = true;
+      final service = ShareService();
+      try {
+        link = _shareLink = await service.linkTo(ShareTargetType.profile, userId);
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr('Could not make a share link. {reason}', {'reason': error.toString().replaceFirst('Exception: ', '')}))),
+        );
+        return;
+      } finally {
+        _gettingShareLink = false;
+        service.dispose();
+      }
+    }
+    if (!mounted) return;
+    final profile = _controller.profile;
     final shareText = [
       tr('{displayName} on Kubo', {'displayName': profile.displayName}),
       if (profile.about.isNotEmpty) profile.about,
-      tr('View this profile: https://kubo.app/profile/{userId}', {'userId': userId}),
+      tr('View this profile: {link}', {'link': link}),
     ].join('\n\n');
     await Share.share(shareText, subject: tr('{displayName} on Kubo', {'displayName': profile.displayName}));
   }

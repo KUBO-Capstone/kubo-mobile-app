@@ -20,6 +20,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../../shared/data/message_service.dart';
+import '../../../shared/data/share_service.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_more_menu.dart';
 import '../../../shared/widgets/kubo_save_button.dart';
@@ -297,11 +298,37 @@ class _ListingPageState extends State<ListingPage> {
     ];
   }
 
+  /// The listing's share link, once the server has given it.
+  Uri? _shareLink;
+  bool _gettingShareLink = false;
+
+  // The link is https://<server>/s/<code>, with a random code: it shows a
+  // preview card in chats and opens the app on a phone that has it.
   Future<void> _share(SyntheticListingRecord listing) async {
+    final productId = listing.productId;
+    if (productId == null || _gettingShareLink) return;
+    final messenger = ScaffoldMessenger.of(context);
+    var link = _shareLink;
+    if (link == null) {
+      _gettingShareLink = true;
+      final service = ShareService();
+      try {
+        link = _shareLink = await service.linkTo(ShareTargetType.listing, productId);
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr('Could not make a share link. {reason}', {'reason': error.toString().replaceFirst('Exception: ', '')}))),
+        );
+        return;
+      } finally {
+        _gettingShareLink = false;
+        service.dispose();
+      }
+    }
+    if (!mounted) return;
     final where =
         listing.locationLabel.isEmpty ? '' : tr(' in {locationLabel}', {'locationLabel': listing.locationLabel});
     await Share.share(
-      tr('{title}, {price}{where}.\n\n' 'See it on Kubo: https://kubo.app/listing/{productId}', {'title': listing.title, 'price': listing.price, 'where': where, 'productId': listing.productId}),
+      tr('{title}, {price}{where}.\n\n' 'See it on Kubo: {link}', {'title': listing.title, 'price': listing.price, 'where': where, 'link': link}),
       subject: tr('{title} on Kubo', {'title': listing.title}),
     );
   }

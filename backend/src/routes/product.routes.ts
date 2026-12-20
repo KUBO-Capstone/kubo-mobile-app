@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { attachAuth, requireAuth } from "#middleware/auth.middleware";
+import { requireAuth } from "#middleware/auth.middleware";
 import { receiveImages } from "#controllers/upload.controller";
 import { uploadLimiter } from "#middleware/rateLimiter";
 import {
@@ -29,22 +29,27 @@ const receiveListingImages = receiveImages({
 });
 
 const router = Router();
-// Browsing is public; changing a listing needs the seller's token.
+// Signed in for everything, browsing included: the app always signs in
+// first, and listings name their sellers and where they are, which nobody
+// should be able to collect without an account by walking the ids. A
+// listing someone shares is shown to anyone through its share link
+// (share.routes.ts), with less on it.
+router.use(requireAuth);
 router.get('/', getProducts);
 // Before /:id, or "suggestions" would be read as a listing id.
 router.get('/suggestions', getSuggestions);
-// attachAuth: a signed-in buyer also gets how far the seller is.
-router.get('/:id', attachAuth, getProduct);
+// A buyer also gets how far the seller is.
+router.get('/:id', getProduct);
 // The centers and couriers a buyer can pick on this listing.
 router.get('/:id/fulfillment', getProductFulfillment);
 // The grower's reviews for this produce, opened from the rating on the listing.
 router.get('/:id/reviews', getProduceReviews);
 // Other listings like this one, for the listing page.
 router.get('/:id/similar', getSimilarProducts);
-router.put('/:id/fulfillment', requireAuth, updateProductFulfillment);
-router.post('/images', requireAuth, uploadLimiter, receiveListingImages, uploadProductImages);
-router.post('/', requireAuth, createProduct);
-router.patch('/:id', requireAuth, updateProduct);
-router.delete('/:id', requireAuth, deleteProduct);
+router.put('/:id/fulfillment', updateProductFulfillment);
+router.post('/images', uploadLimiter, receiveListingImages, uploadProductImages);
+router.post('/', createProduct);
+router.patch('/:id', updateProduct);
+router.delete('/:id', deleteProduct);
 
 export default router;

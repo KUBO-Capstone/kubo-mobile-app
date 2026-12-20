@@ -161,6 +161,17 @@ legal_acceptances   (migration 014)
   acceptance, never updated. A user with no row for the current version is
   asked again (needs_legal_acceptance). anonymize_user() keeps the rows.
 
+share_links   (migration 017)
+-----------
+  code         varchar(16)  PK   10 random letters and digits, the <code> in https://<server>/s/<code>
+  target_type  varchar(10)  NN   'listing' | 'profile'
+  target_id    integer      NN   products.product_id or users.user_id (no FK)
+  created_at   timestamptz  NN =now()
+  UNIQUE (target_type, target_id): one link per listing and per profile,
+  made the first time someone shares it (POST /api/share). No foreign key:
+  a removed listing or deleted account keeps its row, and its link shows
+  "no longer on Kubo". Deleting a row breaks every copy of that link.
+
 
 LISTINGS
 ========

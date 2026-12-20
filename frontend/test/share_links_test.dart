@@ -279,6 +279,50 @@ void main() {
       expect(api.requests, isEmpty);
     });
 
+    for (final (how, end) in [
+      ('logs out', () {
+        ShareLinkRouter.clearPending();
+        AuthService.currentUser = null;
+      }),
+      ('is signed out by the server', () => AuthService.currentUser = null),
+    ]) {
+      testWidgets('a link still loading when the user $how opens nothing', (tester) async {
+        final answer = Completer<Object?>();
+        final api = FakeApi({
+          'GET /share/$_code': (_) => answer.future,
+          'GET /products/12': (_) => _productJson,
+        });
+        await pumpApp(tester, api);
+        await ShareLinkRouter.handle(_tapped);
+        await api.run(() async {
+          expect(ShareLinkRouter.openPending(navigatorKey.currentState!), isTrue);
+          await tester.pump();
+          end();
+          answer.complete({'type': 'listing', 'id': 12});
+          await tester.pumpAndSettle();
+        });
+
+        expect(find.byType(ListingPage), findsNothing);
+        expect(find.text('Home'), findsOneWidget);
+      });
+    }
+
+    testWidgets('a gone link says nothing once the user has logged out', (tester) async {
+      final answer = Completer<Object?>();
+      final api = FakeApi({'GET /share/$_code': (_) => answer.future});
+      await pumpApp(tester, api);
+      await ShareLinkRouter.handle(_tapped);
+      await api.run(() async {
+        expect(ShareLinkRouter.openPending(navigatorKey.currentState!), isTrue);
+        await tester.pump();
+        ShareLinkRouter.clearPending();
+        AuthService.currentUser = null;
+        answer.complete(FakeApi.refused(404, 'This listing is no longer on Kubo'));
+        await tester.pumpAndSettle();
+      });
+      expect(find.text('This listing is no longer on Kubo'), findsNothing);
+    });
+
     test('anything that is not a share link is ignored', () async {
       await ShareLinkRouter.handle(Uri.parse('https://kubo-mobile-app.onrender.com/listing/6'));
       await ShareLinkRouter.handle(Uri.parse('https://example.com/'));

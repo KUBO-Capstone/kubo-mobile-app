@@ -62,16 +62,36 @@ abstract final class ShareLinkRouter {
   /// current Terms accepted. Returns whether it is opening one.
   static bool openPending(NavigatorState navigator, {ShareService? service}) {
     final code = _pending;
-    if (code == null || AuthService.currentUserId == null || AuthService.mustAcceptLegal) return false;
+    final userId = AuthService.currentUserId;
+    if (code == null || userId == null || AuthService.mustAcceptLegal) return false;
     _pending = null;
-    unawaited(_open(navigator, code, service ?? ShareService()));
+    unawaited(_open(navigator, code, service ?? ShareService(), _generation, userId));
     return true;
   }
 
-  /// Forgets a kept link (logging out on purpose drops it).
-  static void clearPending() => _pending = null;
+  /// Goes up on every [clearPending], so a link still loading when the user
+  /// logs out never opens over the login screen.
+  static int _generation = 0;
 
-  static Future<void> _open(NavigatorState navigator, String code, ShareService service) async {
+  /// Forgets a kept link, and drops one still loading (logging out on
+  /// purpose does this).
+  static void clearPending() {
+    _pending = null;
+    _generation++;
+  }
+
+  /// Whether a link that began opening for [userId] in [generation] may
+  /// still show what it found: same session, Terms still accepted.
+  static bool _stillCurrent(int generation, int userId) =>
+      generation == _generation && AuthService.currentUserId == userId && !AuthService.mustAcceptLegal;
+
+  static Future<void> _open(
+    NavigatorState navigator,
+    String code,
+    ShareService service,
+    int generation,
+    int userId,
+  ) async {
     try {
       final target = await service.resolve(code);
       final Widget page;
@@ -86,9 +106,10 @@ abstract final class ShareLinkRouter {
         case ShareTargetType.profile:
           page = ProfilePage.forSeller(sellerId: target.id, sellerName: target.name ?? tr('Kubo member'));
       }
-      if (!navigator.mounted) return;
+      if (!navigator.mounted || !_stillCurrent(generation, userId)) return;
       unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => page)));
     } catch (error) {
+      if (!_stillCurrent(generation, userId)) return;
       // Removed, deleted, or the server could not be reached.
       final messenger = messengerKey?.currentState ?? (navigator.mounted ? ScaffoldMessenger.maybeOf(navigator.context) : null);
       messenger?.showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));

@@ -92,21 +92,31 @@ export const ShareLinkModel = {
         };
     },
 
+    // The place is the one the app labels the profile with
+    // (profile_page_controller.dart): the preferred address's town, then its
+    // province (its region in NCR), else the location typed on the profile.
     async profile(userId: number): Promise<SharedProfile | undefined> {
         if (!isRowId(userId)) return undefined;
         const { rows } = await pool.query(`
-            SELECT first_name, last_name, role, bio, location, profile_photo_key, profile_privacy,
-                   deleted_at IS NOT NULL AS deleted
-            FROM users WHERE user_id = $1
+            SELECT u.first_name, u.last_name, u.role, u.bio, u.location, u.profile_photo_key, u.profile_privacy,
+                   u.deleted_at IS NOT NULL AS deleted,
+                   a.city_municipality AS town, a.province, a.region
+            FROM users u
+            LEFT JOIN addresses a ON a.address_id = u.preferred_address_id
+            WHERE u.user_id = $1
         `, [userId]);
         const row = rows[0];
         if (!row) return undefined;
+        const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+        const town = text(row.town);
+        const area = text(row.region).toUpperCase() === 'NCR' ? text(row.region) : text(row.province);
+        const typed = text(row.location);
         return {
             first_name: String(row.first_name),
             last_name: String(row.last_name),
             role: String(row.role),
             bio: typeof row.bio === 'string' ? row.bio : null,
-            location: typeof row.location === 'string' ? row.location : null,
+            location: town ? (area ? `${town}, ${area}` : town) : typed || null,
             photo: typeof row.profile_photo_key === 'string' ? fromMediaColumn(row.profile_photo_key) : null,
             privacy: readPrivacy(row.profile_privacy),
             deleted: row.deleted === true,

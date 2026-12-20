@@ -45,9 +45,11 @@ export interface SharePageLinks {
 const escapeHtml = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** "SAN JOSE DEL MONTE CITY" as "San Jose Del Monte City": addresses are stored in capitals. */
+/** "SAN JOSE DEL MONTE CITY" as "San Jose Del Monte City": addresses are stored in capitals. NCR stays NCR. */
 export const placeName = (value: string): string =>
-    value.trim().toLowerCase().replace(/(^|[\s(-])(\p{L})/gu, (_match, before: string, letter: string) => before + letter.toUpperCase());
+    value.trim().toLowerCase()
+        .replace(/(^|[\s(-])(\p{L})/gu, (_match, before: string, letter: string) => before + letter.toUpperCase())
+        .replace(/\bNcr\b/g, 'NCR');
 
 /** "PHP 112 / kg", or "PHP 1,234.50 / kg": whole pesos without centavos, as in the app. */
 export const formatPrice = (amount: number, unit: string): string => {

@@ -1,0 +1,16 @@
+// For the editor and type checks only (npx tsc -p tests): the build
+// (../tsconfig.json) leaves tests out, and the tests run through tsx.
+// Resolved the way tsx does: the tests load modules with import("#utils/...")
+// after setting the environment, which node16 resolution would want a file
+// extension on.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    "module": "preserve",
+    "moduleResolution": "bundler"
+  },
+  "include": ["**/*.ts", "../src/**/*.ts"],
+  "exclude": []
+}

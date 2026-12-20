@@ -74,14 +74,27 @@ line of the `release` variant.
 ### 4. Build the app
 
 The link host is part of the app (`AndroidManifest.xml`), so after this change
-the APK has to be built again and installed:
+the APK has to be built again and installed.
+
+The app makes its share links on the server it talks to (`API_BASE_URL`), and
+opens links for the host in `kuboShareHost` (default
+`kubo-mobile-app.onrender.com`). Both must name the same server. Without
+`API_BASE_URL` the APK talks to the emulator's `10.0.2.2` and shares links
+nobody can open.
+
+In `frontend/dart_defines.json` (see docs/google_sign_in.md), set:
+
+    "API_BASE_URL": "https://kubo-mobile-app.onrender.com/api"
+
+Then build with that file:
 
     cd frontend
-    flutter build apk --release
+    flutter build apk --release --dart-define-from-file=dart_defines.json
 
-To build for a different server:
+To build for a different server, set `API_BASE_URL` in that file to
+`https://<host>/api`, and pass the same host:
 
-    flutter build apk --release -P kuboShareHost=<host>
+    flutter build apk --release --dart-define-from-file=dart_defines.json -P kuboShareHost=<host>
 
 The server named there has to have steps 1 and 2 done.
 

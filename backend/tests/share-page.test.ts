@@ -170,6 +170,7 @@ test('prices and places read the way the app writes them', () => {
     assert.equal(formatPrice(1234.5, 'kg'), 'PHP 1,234.50 / kg');
     assert.equal(placeName('SAN JOSE DEL MONTE CITY'), 'San Jose Del Monte City');
     assert.equal(placeName('CITY OF MANILA (FIRST DISTRICT)'), 'City Of Manila (First District)');
+    assert.equal(placeName('ERMITA, NCR'), 'Ermita, NCR');
 });
 
 test('the open-in-app link names the app and where to go without it', () => {
@@ -184,15 +185,34 @@ test('the open-in-app link names the app and where to go without it', () => {
     );
 });
 
+/** Runs [body] with the environment variable [name] set to [value] (removed when undefined), then puts it back. */
+const withEnv = (name: string, value: string | undefined, body: () => void): void => {
+    const saved = process.env[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+    try {
+        body();
+    } finally {
+        if (saved === undefined) delete process.env[name];
+        else process.env[name] = saved;
+    }
+};
+
 test('only well-formed signing key fingerprints are published', () => {
     const good = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, '0')).join(':');
     assert.deepEqual(androidCertFingerprints(` ${good} , nonsense,AB:CD`), [good.toUpperCase()]);
-    assert.deepEqual(androidCertFingerprints(undefined), []);
+    assert.deepEqual(androidCertFingerprints(''), []);
+    // With nothing passed, ANDROID_CERT_SHA256 is read.
+    withEnv('ANDROID_CERT_SHA256', undefined, () => assert.deepEqual(androidCertFingerprints(), []));
+    withEnv('ANDROID_CERT_SHA256', good, () => assert.deepEqual(androidCertFingerprints(), [good.toUpperCase()]));
 });
 
 test('the download button only takes an https address', () => {
     assert.equal(appDownloadUrl(' https://drive.google.com/file/d/abc/view '), 'https://drive.google.com/file/d/abc/view');
-    for (const bad of [undefined, '', 'http://drive.example/kubo.apk', 'javascript:alert(1)', 'https://a b']) {
-        assert.equal(appDownloadUrl(bad), null, String(bad));
+    for (const bad of ['', '   ', 'http://drive.example/kubo.apk', 'javascript:alert(1)', 'https://a b']) {
+        assert.equal(appDownloadUrl(bad), null, bad);
     }
+    // With nothing passed, APP_DOWNLOAD_URL is read.
+    withEnv('APP_DOWNLOAD_URL', undefined, () => assert.equal(appDownloadUrl(), null));
+    withEnv('APP_DOWNLOAD_URL', 'https://drive.example/kubo.apk', () => assert.equal(appDownloadUrl(), 'https://drive.example/kubo.apk'));
 });

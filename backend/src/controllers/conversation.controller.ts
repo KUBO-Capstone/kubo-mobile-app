@@ -45,6 +45,23 @@ export const getConversation = async (req: Request, res: Response): Promise<void
     res.json({ success: true, data: conversation });
 };
 
+// The signed-in buyer's thread on a listing, without starting one, so the
+// listing page can show what is going on in it: Withdraw Offer while their
+// offer waits on the seller, Make Offer once nothing is open. Null when they
+// have no thread there. Found even if they deleted the chat, since an offer
+// in it can still be open.
+export const getListingConversation = async (req: Request, res: Response): Promise<void> => {
+    const buyerId = authUserId(res);
+    const productId = readId(req.params.productId);
+    if (!productId) {
+        res.status(400).json({ success: false, message: 'Invalid listing id' });
+        return;
+    }
+    const conversationId = await ConversationModel.findBuyerThreadId(buyerId, productId);
+    const conversation = conversationId === undefined ? undefined : await ConversationModel.findById(conversationId, buyerId);
+    res.json({ success: true, data: conversation ?? null });
+};
+
 // Buyer opens (or reopens) a thread on a listing without making an offer -
 // the Message button. Sellers never start threads: a listing's thread is
 // always keyed by the buyer who reached out.

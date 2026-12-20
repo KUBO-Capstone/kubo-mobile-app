@@ -249,6 +249,20 @@ export const createNegotiation = async (req: Request, res: Response): Promise<vo
         alreadyOpen();
         return;
     }
+    // One deal per listing at a time: a new offer waits until the buyer has
+    // received the last order, or it was cancelled. Checked after the open
+    // offer, so an offer accepted in between is seen here with its order.
+    const unfinished = await NegotiationModel.findUnfinishedDealForBuyer(buyerId, productId);
+    if (unfinished) {
+        res.status(409).json({
+            success: false,
+            code: 'unfinished_deal',
+            message: unfinished.order_id === null
+                ? 'You already have an accepted offer on this listing. Arrange pickup or delivery for it, or cancel it, before making another.'
+                : 'You already have an order on this listing. You can make a new offer once you have received it or it is cancelled.',
+        });
+        return;
+    }
 
     let negotiation: Negotiation;
     try {

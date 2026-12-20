@@ -290,6 +290,9 @@ final _routes = <String, FakeRoute>{
   'GET /orders/3': (_) => _order(3, 'delivered', method: 'meetup'),
   'GET /conversations': (_) => [_conversation(3), _conversation(4, negotiation: 'pending')],
   'GET /conversations/4': (_) => _conversation(4, negotiation: 'pending'),
+  // The buyer's thread on listings 3 and 5, for the offer button.
+  'GET /conversations/listing/3': (_) => _conversation(4, negotiation: 'pending'),
+  'GET /conversations/listing/5': (_) => _conversation(4, negotiation: 'countered'),
   'GET /conversations/4/messages': (_) => [_message(1, 'text'), _message(2, 'text'), _message(3, 'offer'), _message(4, 'offer_accepted')],
   'GET /notifications': (_) => [for (var i = 1; i <= 6; i++) _notification(i)],
   'GET /market/products': (_) => [
@@ -364,6 +367,16 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('make offer', () => ListingPage(listing: _listingRecord), (t) async {
     await _tap(t, find.text(tr('Make Offer')));
     expect(find.text(tr('Your price per {unit}', {'unit': 'kg'})), findsOneWidget, reason: 'the offer form is open');
+  }),
+  ('listing, offer sent', () => ListingPage(listing: SyntheticListingRecord.fromJson(_listing(3))), (t) async {
+    expect(find.text(tr('Withdraw Offer')), findsOneWidget);
+  }),
+  ('listing, countered', () => ListingPage(listing: SyntheticListingRecord.fromJson(_listing(5))), (t) async {
+    expect(find.text(tr('View Counter')), findsOneWidget);
+  }),
+  ('withdraw offer', () => ListingPage(listing: SyntheticListingRecord.fromJson(_listing(3))), (t) async {
+    await _tap(t, find.text(tr('Withdraw Offer')));
+    expect(find.text(tr('Withdraw your {what}?', {'what': tr('offer')})), findsOneWidget, reason: 'the confirm dialog is open');
   }),
   ('create listing', () => const CreateListingPage(), null),
   ('edit listing', () => CreateListingPage(existing: _ownListing), null),

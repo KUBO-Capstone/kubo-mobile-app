@@ -5,6 +5,7 @@ import {
     deleteConversation,
     getConversation,
     getConversations,
+    getListingConversation,
     getMessages,
     markConversationRead,
     requireOwnConversation,
@@ -33,6 +34,8 @@ const router = Router();
 router.use(requireAuth);
 router.get('/', getConversations);
 router.post('/', createConversation);
+// Before /:id, which would otherwise take "listing" as an id.
+router.get('/listing/:productId', getListingConversation);
 router.get('/:id', getConversation);
 // Soft delete for the caller only; see ConversationModel.hideFor.
 router.delete('/:id', deleteConversation);

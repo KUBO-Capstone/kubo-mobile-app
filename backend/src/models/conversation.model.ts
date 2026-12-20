@@ -268,6 +268,16 @@ export const ConversationModel = {
         return (rowCount ?? 0) > 0;
     },
 
+    // The thread [buyerId] has on a listing, if any. A listing has one
+    // seller, so there is at most one (uq_conversations_thread).
+    async findBuyerThreadId(buyerId: number, productId: number): Promise<number | undefined> {
+        const { rows } = await pool.query(
+            'SELECT conversation_id FROM conversations WHERE buyer_id = $1 AND product_id = $2',
+            [buyerId, productId],
+        );
+        return rows[0] ? Number(rows[0].conversation_id) : undefined;
+    },
+
     async parties(conversationId: number): Promise<{ buyer_id: number; seller_id: number; product_id: number | null } | undefined> {
         const { rows } = await pool.query('SELECT buyer_id, seller_id, product_id FROM conversations WHERE conversation_id = $1', [conversationId]);
         return rows[0];

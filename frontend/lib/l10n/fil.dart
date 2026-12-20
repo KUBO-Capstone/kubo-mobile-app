@@ -1364,6 +1364,8 @@ const Map<String, String> filipino = <String, String>{
   // shared/data/api_request.dart
   'Cannot reach the Kubo server at {baseUrl}. Check that the backend is running (`npm run dev` in backend/) and, on a physical phone, that API_BASE_URL points at the LAN IP of this machine.':
       'Hindi maabot ang Kubo server sa {baseUrl}. Tingnan kung tumatakbo ang backend (`npm run dev` sa backend/) at, sa totoong telepono, kung nakaturo ang API_BASE_URL sa LAN IP ng computer na ito.',
+  'Cannot connect to Kubo. Check your internet connection. If it is working, the server may be starting up, which can take up to a minute. Please try again shortly.':
+      'Hindi makakonekta sa Kubo. Tingnan ang iyong internet connection. Kung maayos ito, baka nagsisimula pa ang server, na puwedeng tumagal nang hanggang isang minuto. Pakisubukan ulit maya-maya.',
   'Request failed ({statusCode})': 'Hindi nagtagumpay ang request ({statusCode})',
 
   // shared/data/earnings_service.dart

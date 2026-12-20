@@ -23,4 +23,18 @@ void main() {
     await server.close(force: true);
     expect(seen, 'Bearer abc.def');
   });
+
+  // People using the app never see the developer's setup instructions; a
+  // developer's own server (plain http) still gets them.
+  test('the hosted server being unreachable reads as a user message', () {
+    final hosted = unreachableMessageFor('https://kubo-mobile-app.onrender.com/api');
+    expect(hosted, startsWith('Cannot connect to Kubo. Check your internet connection.'));
+    expect(hosted, contains('starting up'));
+    expect(hosted, isNot(contains('npm')));
+    expect(hosted, isNot(contains('onrender.com')));
+
+    final local = unreachableMessageFor('http://10.0.2.2:3000/api');
+    expect(local, contains('http://10.0.2.2:3000/api'));
+    expect(local, contains('npm run dev'));
+  });
 }

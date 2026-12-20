@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_config.dart';
@@ -101,8 +102,17 @@ String? resolveMediaUrl(String? path) {
   return Uri.parse(ApiConfig.baseUrl).replace(path: path).toString();
 }
 
-String get unreachableServerMessage =>
-    tr('Cannot reach the Kubo server at {baseUrl}. Check that the ' 'backend is running (`npm run dev` in backend/) and, on a physical phone, ' 'that API_BASE_URL points at the LAN IP of this machine.', {'baseUrl': ApiConfig.baseUrl});
+/// What to show when no answer comes back from the server at [ApiConfig.baseUrl].
+String get unreachableServerMessage => unreachableMessageFor(ApiConfig.baseUrl);
+
+/// A server on plain http is a developer's own machine (`npm run dev`), so
+/// its message says how to set that up. The hosted server is https: the
+/// people using it get what they can do about it. Its free plan sleeps when
+/// idle and takes up to a minute to start, which is the usual cause there.
+@visibleForTesting
+String unreachableMessageFor(String baseUrl) => baseUrl.startsWith('http://')
+    ? tr('Cannot reach the Kubo server at {baseUrl}. Check that the ' 'backend is running (`npm run dev` in backend/) and, on a physical phone, ' 'that API_BASE_URL points at the LAN IP of this machine.', {'baseUrl': baseUrl})
+    : tr('Cannot connect to Kubo. Check your internet connection. If it is ' 'working, the server may be starting up, which can take up to a minute. ' 'Please try again shortly.');
 
 Future<http.Response> sendRequest(
   Future<http.Response> Function() send, {

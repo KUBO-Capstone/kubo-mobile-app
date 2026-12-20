@@ -6,6 +6,8 @@ These Terms are an agreement between you and {{operator.name}} ("Kubo", "we", "u
 
 ## 1. What Kubo is
 
+Kubo is a student capstone project, not a registered business. It is built and run by the students named above as part of their Bachelor of Science in Information Technology at the Technological University of the Philippines - Manila.
+
 Kubo is an online marketplace that connects farmers and other sellers of produce ("sellers") with buyers. Kubo lets you list produce, make and answer offers, chat, arrange pickup at a bagsakan center or delivery, and leave reviews. It also shows reference market prices (Market Watch).
 
 **Kubo is not a party to the sales made through it.** When a buyer and a seller agree on a deal, the contract of sale is between them. Kubo does not own, grow, inspect, store, transport or deliver produce, and does not handle payments. Under the Internet Transactions Act of 2023, sellers are primarily responsible to buyers for the goods they sell. Kubo is responsible only as the law makes a marketplace responsible.
@@ -97,4 +99,6 @@ These Terms are governed by the laws of the Philippines. Please contact us first
 
 ## 18. Contact us
 
-{{operator.name}}, {{operator.address}}, {{operator.contactEmail}}
+- Operator: {{operator.name}}
+- Address: {{operator.address}}
+- Email: {{operator.contactEmail}}

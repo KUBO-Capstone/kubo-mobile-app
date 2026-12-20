@@ -3,6 +3,7 @@ import { UserModel } from "#models/user.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
 import { signedInAnswer } from "#services/session.service";
+import { loginRefusal } from "#services/login.service";
 import { GoogleAccountError, GoogleIdentity, googleClientIds, resolveGoogleUser, verifyGoogleIdToken } from "#services/google-auth.service";
 
 // The signed-in user behind a saved token, in the same shape login answers
@@ -26,13 +27,11 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 	const password = typeof req.body.password === "string" ? req.body.password : "";
 	const account = await UserModel.findLoginByEmail(email);
 	const user = account?.user;
-	// A password is checked even when there is no such account (against no
-	// hash, which always fails), so how long the answer takes does not tell
-	// whether the email is registered.
-	const passwordMatches = await verifyPassword(password, user?.password_hash ?? '');
+	const passwordMatches = user ? await verifyPassword(password, user.password_hash) : false;
+	const refusal = loginRefusal(user, passwordMatches);
 
-	if (!user || !passwordMatches) {
-		res.status(401).json({ success: false, message: "Invalid email or password" });
+	if (!user || refusal) {
+		res.status(401).json({ success: false, message: refusal });
 		return;
 	}
 

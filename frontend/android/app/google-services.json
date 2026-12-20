@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "635939329051",
+    "project_id": "kubo-app-29c94",
+    "storage_bucket": "kubo-app-29c94.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:635939329051:android:76554236a03e2a824714be",
+        "android_client_info": {
+          "package_name": "com.kubo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyApJfyDjUOZwye7AB9htKBRThf4yqc2248"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

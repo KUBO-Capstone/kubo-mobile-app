@@ -13,9 +13,10 @@ without them.
 1. [console.firebase.google.com](https://console.firebase.google.com) → **Add
    project**. To keep one project, pick the Google Cloud project already used
    for Sign in with Google. Google Analytics is not needed: turn it off.
-2. **Add app → Android.** Package name: `com.example.frontend` (the
+2. **Add app → Android.** Package name: `com.kubo.app` (the
    `applicationId` in `frontend/android/app/build.gradle.kts`). If that name
-   ever changes, add the app again.
+   ever changes, add the app again. The SHA-1 field can stay empty: neither
+   push nor crash reports need it.
 3. Download `google-services.json` and put it at
    `frontend/android/app/google-services.json`. It holds no secrets, so it can
    be committed. Everyone who builds the app needs it.

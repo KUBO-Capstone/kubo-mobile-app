@@ -8,7 +8,6 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_password_checklist.dart';
 import '../../../shared/widgets/kubo_password_field.dart';
-import '../../explore/screens/explore_page.dart';
 import '../../legal/widgets/legal_agreement.dart';
 import '../../shell/screens/app_shell.dart';
 import '../providers/get_started_form_controller.dart';
@@ -189,16 +188,10 @@ class _GetStartedPageState extends State<GetStartedPage> {
         acceptedTerms: _acceptedTerms,
       );
       if (!mounted) return;
-      // Replace the whole sign-up flow so Back cannot return to it.
-      Navigator.of(context).pushAndRemoveUntil(
-        AppShell.route(
-          initialLocationLabel:
-              _controller.selectedCity?.name ??
-              _controller.selectedRegion?.regionName ??
-              ExplorePage.defaultLocationLabel,
-        ),
-        (route) => false,
-      );
+      // Replace the whole sign-up flow so Back cannot return to it. Home
+      // opens on All, as after a login: the feed shows every listing, and
+      // the badge should say so, not name the town just typed in.
+      Navigator.of(context).pushAndRemoveUntil(AppShell.route(), (route) => false);
     } on SignInSuperseded {
       // Another sign-in finished first and has already opened the app.
     } catch (error) {

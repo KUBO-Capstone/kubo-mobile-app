@@ -651,6 +651,9 @@ const Map<String, String> filipino = <String, String>{
   'If {email} has a Kubo account, a 6-digit code is on its way. Check your Spam folder too. The code works for 15 minutes.':
       'Kung may Kubo account ang {email}, may paparating na code na 6 na numero. Tingnan din ang Spam folder mo. Gagana ang code sa loob ng 15 minuto.',
   '6-Digit Code': 'Code na 6 na Numero',
+  'Verify Code': 'I-verify ang Code',
+  'Code verified. Create a new password for {email}.':
+      'Na-verify na ang code. Gumawa ng bagong password para sa {email}.',
   'New Password': 'Bagong Password',
   'Confirm New Password': 'Kumpirmahin ang Bagong Password',
   'Set New Password': 'Itakda ang Bagong Password',
@@ -1663,7 +1666,12 @@ const Map<String, String> serverFilipino = <String, String>{
   'The server is busy. Please try again in a moment.': 'Abala ang server. Subukan ulit maya-maya.',
   'Internal server error': 'May problema sa server. Subukan ulit mamaya.',
   'One of the fields is too long': 'May field na masyadong mahaba ang laman',
-  'Invalid email or password': 'Mali ang email o password',
+  'There is no Kubo account with that email. Check the spelling, or create an account.':
+      'Walang Kubo account na may ganitong email. Tingnan kung tama ang spelling, o gumawa ng account.',
+  'This account signs in with Google. Tap Continue with Google, or set a password with Forgot password.':
+      'Sa Google nagsa-sign in ang account na ito. I-tap ang Magpatuloy gamit ang Google, o gumawa ng password sa Nakalimutan ang password.',
+  'Wrong password. Try again, or tap Forgot password.':
+      'Mali ang password. Subukan ulit, o i-tap ang Nakalimutan ang password.',
   'All account and address fields are required':
       'Kailangan ang lahat ng detalye ng account at address',
   'Account fields exceed their allowed length': 'Masyadong mahaba ang ilang detalye ng account',

@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { PasswordResetModel } from "#models/password-reset.model";
 import { UserModel } from "#models/user.model";
 import { canSendMail, resetCodeMail, sendMail } from "#services/mail.service";
-import { createResetCode, resetPassword, RESET_CODE_MINUTES } from "#services/password-reset.service";
+import { checkResetCode, createResetCode, resetPassword, RESET_CODE_MINUTES } from "#services/password-reset.service";
 import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
 import { hashPassword } from "#utils/password";
@@ -40,6 +40,20 @@ async function sendCode(email: string, language: string): Promise<void> {
 }
 
 const WRONG_CODE = 'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.';
+
+// POST /auth/password-reset/verify { email, code }: whether the code is
+// right, before the app asks for the new password. The code stays live for
+// /confirm, which checks it again.
+export const verifyResetCode = async (req: Request, res: Response): Promise<void> => {
+    const email = bodyText(req.body?.email).toLowerCase();
+    const code = bodyText(req.body?.code);
+    const user = /^\d{6}$/.test(code) ? await UserModel.findByEmail(email) : undefined;
+    if (!user || !(await checkResetCode(user.user_id, code, PasswordResetModel))) {
+        res.status(400).json({ success: false, message: WRONG_CODE });
+        return;
+    }
+    res.json({ success: true, data: { expires_in_minutes: RESET_CODE_MINUTES } });
+};
 
 // POST /auth/password-reset/confirm { email, code, new_password }: sets the
 // password and answers like login, so the app goes straight in. Every other

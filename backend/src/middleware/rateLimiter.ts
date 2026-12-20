@@ -128,10 +128,10 @@ export const passwordChangeLimiter = limiter('Too many wrong passwords. Please w
 
 const TOO_MANY_RESETS = 'Too many password reset attempts. Please wait an hour and try again.';
 
-/** Asking for a reset code, per email: each one sends an email and gives 5 more guesses at a code. */
+/** Asking for a reset code, per email: each one sends an email and gives 5 more guesses at a code, so 3 an hour. */
 export const resetRequestAccountLimiter = limiter(TOO_MANY_RESETS, {
     windowMs: 60 * MINUTE,
-    limit: configured('RESET_PER_ACCOUNT', 5),
+    limit: configured('RESET_PER_ACCOUNT', 3),
     skip: (req) => typeof req.body?.email !== 'string' || req.body.email.trim() === '',
     keyGenerator: (req) => `email:${(req.body.email as string).trim().toLowerCase()}`,
 });

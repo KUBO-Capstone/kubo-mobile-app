@@ -121,7 +121,7 @@ void main() {
 
     test('is translated with its names and numbers kept', () {
       _useFilipino();
-      expect(trServer('Invalid email or password'), 'Mali ang email o password');
+      expect(trServer('Wrong password. Try again, or tap Forgot password.'), 'Mali ang password. Subukan ulit, o i-tap ang Nakalimutan ang password.');
       expect(trServer('Only 12.50 kg available'), '12.50 kg lang ang available');
       expect(trServer('This order is already delivered'), 'Ang order na ito ay natanggap na');
       expect(

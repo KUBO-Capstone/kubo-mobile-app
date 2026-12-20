@@ -8,6 +8,8 @@ This policy explains what personal information Kubo collects, why, who sees it, 
 
 Kubo is operated by {{operator.name}}, {{operator.address}} ("Kubo", "we", "us"). We decide how and why your personal information is processed, which makes us the personal information controller under the Data Privacy Act.
 
+Kubo is a student capstone project, not a registered business. It is built and run by the students named above as part of their Bachelor of Science in Information Technology at the Technological University of the Philippines - Manila.
+
 Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{operator.dpoEmail}} about anything in this policy, including requests to use your rights (section 10).
 
 ## 2. The short version

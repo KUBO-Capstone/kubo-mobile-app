@@ -11,6 +11,7 @@ import { canPush } from "./services/push.service";
 import { checkAuthSecret } from "./utils/token";
 import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
+import { readAppRelease } from "./config/app-release";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -32,6 +33,8 @@ async function start(): Promise<void> {
     }
     if (!canSendMail()) console.warn('BREVO_API_KEY and MAIL_FROM are not set, so Forgot password cannot send codes (see docs/email.md).');
     if (!canPush()) console.warn('FIREBASE_SERVICE_ACCOUNT is not set, so there are no push notifications (see docs/firebase.md).');
+    const { problem: appReleaseProblem } = readAppRelease();
+    if (appReleaseProblem) console.warn(`${appReleaseProblem}, so the app offers no update (see docs/app_updates.md).`);
     const pending = await pendingMigrations();
     if (pending.length > 0) {
         throw new Error(`Postgres ${process.env.PGDATABASE} is missing migrations ${pending.join(', ')}. Run: npm run db:migrate`);

@@ -48,6 +48,30 @@ const Map<String, String> filipino = <String, String>{
   'Use at most {maxLength} characters.': 'Hanggang {maxLength} character lang.',
   'Your password needs everything ticked below.': 'Kailangang may tsek ang lahat ng nasa ibaba.',
 
+  // app_update/widgets/app_update_dialog.dart
+  'Update required': 'Kailangang mag-update',
+  'Update available': 'May bagong update',
+  'This version of Kubo is no longer supported. Update to {version} to keep using the app.':
+      'Hindi na suportado ang bersyong ito ng Kubo. Mag-update sa {version} para patuloy na magamit ang app.',
+  'Kubo {version} is ready to install.': 'Handa nang i-install ang Kubo {version}.',
+  'Downloading…': 'Dina-download…',
+  'Downloading… {percent}%': 'Dina-download… {percent}%',
+  'Finish the update in the installer. If you closed it, tap Install.':
+      'Tapusin ang update sa installer. Kung naisara mo ito, i-tap ang I-install.',
+  'Later': 'Mamaya',
+  'Update': 'I-update',
+  'Install': 'I-install',
+
+  // app_update/widgets/app_version_tile.dart
+  'App Version': 'Bersyon ng App',
+  'Checking for updates…': 'Tinitingnan kung may update…',
+  'Version {version} · Checking for updates…': 'Bersyon {version} · Tinitingnan kung may update…',
+  'Version {version} · Up to date': 'Bersyon {version} · Pinakabago na',
+  'Version {version} · Update available: {latest}': 'Bersyon {version} · May update: {latest}',
+  'Version {version} · Could not check for updates. Tap to try again.':
+      'Bersyon {version} · Hindi matingnan kung may update. I-tap para subukan ulit.',
+  'Version {version}': 'Bersyon {version}',
+
   // chat/providers/chat_controller.dart
   'Log in to view messages.': 'Mag-log in para makita ang mga mensahe.',
   'Log in to send messages.': 'Mag-log in para magpadala ng mensahe.',
@@ -1360,6 +1384,16 @@ const Map<String, String> filipino = <String, String>{
 
   // search/widgets/search_suggestion_card.dart
   'Search for {text}': 'Hanapin ang {text}',
+
+  // shared/data/app_updates.dart
+  'The update could not be downloaded ({statusCode}). Please try again later.':
+      'Hindi ma-download ang update ({statusCode}). Pakisubukan ulit mamaya.',
+  'Update cancelled.': 'Kinansela ang update.',
+  'The update could not be downloaded. Check your internet connection and try again.':
+      'Hindi ma-download ang update. Tingnan ang iyong internet connection at subukan ulit.',
+  'The downloaded file is not the right Kubo update. Please tell the Kubo team.':
+      'Hindi tamang Kubo update ang na-download. Pakisabihan ang Kubo team.',
+  'Could not open the installer. Please try again.': 'Hindi mabuksan ang installer. Pakisubukan ulit.',
 
   // shared/data/api_request.dart
   'Cannot reach the Kubo server at {baseUrl}. Check that the backend is running (`npm run dev` in backend/) and, on a physical phone, that API_BASE_URL points at the LAN IP of this machine.':

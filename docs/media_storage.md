@@ -69,9 +69,16 @@ not needed.
       "arn:aws:s3:::<bucket>/handovers/*",
       "arn:aws:s3:::<bucket>/chats/*"
     ]
+  }, {
+    "Effect": "Allow",
+    "Action": ["s3:GetObject"],
+    "Resource": ["arn:aws:s3:::<bucket>/app/*"]
   }]
 }
 ```
+
+The second statement is for app updates (docs/app_updates.md): the server
+only signs download links to the APKs in `app/`, which you upload yourself.
 
 ### Presigned links or CloudFront
 

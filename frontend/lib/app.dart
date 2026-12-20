@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/constants/app_colors.dart';
 import 'core/utils/focused_field_scroller.dart';
+import 'features/app_update/widgets/app_update_dialog.dart';
 import 'features/chat/screens/chat_page.dart';
 import 'features/chat/screens/messages_page.dart';
 import 'features/explore/screens/explore_page.dart';
@@ -150,6 +151,8 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     _focusedFieldScroller.attach();
     // A restored session is shown at once; this swaps in the server's copy.
     if (AuthService.currentUser != null) AuthService.refreshSession();
+    // A newer APK: the popup offers it once the first screen is up.
+    WidgetsBinding.instance.addPostFrameCallback((_) => AppUpdatePrompt.check(_navigatorKey));
   }
 
   @override
@@ -218,7 +221,10 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) AuthService.refreshSessionIfStale();
+    if (state == AppLifecycleState.resumed) {
+      AuthService.refreshSessionIfStale();
+      AppUpdatePrompt.check(_navigatorKey, onlyIfStale: true);
+    }
   }
 
   // The server refused the token (it ran out, or the account is gone): end

@@ -6,6 +6,7 @@ import '../../../shared/data/profile_records.dart';
 import '../../../shared/data/profile_service.dart';
 import '../../../shared/widgets/kubo_page_app_bar.dart';
 import '../../../shared/widgets/language_picker.dart';
+import '../../app_update/widgets/app_version_tile.dart';
 import '../../guide/screens/guide_page.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../legal/screens/legal_document_page.dart';
@@ -189,6 +190,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             subtitle: tr('How selling and buying on Kubo works'),
             onTap: () => Navigator.of(context).push(GuidePage.route()),
           ),
+          const AppVersionTile(),
           const SizedBox(height: 24),
           Text(tr('Privacy'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),

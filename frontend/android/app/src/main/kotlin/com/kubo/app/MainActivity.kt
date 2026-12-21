@@ -52,7 +52,10 @@ class MainActivity : FlutterActivity() {
      */
     private fun openMap(latitude: Double, longitude: Double, label: String?): Boolean {
         val point = String.format(Locale.US, "%.6f,%.6f", latitude, longitude)
-        val name = label?.trim()?.takeIf { it.isNotEmpty() }?.let { "(${Uri.encode(it)})" } ?: ""
+        // The label sits in brackets after the point, and Uri.encode keeps
+        // ( and ), so a name with brackets in it would end the label early.
+        val name = label?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { "(" + Uri.encode(it).replace("(", "%28").replace(")", "%29") + ")" } ?: ""
         val links = listOf("geo:$point?q=$point$name", "https://www.google.com/maps/search/?api=1&query=$point")
         for (link in links) {
             try {

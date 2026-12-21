@@ -81,6 +81,10 @@ describe("inPhilippines", () => {
             'Balut Island, Sarangani': [5.4, 125.38],
             'Bongao, Tawi-Tawi': [5.03, 119.77],
             'Sitangkai, Tawi-Tawi': [4.66, 119.39],
+            'Taganak, Turtle Islands': [6.08, 118.32],
+            'Baguan, Turtle Islands': [6.1, 118.45],
+            'Great Bakkungan, Turtle Islands': [6.18, 118.1],
+            'Pag-asa, Kalayaan': [11.05, 114.28],
         };
         for (const [name, [lat, lng]] of Object.entries(places)) assert.ok(inPhilippines(lat, lng), name);
     });
@@ -96,6 +100,9 @@ describe("inPhilippines", () => {
             'Kudat, Sabah': [6.88, 116.85],
             'Banggi Island, Sabah': [7.25, 117.17],
             'Sandakan, Sabah': [5.84, 118.1],
+            'Libaran Island, Sabah': [6.12, 117.98],
+            'Southwest Cay (Vietnam), near Pag-asa': [11.43, 114.33],
+            'Swallow Reef, Malaysia': [7.37, 113.84],
             'Mataking, Sabah': [4.58, 118.94],
             'Miangas, Indonesia': [5.56, 126.58],
             'Marore, Indonesia': [4.73, 125.48],

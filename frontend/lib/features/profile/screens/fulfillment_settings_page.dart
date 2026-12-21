@@ -163,7 +163,7 @@ class _FulfillmentSettingsPageState extends State<FulfillmentSettingsPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  tr('Buyers choosing courier delivery see "Pickup from" this area. Change it in Edit profile.'),
+                  tr('Buyers choosing courier delivery see "Pickup from" this area: your farm\'s town, or your profile address until you add a farm. Change them in Farm Location or Edit Profile.'),
                   style: TextStyle(color: AppColors.gray, fontSize: 12),
                 ),
                 const SizedBox(height: 24),

@@ -1050,6 +1050,8 @@ const Map<String, String> filipino = <String, String>{
   'Who follows you and whom you follow. You can always see your own.':
       'Kung sino ang nagfo-follow sa iyo at fina-follow mo. Makikita mo pa rin ang sa iyo.',
   'Selling': 'Pagbebenta',
+  'Farm Location': 'Lokasyon ng Sakahan',
+  'Put your farm on the map for buyers': 'Ilagay ang sakahan mo sa mapa para sa mga buyer',
   'Bagsakan centers and couriers buyers can choose':
       'Mga bagsakan center at courier na mapipili ng mga buyer',
   'Security': 'Seguridad',
@@ -1119,6 +1121,42 @@ const Map<String, String> filipino = <String, String>{
   'No followers yet.': 'Wala pang follower.',
   'Not following anyone yet.': 'Wala pang fina-follow.',
 
+  // profile/screens/farm_location_page.dart
+  'Your phone is outside the Philippines. Move the map to your farm instead.':
+      'Nasa labas ng Pilipinas ang telepono mo. Igalaw na lang ang mapa papunta sa sakahan mo.',
+  'Could not get your location. Move the map to your farm instead.':
+      'Hindi makuha ang lokasyon mo. Igalaw na lang ang mapa papunta sa sakahan mo.',
+  'Kubo may not use your location. Allow it in system settings, or move the map to your farm instead.':
+      'Hindi pinapayagang gamitin ng Kubo ang lokasyon mo. Payagan ito sa settings ng telepono, o igalaw na lang ang mapa papunta sa sakahan mo.',
+  'No GPS signal yet. Try again outdoors, or move the map to your farm instead.':
+      'Wala pang GPS signal. Subukan ulit sa labas, o igalaw na lang ang mapa papunta sa sakahan mo.',
+  'Farm saved. Kubo will check it before its pin shows on the map.':
+      'Na-save ang sakahan. Susuriin ito ng Kubo bago lumabas ang pin nito sa mapa.',
+  'Farm saved.': 'Na-save ang sakahan.',
+  'Move Your Farm?': 'Ililipat ang Sakahan Mo?',
+  'Your farm is verified. Changing it sends it back to Kubo for checking, and until then buyers see your listings at your town.':
+      'Verified ang sakahan mo. Kapag binago ito, susuriin ulit ito ng Kubo, at hanggang doon ay sa bayan mo makikita ng mga buyer ang mga listing mo.',
+  'Move Farm': 'Ilipat ang Sakahan',
+  'Farm Address': 'Address ng Sakahan',
+  'Pin on the Map': 'Pin sa Mapa',
+  'Move the map until the pin sits on your farm.': 'Igalaw ang mapa hanggang tumapat ang pin sa sakahan mo.',
+  'Put the pin on your farm: move the map, or use your location.':
+      'Itapat ang pin sa sakahan mo: igalaw ang mapa, o gamitin ang lokasyon mo.',
+  'Once Kubo verifies your farm, everyone on Kubo can see this pin on the map. Until then they only see your town. Your street and landmark are never shown.':
+      'Kapag na-verify ng Kubo ang sakahan mo, makikita ng lahat sa Kubo ang pin na ito sa mapa. Hanggang doon, bayan mo lang ang makikita nila. Hindi kailanman ipinapakita ang kalye at landmark mo.',
+  'Add Your Farm': 'Idagdag ang Sakahan Mo',
+  'Show buyers where your produce comes from. Kubo checks each farm before its pin shows on the map.':
+      'Ipakita sa mga buyer kung saan galing ang ani mo. Sinusuri ng Kubo ang bawat sakahan bago lumabas ang pin nito sa mapa.',
+  'Waiting for Kubo to Check': 'Hinihintay ang Pagsusuri ng Kubo',
+  'Until then, buyers see your listings at your town on the map.':
+      'Hanggang doon, sa bayan mo makikita ng mga buyer ang mga listing mo sa mapa.',
+  'Verified Farm': 'Verified na Sakahan',
+  'Buyers see your listings at this pin on the map.':
+      'Sa pin na ito sa mapa makikita ng mga buyer ang mga listing mo.',
+  'Not Verified': 'Hindi Na-verify',
+  'Kubo could not verify this farm. Check the address and pin, then save again to send it for another check. Until then, buyers see your listings at your town.':
+      'Hindi ma-verify ng Kubo ang sakahang ito. Tingnan ang address at pin, saka i-save ulit para masuri muli. Hanggang doon, sa bayan mo makikita ng mga buyer ang mga listing mo.',
+
   // profile/screens/fulfillment_settings_page.dart
   'This listing now uses its own pickup and delivery options.':
       'Sarili nang pickup at delivery ang gamit ng listing na ito.',
@@ -1128,8 +1166,8 @@ const Map<String, String> filipino = <String, String>{
   'Listing Pickup & Delivery': 'Pickup at Delivery ng Listing',
   'Ships from': 'Galing sa',
   'Add an address to your profile': 'Magdagdag ng address sa profile mo',
-  'Buyers choosing courier delivery see "Pickup from" this area. Change it in Edit profile.':
-      'Makikita ng mga buyer na pipili ng courier delivery ang "Pickup mula sa" lugar na ito. Palitan ito sa I-edit ang profile.',
+  'Buyers choosing courier delivery see "Pickup from" this area: your farm\'s town, or your profile address until you add a farm. Change them in Farm Location or Edit Profile.':
+      'Makikita ng mga buyer na pipili ng courier delivery ang "Pickup mula sa" lugar na ito: ang bayan ng sakahan mo, o ang address sa profile mo hangga\'t wala ka pang sakahan. Palitan ang mga ito sa Lokasyon ng Sakahan o I-edit ang Profile.',
   'Save': 'I-save',
   'Use My Profile Settings': 'Gamitin ang Settings ng Profile Ko',
   'This listing has its own centers and couriers. Your profile settings are not changed.':

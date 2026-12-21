@@ -140,7 +140,13 @@ farmer_profiles       (farm location of a seller; one per user)
   address_id           integer      NN unique, FK -> addresses.address_id (CASCADE)
   verification_status  varchar(20)  NN ='pending'   'pending' | 'verified' | 'rejected'
 
-  verification_status is not changed by the app: a natural admin task.
+  verification_status is set by an admin (kubo-admin). The app sets it back
+  to 'pending' whenever the farmer adds or moves the farm (saving it
+  unchanged keeps it). Only a 'verified' farm is plotted at its own
+  coordinates (hasFarmPoint in product.model.ts); a pending or rejected one
+  is plotted at its town, like a seller with no farm. Moving a farm points
+  farmer_profiles at a new addresses row and deletes the old one when
+  nothing else uses it.
 
 user_follows
 ------------

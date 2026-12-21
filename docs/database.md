@@ -120,8 +120,12 @@ hand).
 ## Listing locations and the map
 
 A listing shows its seller's farm address (`farmer_profiles`) when they have
-one, and otherwise the town they registered with. On the map a farm address
-is plotted at its own coordinates; everyone else is plotted at their town.
+one, and otherwise the town they registered with. On the map a farm an admin
+has verified (`verification_status = 'verified'`) is plotted at its own
+coordinates; everyone else, a pending or rejected farm included, is plotted
+at their town. Farmers add and move their farm in the app (Account Settings >
+Farm Location, `PUT /api/users/:id/farm-address`); a new or moved farm goes
+back to `pending`, and saving it unchanged keeps its status.
 Town points are looked up once from OpenStreetMap by
 `backend/src/services/geocoding.service.ts` and kept in `place_coordinates`.
 Only the town and province names are sent. The lookup runs in the background

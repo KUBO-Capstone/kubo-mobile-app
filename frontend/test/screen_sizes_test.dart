@@ -27,6 +27,7 @@ import 'package:frontend/features/orders/screens/place_order_page.dart';
 import 'package:frontend/features/profile/screens/account_settings_page.dart';
 import 'package:frontend/features/profile/screens/change_password_page.dart';
 import 'package:frontend/features/profile/screens/edit_profile_page.dart';
+import 'package:frontend/features/profile/screens/farm_location_page.dart';
 import 'package:frontend/features/profile/screens/follow_list_page.dart';
 import 'package:frontend/features/profile/screens/fulfillment_settings_page.dart';
 import 'package:frontend/features/profile/screens/profile_page.dart';
@@ -272,6 +273,12 @@ final _routes = <String, FakeRoute>{
     'GET /users/$id/following': (_) => [_user(12)],
     'GET /users/$id/reviews': (_) => {'summary': {'average': 4.8, 'count': 2}, 'reviews': [_review(1), _review(2)]},
     'GET /users/$id/fulfillment': (_) => _fulfillment,
+    // The longest status, with every field filled.
+    'GET /users/$id/farm-address': (_) => {
+          'region': 'REGION IV-A', 'province': 'LAGUNA', 'city_municipality': 'LOS BAÑOS', 'barangay': 'Bagong Silang',
+          'zip_code': '4030', 'street_details': 'Purok 7, Sitio Maligaya', 'landmark': 'Beside the old rice mill',
+          'latitude': 14.1699, 'longitude': 121.2441, 'verification_status': 'rejected',
+        },
     'GET /users/$id/earnings': (_) => {
           'total_earned': 12345678,
           'completed_orders': 40,
@@ -426,6 +433,7 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('change password', () => const ChangePasswordPage(userId: 7), null),
   ('follow lists', () => const FollowListPage(userId: 99, displayName: 'Maria Concepcion Santos-Villanueva'), null),
   ('fulfillment settings', () => const FulfillmentSettingsPage.profile(userId: 7), null),
+  ('farm location', () => const FarmLocationPage(userId: 7), null),
 ];
 
 void main() {

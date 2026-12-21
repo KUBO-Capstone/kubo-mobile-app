@@ -76,9 +76,11 @@ export const sellerPlaceJoins = `
                                   AND pc.province = lower(btrim(a.province))
 `;
 
-// A farm address is plotted where it is. A seller without one is plotted at
-// their town's point, never at the coordinates of their own address.
-export const hasFarmPoint = `fp.farmer_id IS NOT NULL AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
+// A farm an admin verified is plotted at its pin. Every other seller (no
+// farm, or a farm still pending or rejected) is plotted at their town's
+// point, never at the coordinates of their own address: an unchecked pin
+// could be anyone's house.
+export const hasFarmPoint = `fp.verification_status = 'verified' AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
 
 // Exported so other models (saved listings) can list products in exactly the
 // shape the explore grid gets; keep the two in step.

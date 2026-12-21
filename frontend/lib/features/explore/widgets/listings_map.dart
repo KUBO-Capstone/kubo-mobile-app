@@ -16,8 +16,8 @@ import '../models/location_result.dart';
 enum MapPinMode { products, centers }
 
 /// One map pin: every listing at the same point. That is one farm when the
-/// seller saved a farm address, and one town otherwise, since a seller
-/// without a farm address is placed at their town.
+/// seller's farm is verified, and one town otherwise, since a seller without
+/// a verified farm is placed at their town.
 class _FarmPin {
   _FarmPin({required this.point, required this.listings});
 

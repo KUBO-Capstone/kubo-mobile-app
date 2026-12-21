@@ -90,7 +90,7 @@ export const PlaceModel = {
     },
 
     // Where a seller's produce leaves from: the point the map plots their
-    // listings at (their farm, or the centre of their town).
+    // listings at (their verified farm, or the centre of their town).
     async sellerPoint(userId: number): Promise<PlacePoint | null> {
         if (!isRowId(userId)) return null;
         const { rows } = await pool.query(`

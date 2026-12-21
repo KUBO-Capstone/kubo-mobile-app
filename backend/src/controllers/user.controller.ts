@@ -14,6 +14,7 @@ import { queuePlaceLookups } from "#services/geocoding.service";
 import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
 import { sendEmailTaken } from "#middleware/rateLimiter";
+import { farmAddressProblem } from "#utils/farm-address";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
     const users = await UserModel.findAll();
@@ -361,7 +362,19 @@ const addressTooLong = (address: ReturnType<typeof readAddressBody>): boolean =>
 };
 const addressTooLongMessage = 'Address fields exceed their allowed length';
 
-// Sets the farm location for a farmer, which is what the explore map plots.
+// The signed-in account's own farm, with its exact pin and verification
+// status; data is null when they have not added one. Nobody else reads it:
+// others only ever see the farm's town, or its pin once it is verified.
+export const getFarmAddress = async (req: Request<{ id: string }>, res: Response) => {
+    const userId = Number(req.params.id);
+    if (userId !== authUserId(res)) {
+        return res.status(403).json({ success: false, message: "You can only see your own farm address" });
+    }
+    res.json({ success: true, data: await UserModel.findFarm(userId) });
+};
+
+// Adds or moves the signed-in account's farm (see UserModel.setFarmAddress).
+// Answers with the farm as saved, its verification status included.
 export const addFarmAddress = async (req: Request<{ id: string }>, res: Response) => {
     try {
         const userId = parseInt(req.params.id, 10);
@@ -371,21 +384,22 @@ export const addFarmAddress = async (req: Request<{ id: string }>, res: Response
         if (userId !== authUserId(res)) {
             return res.status(403).json({ success: false, message: "You can only change your own farm address" });
         }
-        if (!(await UserModel.findById(userId))) {
-            return res.status(404).json({ success: false, message: "User not found" });
+        const address = readAddressBody(req.body ?? {});
+        const problem = farmAddressProblem(address);
+        if (problem) {
+            return res.status(400).json({ success: false, message: problem });
         }
-        const address = readAddressBody(req.body);
         if (addressTooLong(address)) {
             return res.status(400).json({ success: false, message: addressTooLongMessage });
         }
 
-        const addressId = await UserModel.setFarmAddress(userId, address);
-        if (addressId === undefined) {
+        const farm = await UserModel.setFarmAddress(userId, address);
+        if (farm === undefined) {
             return res.status(404).json({ success: false, message: "User not found" });
         }
         // The seller's listings may now be in a town the map has no point for.
         queuePlaceLookups();
-        res.status(201).json({ success: true, data: { addressId } });
+        res.json({ success: true, data: farm });
     } catch (error) {
         console.error("Error setting farm address:", error);
         res.status(500).json({ success: false, message: "Failed to set farm address" });

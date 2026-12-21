@@ -21,29 +21,77 @@ Future<void> showAppUpdateDialog(
 }
 
 /// Checks for an update (on launch, and on returning to the app once the
-/// last check is old) and shows the popup when one is due.
+/// last check is old) and shows the popup when one is due. A required
+/// update is shown by [RequiredUpdateGate] instead.
 abstract final class AppUpdatePrompt {
   static bool _showing = false;
 
   static Future<void> check(GlobalKey<NavigatorState> navigatorKey, {bool onlyIfStale = false}) async {
     final updates = AppUpdates.instance;
     await (onlyIfStale ? updates.checkIfStale() : updates.check());
-    if (_showing || !await updates.shouldPrompt()) return;
-    final context = navigatorKey.currentContext;
+    if (!await updates.shouldPrompt()) return;
     final state = updates.state.value;
     final release = state.release;
-    if (context == null || !context.mounted || release == null) return;
+    final context = navigatorKey.currentContext;
+    if (state.required || release == null || context == null || !context.mounted) return;
+    await show(context, release, updates: updates, putOffWhenClosed: true);
+  }
+
+  /// The popup for an update that can wait, unless one is up already: the
+  /// one way in for both the automatic popup and Account Settings. Closed
+  /// any way but by installing, [putOffWhenClosed] counts it as Later, so
+  /// returning to the app does not show it again at once. (An installed
+  /// update restarts the app.)
+  static Future<void> show(
+    BuildContext context,
+    AppRelease release, {
+    AppUpdates? updates,
+    bool putOffWhenClosed = false,
+  }) async {
+    // Checked and taken in one step: two checks finishing together open one popup.
+    if (_showing) return;
     _showing = true;
+    final source = updates ?? AppUpdates.instance;
     try {
-      await showAppUpdateDialog(context, release: release, required: state.required, updates: updates);
-      // Closed some other way than Later (Back, Close after the installer):
-      // the same, so returning to the app does not show it again at once.
-      // An installed update restarts the app, so this only counts when it
-      // was not installed.
-      if (!state.required) await updates.putOff(release);
+      await showAppUpdateDialog(context, release: release, required: false, updates: source);
+      if (putOffWhenClosed) await source.putOff(release);
     } finally {
       _showing = false;
     }
+  }
+}
+
+/// Goes above every screen (MaterialApp.builder). While this app is older
+/// than the server's minimum build, it covers the app with the update
+/// popup. Being above the Navigator, nothing gets past it: a tapped
+/// notification or share link opens its screen underneath, and logging out
+/// replaces the screens underneath, while the popup stays.
+class RequiredUpdateGate extends StatelessWidget {
+  const RequiredUpdateGate({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final updates = AppUpdates.instance;
+    return ValueListenableBuilder<AppUpdateState>(
+      valueListenable: updates.state,
+      child: child,
+      builder: (context, state, child) {
+        final release = state.required ? state.release : null;
+        // The app stays first in the stack either way, so it keeps its state.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            child!,
+            if (release != null) ...[
+              const ModalBarrier(dismissible: false, color: Colors.black54),
+              Center(child: AppUpdateDialog(release: release, required: true, updates: updates)),
+            ],
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -66,8 +114,9 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
   String? _error;
   DownloadCancel? _cancel;
 
-  /// The APK is saved: Install opens the installer again without downloading.
-  bool _downloaded = false;
+  /// The release whose APK is saved: Install opens the installer on it again
+  /// without downloading. Null until then, and after a failure.
+  AppRelease? _downloaded;
 
   @override
   void dispose() {
@@ -83,21 +132,19 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     });
     final cancel = _cancel = DownloadCancel();
     try {
-      if (!_downloaded) {
-        await widget.updates.download(
-          widget.release,
-          onProgress: (received) {
-            if (mounted) setState(() => _progress = received);
-          },
-          cancel: cancel,
-        );
-        _downloaded = true;
-      }
-      await widget.updates.install(widget.release);
+      // Each download asks for a fresh link: the one from the check expires.
+      final downloaded = _downloaded ??= await widget.updates.download(
+        widget.release,
+        onProgress: (received) {
+          if (mounted) setState(() => _progress = received);
+        },
+        cancel: cancel,
+      );
+      await widget.updates.install(downloaded);
       if (mounted) setState(() => _step = _Step.installing);
     } on AppUpdateException catch (error) {
       // A file the installer refused is fetched again on the next try.
-      _downloaded = false;
+      _downloaded = null;
       if (!mounted) return;
       setState(() {
         _step = _Step.offer;

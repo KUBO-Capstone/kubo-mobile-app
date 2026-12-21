@@ -254,7 +254,8 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _systemBars,
-        child: child ?? const SizedBox.shrink(),
+        // An update the app cannot go on without covers every screen.
+        child: RequiredUpdateGate(child: child ?? const SizedBox.shrink()),
       ),
       routes: {
         LoginPage.routeName: (_) => const LoginPage(),

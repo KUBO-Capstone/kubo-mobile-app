@@ -190,9 +190,7 @@ class AppUpdates {
     }
     state.value = AppUpdateState(AppUpdateStatus.checking, installed: installed);
     try {
-      final response = await sendRequest(() => _client.get(Uri.parse('${ApiConfig.baseUrl}/app/version')));
-      final data = readData(response);
-      final release = data is Map ? AppRelease.fromJson(Map<String, dynamic>.from(data)) : null;
+      final release = await _latestRelease();
       _checkedAt = _now();
       state.value = release != null && release.build > installed.build
           ? AppUpdateState(AppUpdateStatus.available, installed: installed, release: release)
@@ -204,6 +202,13 @@ class AppUpdates {
         error: error.toString().replaceFirst('Exception: ', ''),
       );
     }
+  }
+
+  /// The server's latest release, with a download link signed just now.
+  Future<AppRelease?> _latestRelease() async {
+    final response = await sendRequest(() => _client.get(Uri.parse('${ApiConfig.baseUrl}/app/version')));
+    final data = readData(response);
+    return data is Map ? AppRelease.fromJson(Map<String, dynamic>.from(data)) : null;
   }
 
   static String _laterKey(int build) => 'kubo.update_later.$build';
@@ -223,30 +228,41 @@ class AppUpdates {
   Future<void> putOff(AppRelease release) =>
       AppPreferences.instance.write(_laterKey(release.build), '${_now().add(laterFor).millisecondsSinceEpoch}');
 
-  /// Downloads [release]'s APK, telling [onProgress] how much has come:
-  /// 0 to 1, or null while the size is unknown. Throws
+  /// Downloads the latest release's APK, telling [onProgress] how much has
+  /// come: 0 to 1, or null while the size is unknown. Returns the release it
+  /// downloaded, for [install]: asked for again here, because [release]'s
+  /// link expires an hour after its check, and the popup can stay open
+  /// longer (the server's release answers when it has none now). Throws
   /// [AppUpdateException] when it fails, and when [cancel] stops it.
-  Future<void> download(
+  Future<AppRelease> download(
     AppRelease release, {
     void Function(double? received)? onProgress,
     DownloadCancel? cancel,
   }) async {
-    final file = File(await _installer.downloadPath());
-    // A plain client: the link is signed, and S3 refuses one that also
-    // carries the app's sign-in token.
-    final client = _downloadClient();
     final done = Completer<void>();
+    // Cancel can end it before anything waits on it: handled from the start.
+    unawaited(done.future.catchError((Object _) {}));
+    http.Client? client;
     StreamSubscription<List<int>>? subscription;
     // Cancel ends the wait at once, even while the connection is stalled.
     cancel?._stop = () {
       subscription?.cancel();
-      client.close();
+      client?.close();
       if (!done.isCompleted) done.completeError(const _Cancelled());
     };
+    // [step], or _Cancelled as soon as Cancel is tapped.
+    Future<T> unlessCancelled<T>(Future<T> step) =>
+        Future.any<T>([step, done.future.then<T>((_) => throw const _Cancelled())]);
     IOSink? sink;
     try {
-      final response = await client.send(http.Request('GET', Uri.parse(release.downloadUrl))).timeout(apiTimeout);
-      if (cancel?.isCancelled ?? false) throw const _Cancelled();
+      final latest = await unlessCancelled(_latestRelease()) ?? release;
+      final file = File(await _installer.downloadPath());
+      // A plain client: the link is signed, and S3 refuses one that also
+      // carries the app's sign-in token.
+      final downloader = client = _downloadClient();
+      final response = await unlessCancelled(
+        downloader.send(http.Request('GET', Uri.parse(latest.downloadUrl))).timeout(apiTimeout),
+      );
       if (response.statusCode != 200) {
         throw AppUpdateException(
           tr('The update could not be downloaded ({statusCode}). Please try again later.', {'statusCode': response.statusCode}),
@@ -256,6 +272,11 @@ class AppUpdates {
       var received = 0;
       onProgress?.call(total == null || total <= 0 ? null : 0);
       final out = sink = file.openWrite();
+      // Storage failing (a full phone) stops the download there.
+      unawaited(out.done.catchError((Object error) {
+        subscription?.cancel();
+        if (!done.isCompleted) done.completeError(error);
+      }));
       // Gives up when nothing has come for a while, however long the whole takes.
       subscription = response.stream.timeout(const Duration(seconds: 30)).listen(
         (chunk) {
@@ -275,6 +296,7 @@ class AppUpdates {
       await out.close();
       sink = null;
       if (total != null && total > 0 && received != total) throw const _Interrupted();
+      return latest;
     } on AppUpdateException {
       rethrow;
     } catch (error) {
@@ -285,12 +307,17 @@ class AppUpdates {
       // The stream is over by now: finished, failed (which cancels it), or
       // cancelled by Cancel, which does not wait for a stalled one to stop.
       cancel?._stop = null;
-      await sink?.close();
-      client.close();
+      client?.close();
+      try {
+        await sink?.close();
+      } catch (_) {
+        // Already failing: the error reported is the one above.
+      }
     }
   }
 
-  /// Opens Android's installer on the APK [download] saved.
+  /// Opens Android's installer on the APK [download] saved; [release] is
+  /// what [download] returned.
   Future<void> install(AppRelease release) async {
     try {
       await _installer.install(release.build);

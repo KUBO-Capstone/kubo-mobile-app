@@ -79,8 +79,10 @@ Old APKs in `app/` can be deleted once nobody needs them.
 
 After a change that older apps cannot work with (the server stopped
 answering something they ask for), set `APP_MINIMUM_BUILD` to the first
-build that works. Phones below it get a popup without **Later** that Back
-does not close, until they update. It is never above the latest build.
+build that works. Phones below it get a popup without **Later** that covers
+every screen until they update: Back, a tapped notification or share link,
+and logging out all happen underneath it. It is never above the latest
+build.
 
 ## Setting it up (once)
 

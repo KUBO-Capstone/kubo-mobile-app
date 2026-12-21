@@ -194,11 +194,63 @@ void main() {
       await subject.check();
       final release = subject.state.value.release!;
       final progress = <double?>[];
-      await subject.download(release, onProgress: progress.add);
+      final downloaded = await subject.download(release, onProgress: progress.add);
       expect(progress, [0, 0.6, 1.0]);
       expect(await File(apkPath).length(), 100);
-      await subject.install(release);
+      await subject.install(downloaded);
       expect(installer.installed, [3]);
+    });
+
+    test('each download asks for a fresh link, and installs what that link gave', () async {
+      // The link from the check expires after an hour; by the time Update is
+      // tapped the server may also have a newer build.
+      var asked = 0;
+      final server = MockClient((request) async {
+        asked++;
+        final release = {..._release(build: asked == 1 ? 3 : 4), 'downloadUrl': 'https://bucket.example/app/kubo.apk?signed=$asked'};
+        return http.Response(jsonEncode({'success': true, 'data': release}), 200);
+      });
+      final fetched = <Uri>[];
+      final download = MockClient.streaming((request, _) async {
+        fetched.add(request.url);
+        return http.StreamedResponse(Stream.value(List.filled(10, 1)), 200, contentLength: 10);
+      });
+      final installer = _FakeInstaller(apkPath);
+      final subject = updates(server: server, download: download, installer: installer);
+      await subject.check();
+      final shown = subject.state.value.release!;
+      expect(shown.build, 3);
+
+      final first = await subject.download(shown);
+      final retry = await subject.download(shown);
+      expect(fetched.map((url) => url.queryParameters['signed']), ['2', '3']);
+      expect(first.build, 4);
+      await subject.install(retry);
+      expect(installer.installed, [4]);
+    });
+
+    test('Cancel while the server has not started answering stops at once', () async {
+      final never = MockClient.streaming((request, _) => Completer<http.StreamedResponse>().future);
+      final subject = updates(download: never);
+      await subject.check();
+      final cancel = DownloadCancel();
+      final download = subject.download(subject.state.value.release!, cancel: cancel);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      cancel.cancel();
+      await expectLater(
+        download.timeout(const Duration(seconds: 2)),
+        throwsA(isA<AppUpdateException>().having((e) => e.message, 'message', 'Update cancelled.')),
+      );
+    });
+
+    test('a phone that cannot save the file stops the download with a message', () async {
+      // A folder where the file should go: writing to it fails.
+      final subject = updates(download: _apk([List.filled(10, 1), List.filled(10, 2)]), installer: _FakeInstaller(dir.path));
+      await subject.check();
+      await expectLater(
+        subject.download(subject.state.value.release!).timeout(const Duration(seconds: 5)),
+        throwsA(isA<AppUpdateException>().having((e) => e.message, 'message', contains('could not be downloaded'))),
+      );
     });
 
     test('without a size, progress is unknown but the download still completes', () async {
@@ -354,6 +406,67 @@ void main() {
       await tester.pumpAndSettle();
       await returning;
       expect(find.text('Update available'), findsNothing);
+    });
+
+    testWidgets('two checks finishing together, or Settings meanwhile, open one popup', (tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      AppUpdates.instance = updates();
+      await tester.pumpWidget(MaterialApp(navigatorKey: navigatorKey, theme: kuboTheme(), home: const Scaffold()));
+
+      final launch = AppUpdatePrompt.check(navigatorKey);
+      final returning = AppUpdatePrompt.check(navigatorKey);
+      await tester.pumpAndSettle();
+      expect(find.text('Update available'), findsOneWidget);
+
+      final fromSettings = AppUpdatePrompt.show(navigatorKey.currentContext!, AppUpdates.instance.state.value.release!);
+      await tester.pumpAndSettle();
+      expect(find.text('Update available'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await Future.wait([launch, returning, fromSettings]);
+      expect(find.text('Update available'), findsNothing);
+    });
+
+    testWidgets('a required update covers every screen; what opens meanwhile goes underneath', (tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      AppUpdates.instance = updates(server: _server(_release(build: 4, minimumBuild: 3)));
+      var tapped = 0;
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: navigatorKey,
+        theme: kuboTheme(),
+        builder: (context, child) => RequiredUpdateGate(child: child!),
+        home: const Scaffold(body: Text('home')),
+      ));
+      expect(find.text('Update required'), findsNothing);
+
+      final launch = AppUpdatePrompt.check(navigatorKey);
+      await tester.pumpAndSettle();
+      await launch;
+      expect(find.text('Update required'), findsOneWidget);
+      expect(find.text('Later'), findsNothing);
+
+      // A tapped notification or share link opens its screen underneath.
+      navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('chat'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Update required'), findsOneWidget);
+
+      // Logging out replaces every screen; the popup stays, and blocks taps.
+      navigatorKey.currentState!.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(body: Align(alignment: Alignment.topLeft, child: TextButton(onPressed: () => tapped++, child: const Text('Log in')))),
+        ),
+        (_) => false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Update required'), findsOneWidget);
+      await tester.tap(find.text('Log in'), warnIfMissed: false);
+      expect(tapped, 0);
+
+      // Back does not take it away either.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Update required'), findsOneWidget);
     });
 
     testWidgets('Account Settings shows the version and whether it is the latest', (tester) async {

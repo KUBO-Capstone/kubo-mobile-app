@@ -36,8 +36,8 @@ class _AppVersionTileState extends State<AppVersionTile> {
   }
 
   VoidCallback? _onTap(AppUpdateState state) => switch (state.status) {
-        AppUpdateStatus.available => () =>
-            showAppUpdateDialog(context, release: state.release!, required: state.required, updates: _updates),
+        // A required update is already on screen (RequiredUpdateGate).
+        AppUpdateStatus.available => state.required ? null : () => AppUpdatePrompt.show(context, state.release!, updates: _updates),
         AppUpdateStatus.upToDate || AppUpdateStatus.failed => _updates.check,
         AppUpdateStatus.checking || AppUpdateStatus.unsupported => null,
       };

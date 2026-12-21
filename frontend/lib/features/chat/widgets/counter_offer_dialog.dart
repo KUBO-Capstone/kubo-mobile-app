@@ -60,9 +60,10 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   late final _quantityController = TextEditingController(text: formatAmount(widget.offer.offeredQuantity));
   final _fulfillmentService = FulfillmentService();
   // Farm pickup the listing no longer offers (the farm is waiting for a new
-  // check) cannot be countered with again, so the choice starts empty.
-  late OfferFulfillment? _fulfillment =
-      widget.offer.fulfillment?.isFarm == true && !widget.offer.farmPickupAvailable ? null : widget.offer.fulfillment;
+  // check) cannot be countered with again, so the choice starts empty and
+  // another one has to be picked before the counter is sent.
+  late final bool _mustRechoose = widget.offer.fulfillment?.isFarm == true && !widget.offer.farmPickupAvailable;
+  late OfferFulfillment? _fulfillment = _mustRechoose ? null : widget.offer.fulfillment;
   SellerFulfillment? _reach;
   String? _error;
   MarketReference? _market;
@@ -121,9 +122,11 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   String? get _quantityError => amountInputError(_quantityController.text,
       what: tr('a quantity'), maxDecimals: 3, required: _submitted);
 
+  // Leaving the handover untouched keeps the terms on the table, unless
+  // they were farm pickup the listing no longer offers.
   String? get _fulfillmentError {
     final value = _fulfillment;
-    return _submitted && value != null ? fulfillmentError(value) : null;
+    return _submitted && (value != null || _mustRechoose) ? fulfillmentError(value) : null;
   }
 
   // Far from the asking or market price: said, never blocked.

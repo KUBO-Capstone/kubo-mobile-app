@@ -347,7 +347,8 @@ class _ListingsMapState extends State<ListingsMap> {
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          // Scrolls when the photo leaves no room, as on a phone held sideways.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,

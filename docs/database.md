@@ -135,7 +135,8 @@ the farm is verified with a pin (`farm_pickup_available` on listings, offers
 and threads); the offer, accept and order paths check that again. Before a
 deal buyers see only the town. The order copies the farm's address, landmark
 and pin (`orders.pickup_*`) when it is made, and only the order's buyer and
-seller get it.
+seller get it. `pickup_address` is `text` (migration 020): the joined street,
+barangay, town and province can be longer than 400 characters.
 Town points are looked up once from OpenStreetMap by
 `backend/src/services/geocoding.service.ts` and kept in `place_coordinates`.
 Only the town and province names are sent. The lookup runs in the background

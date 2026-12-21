@@ -162,9 +162,18 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
         unit: unit,
       );
 
+  /// The centers and couriers could not be loaded and the choice needs
+  /// them: anything but pickup at the farm.
+  bool get _reachBlocks => _reachError != null && _fulfillment?.isFarm != true;
+
   /// Shown under the pickup/delivery choice once Make Offer was pressed
-  /// without one.
-  String? get _fulfillmentError => _submitted && _reachError == null ? fulfillmentError(_fulfillment) : null;
+  /// without one. A center or courier that could not be loaded is left to
+  /// the load error and its Try Again.
+  String? get _fulfillmentError {
+    if (!_submitted) return null;
+    if (_reachError != null && _fulfillment != null) return null;
+    return fulfillmentError(_fulfillment);
+  }
 
   /// Not an error: an offer far from the asking or market price can still be
   /// sent, but the buyer is told first.
@@ -189,7 +198,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
         ? _priceKey
         : _quantityError != null
             ? _quantityKey
-            : _fulfillmentError != null || _reachError != null
+            : _fulfillmentError != null || _reachBlocks
                 ? _fulfillmentKey
                 : null;
     if (firstProblem != null) {
@@ -223,6 +232,19 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
       });
     }
   }
+
+  // Why the centers and couriers are missing, with a way to load them again.
+  Widget _reachProblem({Key? key}) => Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr("Could not load the seller's pickup and delivery options. {reachError}", {'reachError': _reachError}),
+            style: TextStyle(color: _submitted && _reachBlocks ? Colors.redAccent : AppColors.gray, fontSize: 12),
+          ),
+          TextButton(onPressed: _loadReach, child: Text(tr('Try Again'))),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -289,18 +311,11 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 20),
-                    if (_reachError != null)
-                      Column(
-                        key: _fulfillmentKey,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr("Could not load the seller's pickup and delivery options. {reachError}", {'reachError': _reachError}),
-                            style: TextStyle(color: _submitted ? Colors.redAccent : AppColors.gray, fontSize: 12),
-                          ),
-                          TextButton(onPressed: _loadReach, child: Text(tr('Try Again'))),
-                        ],
-                      )
+                    // Farm pickup needs no centers or couriers, so a listing
+                    // that offers it keeps the picker and shows the load
+                    // error where the centers and couriers would be.
+                    if (_reachError != null && !listing.farmPickupAvailable)
+                      _reachProblem(key: _fulfillmentKey)
                     else
                       FulfillmentPicker(
                         key: _fulfillmentKey,
@@ -313,6 +328,7 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                         chooser: FulfillmentChooser.buyer,
                         enabled: !_submitting,
                         errorText: _fulfillmentError,
+                        loadProblem: _reachError == null ? null : _reachProblem(),
                         onChanged: (value) => setState(() {
                           _fulfillment = value;
                           _error = null;

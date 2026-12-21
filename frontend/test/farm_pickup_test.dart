@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/chat/widgets/counter_offer_dialog.dart';
 import 'package:frontend/features/listing/screens/create_listing_page.dart';
 import 'package:frontend/features/listing/widgets/fulfillment_picker.dart';
 import 'package:frontend/features/listing/widgets/listing_form_fields.dart';
+import 'package:frontend/features/listing/widgets/make_offer_dialog.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/orders/screens/hand_over_page.dart';
 import 'package:frontend/features/orders/screens/order_page.dart';
@@ -15,6 +17,7 @@ import 'package:frontend/shared/data/fulfillment_service.dart';
 import 'package:frontend/shared/data/negotiation_service.dart';
 import 'package:frontend/shared/data/order_service.dart';
 import 'package:frontend/shared/data/session_store.dart';
+import 'package:frontend/shared/data/synthetic_records.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'support/fake_api.dart';
@@ -139,6 +142,134 @@ void main() {
       await pump(tester, allowsFarmPickup: false);
       expect(find.byKey(const ValueKey('fulfillment-farm')), findsNothing);
       expect(find.text('Pickup at the Farm'), findsNothing);
+    });
+  });
+
+  group('offer and counter', () {
+    setUp(() {
+      AuthService.store = MemorySessionStore();
+      AuthService.currentUser = <String, dynamic>{'user_id': 7, 'contact_number': '09171234567', 'preferred_address_id': 1};
+    });
+    tearDown(() => AuthService.currentUser = null);
+
+    Future<void> open(WidgetTester tester, FakeApi api, void Function(BuildContext context) show) async {
+      await api.run(() async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Builder(builder: (context) => TextButton(onPressed: () => show(context), child: const Text('Open'))),
+          ),
+        ));
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    Future<void> tapShown(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('pickup at the farm can still be offered when the centers and couriers do not load', (tester) async {
+      final listing = SyntheticListingRecord.fromJson({
+        'product_id': 8,
+        'seller_id': 99,
+        'crop_name': 'Calamansi',
+        'base_price': 80,
+        'unit_measurement': 'kg',
+        'available_quantity': 50,
+        'status': 'available',
+        'seller_name': 'Maria Santos',
+        'location_label': 'MALOLOS CITY',
+        'region_label': 'Region III',
+        'allows_meetup': true,
+        'allows_delivery': true,
+        'farm_pickup_available': true,
+        'images': <String>[],
+      });
+      // No 'GET /products/8/fulfillment': that lookup fails.
+      final api = FakeApi({
+        'POST /negotiations': (_) => {
+              'negotiation_id': 5,
+              'conversation_id': 4,
+              'product_id': 8,
+              'buyer_id': 7,
+              'seller_id': 99,
+              'offered_price': 80,
+              'offered_quantity': 1,
+              'status': 'pending',
+              'delivery_method': 'farm',
+            },
+      });
+      await open(tester, api, (context) => showMakeOfferDialog(context, listing));
+      const loadError = "Could not load the seller's pickup and delivery options.";
+
+      // The centers are what failed, so their choice says so.
+      await tapShown(tester, find.text('Pickup'));
+      expect(find.textContaining(loadError), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+
+      // The farm needs neither, so it can be picked and sent.
+      await tapShown(tester, find.byKey(const ValueKey('fulfillment-farm')));
+      expect(find.textContaining(loadError), findsNothing);
+      await tester.enterText(find.byType(TextField).first, '80');
+      await tester.pump();
+      await tester.tap(find.text('Make Offer'));
+      await tester.pumpAndSettle();
+
+      final post = api.requests.singleWhere((request) => request.method == 'POST');
+      expect((jsonDecode(post.body) as Map<String, dynamic>)['delivery_method'], 'farm');
+    });
+
+    testWidgets('a counter on farm pickup the listing no longer offers needs another choice', (tester) async {
+      final offer = NegotiationRecord.fromJson({
+        'negotiation_id': 5,
+        'conversation_id': 4,
+        'product_id': 8,
+        'buyer_id': 7,
+        'seller_id': 99,
+        'offered_price': 80,
+        'offered_quantity': 10,
+        'status': 'pending',
+        'crop_name': 'Calamansi',
+        'unit_measurement': 'kg',
+        'base_price': 80,
+        'delivery_method': 'farm',
+        'farm_pickup_available': false,
+      });
+      final api = FakeApi({
+        'GET /products/8/fulfillment': (_) => {
+              'seller_id': 99,
+              'product_id': 8,
+              'centers': <Object>[],
+              'couriers': [
+                {'name': 'Lalamove', 'supported': true},
+              ],
+            },
+      });
+      CounterOffer? sent;
+      var closed = false;
+      await open(tester, api, (context) async {
+        sent = await showCounterOfferDialog(context, offer, bySeller: false);
+        closed = true;
+      });
+      expect(find.byKey(const ValueKey('fulfillment-farm')), findsNothing);
+
+      // A new price alone would leave the farm on the table.
+      await tester.enterText(find.byType(TextField).first, '90');
+      await tester.pump();
+      await tester.tap(find.text('Send Counter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please select a pickup or delivery option.'), findsOneWidget);
+      expect(closed, isFalse);
+
+      await tapShown(tester, find.text('Courier Delivery'));
+      await tester.tap(find.text('Send Counter'));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(sent?.price, 90);
+      expect(sent?.fulfillment, const OfferFulfillment.courier(courierName: 'Lalamove'));
     });
   });
 

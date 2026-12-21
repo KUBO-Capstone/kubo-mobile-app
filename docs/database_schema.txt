@@ -356,8 +356,9 @@ orders
   courier_name            varchar(100)   null
   tracking_number         varchar(100)   null
   handover_photos         jsonb          NN ='[]'  array of S3 keys under handovers/
-  pickup_address          varchar(400)   null 'farm' orders: the farm's street, barangay, town and
-                                              province, copied at order time (migration 019)
+  pickup_address          text           null 'farm' orders: the farm's street, barangay, town and
+                                              province, copied at order time (migration 019;
+                                              text since 020, as the joined address can pass 400)
   pickup_landmark         varchar(255)   null 'farm' orders: the farm's landmark, copied at order time
   pickup_latitude         double precision null 'farm' orders: the farm's pin, copied at order time
   pickup_longitude        double precision null

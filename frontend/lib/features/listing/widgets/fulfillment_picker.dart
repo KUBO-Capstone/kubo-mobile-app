@@ -35,7 +35,13 @@ class FulfillmentPicker extends StatelessWidget {
     this.errorText,
     this.allowsFarmPickup = false,
     this.farmTown,
+    this.loadProblem,
   });
+
+  /// Shown in place of the centers and couriers when they could not be
+  /// loaded; null keeps the spinner while [reach] is null. The farm needs
+  /// neither, so it can still be picked.
+  final Widget? loadProblem;
 
   /// Pickup at the seller's farm can be picked (the listing offers it and
   /// the farm is verified).
@@ -125,6 +131,8 @@ class FulfillmentPicker extends StatelessWidget {
           const SizedBox.shrink()
         else if (method == DeliveryMethod.farm)
           _farm()
+        else if (reach == null && loadProblem != null)
+          loadProblem!
         else if (reach == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),

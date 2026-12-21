@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- App updates: lets the app open Android's installer on a new APK it
+         downloaded (MainActivity). Android still asks the person each time,
+         and the first time asks them to allow installs from Kubo. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:label="Kubo"
         android:name="${applicationName}"
@@ -47,6 +51,16 @@
                 android:name="flutter_deeplinking_enabled"
                 android:value="false" />
         </activity>
+        <!-- Shares a downloaded update with the installer (UpdateFileProvider). -->
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
         <!-- How notifications look. MainActivity creates the channel. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

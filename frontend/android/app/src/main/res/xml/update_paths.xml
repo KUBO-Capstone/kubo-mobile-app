@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only folder UpdateFileProvider shares: where the app saves an update
+     it downloaded, inside its own cache. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

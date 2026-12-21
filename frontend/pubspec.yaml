@@ -16,7 +16,10 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+#
+# Kubo: raise both parts for every APK you send out. Phones compare the
+# number after the +, so it must always go up (docs/app_updates.md).
+version: 1.0.1+2
 
 environment:
   sdk: ^3.7.2
@@ -56,6 +59,8 @@ dependencies:
   firebase_crashlytics: ^6.2.0
   firebase_messaging: ^17.2.0
   app_links: ^7.2.2
+  # The app's own version, for the update check (lib/shared/data/app_updates.dart).
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

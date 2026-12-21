@@ -45,7 +45,7 @@ Run migration 017 on the database the server uses:
 
 | Key | Value |
 | --- | --- |
-| `APP_DOWNLOAD_URL` | The Google Drive link to the APK (shared as "Anyone with the link"). Must start with `https://`. Empty hides **Get the app**. |
+| `APP_DOWNLOAD_URL` | `https://kubo-mobile-app.onrender.com/app/download`, which gives the latest APK (docs/app_updates.md). A Google Drive link (shared as "Anyone with the link") also works. Must start with `https://`. Empty hides **Get the app**. |
 | `ANDROID_CERT_SHA256` | The SHA-256 fingerprint of the key the APK is signed with (step 3). Several, comma-separated, if APKs are built on more than one computer. |
 | `ANDROID_PACKAGE` | Leave unset (`com.kubo.app`). |
 | `PUBLIC_BASE_URL` | Leave unset on Render. Only needed if a proxy hides the real host name. |

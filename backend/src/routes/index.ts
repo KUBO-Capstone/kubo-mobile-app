@@ -12,6 +12,7 @@ import notificationRoutes from "./notification.routes";
 import reportRoutes from "./report.routes";
 import legalRoutes from "./legal.routes";
 import shareRoutes from "./share.routes";
+import appRoutes from "./app.routes";
 
 const router = Router();
 
@@ -28,5 +29,6 @@ router.use('/notifications', notificationRoutes);
 router.use('/reports', reportRoutes);
 router.use('/legal', legalRoutes);
 router.use('/share', shareRoutes);
+router.use('/app', appRoutes);
 
 export default router;

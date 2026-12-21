@@ -6,6 +6,7 @@ import { exposeMediaUrls } from "./middleware/media.middleware";
 import { ipLimiter, userLimiter } from "./middleware/rateLimiter";
 import { getLegalPage } from "./controllers/legal.controller";
 import { getAssetLinks, getSharePage, getSharePageImage } from "./controllers/share.controller";
+import { downloadApp } from "./controllers/app-version.controller";
 
 const app: Application = express();
 
@@ -45,6 +46,9 @@ app.get("/legal/:slug", getLegalPage);
 app.get("/s/:code", getSharePage);
 app.get("/s/:code/image", getSharePageImage);
 app.get("/.well-known/assetlinks.json", getAssetLinks);
+// The latest APK for a browser (controllers/app-version.controller.ts); the
+// app finds it through GET /api/app/version.
+app.get("/app/download", downloadApp);
 app.use(errorHandler);
 
 export default app;

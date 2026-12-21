@@ -180,12 +180,42 @@ void main() {
       expect(find.text('Purok 4, BULIHAN, MALOLOS CITY, BULACAN'), findsOneWidget);
       expect(find.text('Beside the chapel'), findsOneWidget);
       expect(find.byType(FarmPickupMap), findsOneWidget);
-      expect(find.text('Maria Santos is preparing your order for pickup at the farm.'), findsOneWidget);
+      // The order is one lazy list: scroll to what is below the fold.
+      final hint = find.text('Maria Santos is preparing your order for pickup at the farm.');
+      await tester.scrollUntilVisible(hint, 200, scrollable: find.byType(Scrollable).first);
+      expect(hint, findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const ValueKey('farm-pickup-copy-link')));
       await tester.tap(find.byKey(const ValueKey('farm-pickup-copy-link')));
       await tester.pump();
       expect(clipboard, ['https://www.google.com/maps/search/?api=1&query=14.861300,120.809200']);
+    });
+
+    testWidgets('Open in Maps shows the farm in a maps app, or copies the link when none opens', (tester) async {
+      const maps = MethodChannel('kubo/maps');
+      final calls = <Map<Object?, Object?>>[];
+      var opens = true;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(maps, (call) async {
+        calls.add({'method': call.method, ...(call.arguments as Map)});
+        return opens;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(maps, null));
+      AuthService.currentUser = Map<String, dynamic>.of(buyer);
+      await openOrder(tester, FakeApi({'GET /orders/12': (_) => farmOrder()}));
+
+      final button = find.byKey(const ValueKey('farm-pickup-open-maps'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(calls.single, {'method': 'open', 'latitude': 14.8613, 'longitude': 120.8092, 'label': "Maria Santos's farm"});
+      expect(clipboard, isEmpty);
+
+      opens = false;
+      await tester.tap(button);
+      await tester.pump();
+      expect(clipboard, ['https://www.google.com/maps/search/?api=1&query=14.861300,120.809200']);
+      expect(find.text('Could not open a maps app, so the map link was copied instead.'), findsOneWidget);
     });
 
     testWidgets('an order whose seller deleted their account no longer shows the farm', (tester) async {
@@ -207,7 +237,7 @@ void main() {
       await openOrder(tester, api);
 
       await api.run(() async {
-        await tester.ensureVisible(find.text('Mark as Ready for Pickup'));
+        await tester.scrollUntilVisible(find.text('Mark as Ready for Pickup'), 200, scrollable: find.byType(Scrollable).first);
         await tester.tap(find.text('Mark as Ready for Pickup'));
         await tester.pumpAndSettle();
         expect(find.byType(HandOverPage), findsOneWidget);
@@ -224,7 +254,9 @@ void main() {
       expect(sent, {'action': 'ship', 'photos': <String>[]});
       expect(find.byType(HandOverPage), findsNothing);
       expect(find.text('Ready'), findsOneWidget);
-      expect(find.text('Waiting for Juan Dela Cruz to pick it up and confirm.'), findsOneWidget);
+      final waiting = find.text('Waiting for Juan Dela Cruz to pick it up and confirm.');
+      await tester.scrollUntilVisible(waiting, 200, scrollable: find.byType(Scrollable).first);
+      expect(waiting, findsOneWidget);
     });
   });
 

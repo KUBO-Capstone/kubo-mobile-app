@@ -278,7 +278,10 @@ class _OrderPageState extends State<OrderPage> {
               if ((order.pickupLandmark ?? '').isNotEmpty) _Row(tr('Landmark'), order.pickupLandmark!),
               if (order.hasPickupPoint) ...[
                 const SizedBox(height: 8),
-                FarmPickupMap(point: LatLng(order.pickupLatitude!, order.pickupLongitude!)),
+                FarmPickupMap(
+                  point: LatLng(order.pickupLatitude!, order.pickupLongitude!),
+                  label: tr("{name}'s farm", {'name': order.sellerName}),
+                ),
               ],
             ] else if (order.isMeetup) ...[
               _Row(tr('Center'), order.centerName ?? '—'),

@@ -1748,6 +1748,10 @@ const Map<String, String> filipino = <String, String>{
       'Markahan ito kapag naimpake at handa na ang ani. Sasabihan si {buyerName} na puwede na itong kunin sa sakahan mo.',
   'Map link copied. Paste it in your maps app.': 'Nakopya ang link ng mapa. I-paste ito sa maps app mo.',
   'Copy Map Link': 'Kopyahin ang Link ng Mapa',
+  'Open in Maps': 'Buksan sa Mapa',
+  'Could not open a maps app, so the map link was copied instead.':
+      'Hindi mabuksan ang maps app, kaya kinopya na lang ang link ng mapa.',
+  "{name}'s farm": 'Sakahan ni {name}',
   'No longer available': 'Hindi na available',
   'Landmark': 'Landmark',
   'Ready': 'Handa na',

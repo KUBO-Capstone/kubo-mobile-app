@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/synthetic_records.dart';
+import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
 import '../../listing/screens/listing_page.dart';
 import '../models/bagsakan_center.dart';
@@ -352,6 +353,19 @@ class _ListingsMapState extends State<ListingsMap> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (center.photoUrl != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: KuboImage(
+                      center.photoUrl!,
+                      width: double.infinity,
+                      height: 160,
+                      errorIcon: Icons.warehouse_outlined,
+                      semanticLabel: center.name,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   center.name,
                   style: const TextStyle(

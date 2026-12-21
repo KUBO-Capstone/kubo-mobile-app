@@ -245,6 +245,10 @@ bagsakan_centers      (drop-off centers; seeded by npm run seed)
   address_id     integer       NN FK -> addresses.address_id (CASCADE)
   location_name  varchar(100)  NN
   deleted_at     timestamptz   null set when an admin deletes the center; NULL = active
+  photo_key      varchar(255)  null S3 key bagsakan/<uuid>.webp (migration 018); NULL = no photo
+
+  The photo is set and removed by the admin panel, which uploads it to S3
+  itself; the backend only reads it, as photo_url on every center it sends.
 
   A deleted center is hidden, never DELETEd: orders and offers point at it
   with RESTRICT, and old orders keep showing it. BagsakanModel.findAll and

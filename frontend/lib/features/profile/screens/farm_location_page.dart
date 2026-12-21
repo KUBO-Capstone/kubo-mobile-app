@@ -582,6 +582,12 @@ class _FarmLocationPageState extends State<FarmLocationPage> {
                       // Required by the OpenStreetMap tile usage policy.
                       userAgentPackageName: 'com.kubo.app',
                     ),
+                    // Bottom left, as on the other maps: the zoom buttons own
+                    // the right edge.
+                    RichAttributionWidget(
+                      alignment: AttributionAlignment.bottomLeft,
+                      attributions: [TextSourceAttribution(tr('OpenStreetMap contributors'))],
+                    ),
                   ],
                 ),
               ),

@@ -24,7 +24,11 @@ type ImageType = { extension: string; contentType: string; isVideo?: boolean };
 // photos copied over from the old disk storage. Videos
 // (.mp4, .mov, .webm) are only accepted where a route allows them: chat and
 // reviews.
-const keyPattern = /^(products|profiles|reviews|handovers|chats)\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp|mp4|mov|webm)$/;
+//
+// bagsakan/ holds bagsakan center photos. The admin panel uploads those, so
+// it is not a MediaFolder: this server only reads them (it signs their links
+// like any other), and nothing the app sends is taken as one.
+const keyPattern = /^(products|profiles|reviews|handovers|chats|bagsakan)\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp|mp4|mov|webm)$/;
 
 /** Whether a stored or viewable media URL is a video, from its extension. */
 export const isVideoUrl = (url: string): boolean => /\.(mp4|mov|webm)$/i.test(url.split(/[?#]/)[0]);

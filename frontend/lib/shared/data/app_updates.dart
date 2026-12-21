@@ -69,7 +69,8 @@ class AppUpdateState {
   final AppUpdateStatus status;
   final InstalledVersion? installed;
 
-  /// The newer app, while [status] is [AppUpdateStatus.available].
+  /// The newer app, while [status] is [AppUpdateStatus.available]; a
+  /// required one is also kept while checking again, and if that fails.
   final AppRelease? release;
   final String? error;
 
@@ -188,7 +189,11 @@ class AppUpdates {
       state.value = AppUpdateState(AppUpdateStatus.unsupported, installed: installed);
       return;
     }
-    state.value = AppUpdateState(AppUpdateStatus.checking, installed: installed);
+    // A required update stays required while asking again and if asking
+    // fails, so the gate over the app (RequiredUpdateGate) does not lift
+    // until the server says otherwise.
+    final requiredRelease = state.value.required ? state.value.release : null;
+    state.value = AppUpdateState(AppUpdateStatus.checking, installed: installed, release: requiredRelease);
     try {
       final release = await _latestRelease();
       _checkedAt = _now();
@@ -199,6 +204,7 @@ class AppUpdates {
       state.value = AppUpdateState(
         AppUpdateStatus.failed,
         installed: installed,
+        release: requiredRelease,
         error: error.toString().replaceFirst('Exception: ', ''),
       );
     }

@@ -219,6 +219,11 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
     );
   }
 
+  // Registered before MaterialApp's, so this hears Back first: while a
+  // required update covers the app, Back must not pop the screens under it.
+  @override
+  Future<bool> didPopRoute() async => RequiredUpdateGate.blocksBack;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {

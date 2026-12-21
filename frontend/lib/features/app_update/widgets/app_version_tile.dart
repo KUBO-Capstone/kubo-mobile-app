@@ -20,7 +20,11 @@ class _AppVersionTileState extends State<AppVersionTile> {
   @override
   void initState() {
     super.initState();
-    _updates.checkIfStale();
+    // After this frame: a check changes the state others are drawn from,
+    // which must not happen while they are being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updates.checkIfStale();
+    });
   }
 
   String _subtitle(AppUpdateState state) {

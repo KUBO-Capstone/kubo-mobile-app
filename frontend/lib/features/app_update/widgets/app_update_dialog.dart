@@ -65,11 +65,16 @@ abstract final class AppUpdatePrompt {
 /// than the server's minimum build, it covers the app with the update
 /// popup. Being above the Navigator, nothing gets past it: a tapped
 /// notification or share link opens its screen underneath, and logging out
-/// replaces the screens underneath, while the popup stays.
+/// replaces the screens underneath, while the popup stays. Nothing under it
+/// keeps the keyboard, and Back does nothing ([blocksBack], which KuboApp
+/// asks before the Navigator hears of it).
 class RequiredUpdateGate extends StatelessWidget {
   const RequiredUpdateGate({super.key, required this.child});
 
   final Widget child;
+
+  /// Whether the gate is up, so system Back must not reach the screens under it.
+  static bool get blocksBack => AppUpdates.instance.state.value.required;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +88,7 @@ class RequiredUpdateGate extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            child!,
+            ExcludeFocus(excluding: release != null, child: child!),
             if (release != null) ...[
               const ModalBarrier(dismissible: false, color: Colors.black54),
               Center(child: AppUpdateDialog(release: release, required: true, updates: updates)),

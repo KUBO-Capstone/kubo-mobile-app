@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/app.dart' show kuboTheme;
+import 'package:frontend/app.dart' show KuboApp, kuboTheme;
 import 'package:frontend/features/app_update/widgets/app_update_dialog.dart';
 import 'package:frontend/features/app_update/widgets/app_version_tile.dart';
 import 'package:frontend/shared/data/app_preferences.dart';
@@ -120,6 +120,29 @@ void main() {
       final subject = updates(server: _server(_release(build: 4, minimumBuild: 3)));
       await subject.check();
       expect(subject.state.value.required, isTrue);
+    });
+
+    test('a required update stays required while checking again and when that fails', () async {
+      Object? answer = _release(build: 4, minimumBuild: 3);
+      var status = 200;
+      final subject = updates(server: MockClient((_) async =>
+          http.Response(jsonEncode({'success': status == 200, 'data': answer, 'message': 'Down'}), status)));
+      await subject.check();
+      expect(subject.state.value.required, isTrue);
+
+      status = 503;
+      final again = subject.check();
+      expect(subject.state.value.status, AppUpdateStatus.checking);
+      expect(subject.state.value.required, isTrue, reason: 'the gate stays up while asking');
+      await again;
+      expect(subject.state.value.status, AppUpdateStatus.failed);
+      expect(subject.state.value.required, isTrue, reason: 'and when asking fails');
+
+      // Only the server can lift it.
+      status = 200;
+      answer = null;
+      await subject.check();
+      expect(subject.state.value.required, isFalse);
     });
 
     test('a server that does not answer is reported, with the version still known', () async {
@@ -466,6 +489,53 @@ void main() {
       // Back does not take it away either.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(find.text('Update required'), findsOneWidget);
+    });
+
+    testWidgets('opening Account Settings with an old check does not change the state mid-build', (tester) async {
+      var now = DateTime(2026, 12, 21, 8);
+      final subject = updates(server: _server(_release(build: 2)), now: () => now);
+      AppUpdates.instance = subject;
+      await tester.runAsync(subject.check);
+      now = now.add(AppUpdates.staleAfter);
+      // The gate listens to the state the tile's check changes.
+      await tester.pumpWidget(MaterialApp(
+        theme: kuboTheme(),
+        builder: (context, child) => RequiredUpdateGate(child: child!),
+        home: const Scaffold(body: AppVersionTile()),
+      ));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.text('Version 1.0.2 · Up to date'), findsOneWidget);
+    });
+
+    testWidgets('in the app, Back and the keyboard do not reach the screens under a required update', (tester) async {
+      // Nothing to update at launch, so the screens can be used first.
+      Object? answer;
+      AppUpdates.instance = updates(server: MockClient((_) async => http.Response(jsonEncode({'success': true, 'data': answer}), 200)));
+      await tester.pumpWidget(const KuboApp());
+      await tester.pumpAndSettle();
+      final withEmail = find.text('Continue with Email');
+      await tester.ensureVisible(withEmail);
+      await tester.tap(withEmail);
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsWidgets);
+      await tester.tap(find.byType(EditableText).first);
+      await tester.pump();
+      bool typing() => tester.state<EditableTextState>(find.byType(EditableText).first).widget.focusNode.hasFocus;
+      expect(typing(), isTrue);
+
+      // Then the server requires a newer build.
+      answer = _release(build: 4, minimumBuild: 3);
+      final check = AppUpdates.instance.check();
+      await tester.pumpAndSettle();
+      await check;
+      expect(find.text('Update required'), findsOneWidget);
+      expect(typing(), isFalse, reason: 'the field under the gate lost the keyboard');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsWidgets, reason: 'Back did not pop the screen under the gate');
       expect(find.text('Update required'), findsOneWidget);
     });
 

@@ -1154,8 +1154,8 @@ const Map<String, String> filipino = <String, String>{
   'Buyers see your listings at this pin on the map.':
       'Sa pin na ito sa mapa makikita ng mga buyer ang mga listing mo.',
   'Not Verified': 'Hindi Na-verify',
-  'Kubo could not verify this farm. Check the address and pin, then save again to send it for another check. Until then, buyers see your listings at your town.':
-      'Hindi ma-verify ng Kubo ang sakahang ito. Tingnan ang address at pin, saka i-save ulit para masuri muli. Hanggang doon, sa bayan mo makikita ng mga buyer ang mga listing mo.',
+  'Kubo could not verify this farm. Correct the address or pin, then save to send it for another check. Until then, buyers see your listings at your town.':
+      'Hindi ma-verify ng Kubo ang sakahang ito. Itama ang address o pin, saka i-save para masuri muli. Hanggang doon, sa bayan mo makikita ng mga buyer ang mga listing mo.',
 
   // profile/screens/fulfillment_settings_page.dart
   'This listing now uses its own pickup and delivery options.':

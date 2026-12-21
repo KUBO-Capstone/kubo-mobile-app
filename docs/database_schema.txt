@@ -145,9 +145,11 @@ farmer_profiles       (farm location of a seller; one per user)
   to 'pending' whenever the farmer adds or moves the farm (saving it
   unchanged keeps it). Only a 'verified' farm is plotted at its own
   coordinates (hasFarmPoint in product.model.ts); a pending or rejected one
-  is plotted at its town, like a seller with no farm. Moving a farm points
-  farmer_profiles at a new addresses row and deletes the old one when
-  nothing else uses it.
+  is plotted at its town, like a seller with no farm. The town's point comes
+  from place_coordinates; until that lookup has one (no row yet, or
+  OpenStreetMap had no match), the listing's latitude and longitude are
+  NULL and it is left off the map. Moving a farm points farmer_profiles at a
+  new addresses row and deletes the old one when nothing else uses it.
 
 user_follows
 ------------

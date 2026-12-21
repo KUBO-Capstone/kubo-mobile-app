@@ -3,7 +3,7 @@
 //   npm test
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { farmAddressProblem, sameFarmAddress } from "#utils/farm-address";
+import { farmAddressProblem, inPhilippines, sameFarmAddress } from "#utils/farm-address";
 import type { AddressInput } from "#models/user.model";
 
 const malolosFarm: AddressInput = {
@@ -52,6 +52,61 @@ describe("farmAddressProblem", () => {
         // Tokyo, and 0,0 (an unset position).
         assert.match(farmAddressProblem({ ...malolosFarm, latitude: 35.68, longitude: 139.69 }) ?? '', /Philippines/);
         assert.match(farmAddressProblem({ ...malolosFarm, latitude: 0, longitude: 0 }) ?? '', /Philippines/);
+    });
+});
+
+describe("inPhilippines", () => {
+    test("places from Batanes to Tawi-Tawi and Palawan are in", () => {
+        const places: Record<string, [number, number]> = {
+            "Y'Ami, Batanes": [21.12, 121.94],
+            'Itbayat, Batanes': [20.78, 121.84],
+            'Basco, Batanes': [20.45, 121.97],
+            'Calayan, Cagayan': [19.26, 121.47],
+            'Pagudpud, Ilocos Norte': [18.56, 120.79],
+            'Palanan, Isabela': [17.06, 122.43],
+            'Bolinao, Pangasinan': [16.39, 119.9],
+            'Baler, Aurora': [15.76, 121.56],
+            'Malolos, Bulacan': [14.86, 120.81],
+            'Lubang, Occidental Mindoro': [13.86, 120.12],
+            'Virac, Catanduanes': [13.58, 124.23],
+            'Coron, Palawan': [12.0, 120.2],
+            'Borongan, Eastern Samar': [11.61, 125.43],
+            'Cebu City': [10.32, 123.89],
+            'General Luna, Siargao': [9.78, 126.16],
+            'Puerto Princesa, Palawan': [9.74, 118.74],
+            'Balabac, Palawan': [7.98, 117.06],
+            'Mati, Davao Oriental': [6.95, 126.22],
+            'Davao City': [7.07, 125.6],
+            'Jolo, Sulu': [6.05, 121.0],
+            'Balut Island, Sarangani': [5.4, 125.38],
+            'Bongao, Tawi-Tawi': [5.03, 119.77],
+            'Sitangkai, Tawi-Tawi': [4.66, 119.39],
+        };
+        for (const [name, [lat, lng]] of Object.entries(places)) assert.ok(inPhilippines(lat, lng), name);
+    });
+
+    test("neighbours inside the map's box are out", () => {
+        const places: Record<string, [number, number]> = {
+            'Taipei': [25.03, 121.56],
+            'Taitung, Taiwan': [22.76, 121.14],
+            'Eluanbi, Taiwan': [21.9, 120.85],
+            'Orchid Island, Taiwan': [22.05, 121.55],
+            'Koror, Palau': [7.34, 134.48],
+            'Kota Kinabalu, Sabah': [5.98, 116.07],
+            'Kudat, Sabah': [6.88, 116.85],
+            'Banggi Island, Sabah': [7.25, 117.17],
+            'Sandakan, Sabah': [5.84, 118.1],
+            'Mataking, Sabah': [4.58, 118.94],
+            'Miangas, Indonesia': [5.56, 126.58],
+            'Marore, Indonesia': [4.73, 125.48],
+            'the South China Sea': [15.0, 116.0],
+            'the Philippine Sea': [15.0, 130.0],
+        };
+        for (const [name, [lat, lng]] of Object.entries(places)) assert.ok(!inPhilippines(lat, lng), name);
+    });
+
+    test("a farm pin in Taiwan cannot be saved", () => {
+        assert.match(farmAddressProblem({ ...malolosFarm, latitude: 22.76, longitude: 121.14 }) ?? '', /Philippines/);
     });
 });
 

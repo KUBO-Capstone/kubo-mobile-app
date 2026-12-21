@@ -203,7 +203,9 @@ class _FarmLocationPageState extends State<FarmLocationPage> {
         _pin?.longitude.toStringAsFixed(6),
       ]);
 
-  bool get _hasUnsavedChanges => _savedSnapshot != null && !_saving && _savedSnapshot != _snapshot();
+  // Still guarded while a save is on its way: leaving then would lose the
+  // answer (and any error). A successful save updates _savedSnapshot first.
+  bool get _hasUnsavedChanges => _savedSnapshot != null && _savedSnapshot != _snapshot();
 
   Map<_Field, String> get _addressErrors {
     final zip = _zip.text.trim();
@@ -305,21 +307,40 @@ class _FarmLocationPageState extends State<FarmLocationPage> {
     if (_farm?.status == FarmStatus.verified && _hasUnsavedChanges && !await _confirmMove()) return;
     if (!mounted) return;
 
+    // What is sent, so edits made while it is on its way stay unsaved.
+    final submitted = _snapshot();
+    // Untouched, the farm goes back exactly as it was loaded: the pickers
+    // respell older names ("Bulihan" as "BULIHAN"), which the server would
+    // take as a moved farm and send a verified one back for checking.
+    final loaded = _farm;
+    final untouched = loaded != null && submitted == _savedSnapshot;
     setState(() => _saving = true);
     try {
       final farm = await _service.save(
         userId: widget.userId,
-        farm: FarmAddress(
-          region: _region.trim(),
-          province: _isNcr ? '' : _province.trim(),
-          city: _city.trim(),
-          barangay: _barangay.trim(),
-          zipCode: _zip.text.trim(),
-          streetDetails: _street.text,
-          landmark: _landmark.text,
-          latitude: pin.latitude,
-          longitude: pin.longitude,
-        ),
+        farm: untouched
+            ? FarmAddress(
+                region: loaded.region,
+                province: loaded.province,
+                city: loaded.city,
+                barangay: loaded.barangay,
+                zipCode: loaded.zipCode,
+                streetDetails: loaded.streetDetails,
+                landmark: loaded.landmark,
+                latitude: loaded.latitude,
+                longitude: loaded.longitude,
+              )
+            : FarmAddress(
+                region: _region.trim(),
+                province: _isNcr ? '' : _province.trim(),
+                city: _city.trim(),
+                barangay: _barangay.trim(),
+                zipCode: _zip.text.trim(),
+                streetDetails: _street.text,
+                landmark: _landmark.text,
+                latitude: pin.latitude,
+                longitude: pin.longitude,
+              ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -331,9 +352,14 @@ class _FarmLocationPageState extends State<FarmLocationPage> {
         ));
       setState(() {
         _farm = farm;
-        _savedSnapshot = _snapshot();
+        _saving = false;
+        _savedSnapshot = submitted;
       });
-      Navigator.of(context).pop(farm);
+      // Changed while saving: those changes stay on the page, unsaved.
+      if (_snapshot() != submitted) return;
+      // After the rebuild, so the unsaved-changes guard has let go.
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) Navigator.of(context).pop(farm);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
@@ -649,7 +675,7 @@ class _FarmStatusCard extends StatelessWidget {
           Icons.error_outline,
           Colors.red.shade700,
           tr('Not Verified'),
-          tr('Kubo could not verify this farm. Check the address and pin, then save again to send it for another check. Until then, buyers see your listings at your town.'),
+          tr('Kubo could not verify this farm. Correct the address or pin, then save to send it for another check. Until then, buyers see your listings at your town.'),
         ),
     };
     return Container(

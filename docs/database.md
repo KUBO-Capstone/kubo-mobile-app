@@ -123,7 +123,7 @@ A listing shows its seller's farm address (`farmer_profiles`) when they have
 one, and otherwise the town they registered with. On the map a farm an admin
 has verified (`verification_status = 'verified'`) is plotted at its own
 coordinates; everyone else, a pending or rejected farm included, is plotted
-at their town. Farmers add and move their farm in the app (Account Settings >
+at their town, and left off the map while their town has no point yet. Farmers add and move their farm in the app (Account Settings >
 Farm Location, `PUT /api/users/:id/farm-address`); a new or moved farm goes
 back to `pending`, and saving it unchanged keeps its status.
 

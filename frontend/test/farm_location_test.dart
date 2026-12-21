@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,19 @@ Map<String, dynamic> _farm({String status = 'verified', bool pin = true}) => {
 
 Map<String, dynamic> _sent(FakeApi api) =>
     jsonDecode(api.requests.lastWhere((r) => r.method == 'PUT').body) as Map<String, dynamic>;
+
+/// Answers a save the way the server does (sameFarmAddress): the same farm,
+/// field by field with text trimmed and empty counting as none, keeps
+/// [saved]'s status; anything else is a moved farm, back to pending.
+FakeRoute _serverSave(Map<String, dynamic> saved) => (request) {
+      final sent = jsonDecode(request.body) as Map<String, dynamic>;
+      String text(Object? value) => value is String ? value.trim() : '';
+      const texts = ['region', 'province', 'city_municipality', 'barangay', 'zip_code', 'street_details', 'landmark'];
+      final same = texts.every((key) => text(saved[key]) == text(sent[key])) &&
+          saved['latitude'] == sent['latitude'] &&
+          saved['longitude'] == sent['longitude'];
+      return {...saved, ...sent, 'verification_status': same ? saved['verification_status'] : 'pending'};
+    };
 
 void main() {
   /// Opens the page from a button, so what it hands back on Save can be
@@ -136,18 +150,54 @@ void main() {
     expect(results.single?.status, FarmStatus.pending);
   });
 
-  testWidgets('saving a verified farm unchanged does not ask', (tester) async {
+  testWidgets('saving a verified farm unchanged does not ask, and keeps it verified', (tester) async {
+    // Saved with older spellings ("CITY OF MALOLOS", "Bulihan") that the
+    // pickers show as the list's; sending those back would move the farm.
     final (api, results) = await open(tester, {
       'GET /users/7/farm-address': (_) => _farm(),
-      'PUT /users/7/farm-address': (_) => _farm(),
+      'PUT /users/7/farm-address': _serverSave(_farm()),
     });
 
     await tapAndSettle(tester, find.byKey(const Key('farm-location-save')));
 
     expect(find.text('Move Your Farm?'), findsNothing);
     expect(_sent(api)['latitude'], 14.8613);
+    expect(_sent(api)['city_municipality'], 'CITY OF MALOLOS');
+    expect(_sent(api)['barangay'], 'Bulihan');
     expect(results.single?.status, FarmStatus.verified);
     expect(find.text('Farm saved.'), findsOneWidget);
+  });
+
+  testWidgets('a change made while saving stays on the page, unsaved', (tester) async {
+    final answer = Completer<Object?>();
+    final (api, results) = await open(tester, {
+      'GET /users/7/farm-address': (_) => _farm(status: 'pending'),
+      'PUT /users/7/farm-address': (_) => answer.future,
+    });
+
+    await tapAndSettle(tester, find.byKey(const Key('farm-location-use-my-location')));
+    await tester.tap(find.byKey(const Key('farm-location-save')));
+    await tester.pump();
+    // Typed while the save is on its way.
+    await tester.enterText(find.widgetWithText(TextField, 'Landmark (optional)'), 'Beside the chapel');
+    await tester.pump();
+    // Leaving now still asks.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Keep Editing'));
+
+    await api.run(() async {
+      answer.complete(_farm(status: 'pending'));
+      await tester.pumpAndSettle();
+    });
+    expect(_sent(api)['landmark'], isNull);
+    // Still open, with the landmark kept and still unsaved.
+    expect(results, isEmpty);
+    expect(find.text('Beside the chapel'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard Changes?'), findsOneWidget);
   });
 
   testWidgets('a phone outside the Philippines does not move the pin', (tester) async {

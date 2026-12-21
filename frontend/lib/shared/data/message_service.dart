@@ -148,6 +148,7 @@ class ConversationRecord {
     required this.allowsDelivery,
     required this.sellerLocation,
     required this.isUnread,
+    this.farmPickupAvailable = false,
     this.productImage,
     this.lastMessage,
     this.lastMessageAt,
@@ -192,6 +193,7 @@ class ConversationRecord {
       productStatus: json['product_status']?.toString() ?? 'available',
       allowsMeetup: json['allows_meetup'] != false,
       allowsDelivery: json['allows_delivery'] != false,
+      farmPickupAvailable: json['farm_pickup_available'] == true,
       productImage: resolveMediaUrl(json['product_image']?.toString()),
       sellerLocation: json['seller_location']?.toString() ?? 'Philippines',
       isUnread: json['is_unread'] == true,
@@ -331,6 +333,10 @@ class ConversationRecord {
   /// Deal methods the seller accepts; passed on to the order page.
   final bool allowsMeetup;
   final bool allowsDelivery;
+
+  /// Pickup at the seller's farm can be offered (the listing has it and the
+  /// farm is verified).
+  final bool farmPickupAvailable;
   final String? productImage;
   final String sellerLocation;
   /// The other party sent something after this user last opened the thread.
@@ -429,6 +435,8 @@ class ConversationRecord {
       createdAt: null,
       allowsMeetup: allowsMeetup,
       allowsDelivery: allowsDelivery,
+      farmPickupAvailable: farmPickupAvailable,
+      sellerTown: sellerLocation,
       fulfillment: fulfillment,
       declineReason: declineReason,
     );

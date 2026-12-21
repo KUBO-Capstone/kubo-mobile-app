@@ -128,7 +128,7 @@ class _HandOverPageState extends State<HandOverPage> {
     if (_submitting || !_isPending) return;
     FocusScope.of(context).unfocus();
     // A courier order goes out with exactly one supported courier.
-    if (!order.isMeetup && _courier == null) {
+    if (!order.buyerCollects && _courier == null) {
       setState(() => _courierMissing = true);
       ensureFieldVisibleAfterLayout(_courierKey);
       return;
@@ -146,8 +146,8 @@ class _HandOverPageState extends State<HandOverPage> {
         _uploaded = photos;
       }
       error = await widget.ship(HandoverDetails(
-        courierName: order.isMeetup ? '' : _courier ?? '',
-        trackingNumber: order.isMeetup ? '' : _tracking.text.trim(),
+        courierName: order.buyerCollects ? '' : _courier ?? '',
+        trackingNumber: order.buyerCollects ? '' : _tracking.text.trim(),
         photos: photos,
       ));
     } catch (caught) {
@@ -160,7 +160,7 @@ class _HandOverPageState extends State<HandOverPage> {
       return;
     }
     messenger.showSnackBar(SnackBar(
-      content: Text(order.isMeetup
+      content: Text(order.buyerCollects
           ? tr('{buyerName} can see it is ready for pickup.', {'buyerName': order.buyerName})
           : tr('Marked as shipped. {buyerName} can see the details on the order.', {'buyerName': order.buyerName})),
     ));
@@ -175,13 +175,18 @@ class _HandOverPageState extends State<HandOverPage> {
   @override
   Widget build(BuildContext context) {
     final meetup = order.isMeetup;
+    final farm = order.isFarmPickup;
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
         backgroundColor: AppColors.white,
         surfaceTintColor: Colors.transparent,
         leading: const KuboBackButton(),
-        title: Text(meetup ? tr('Drop Off at the Center') : tr('Hand Over to Courier')),
+        title: Text(meetup
+            ? tr('Drop Off at the Center')
+            : farm
+                ? tr('Ready at the Farm')
+                : tr('Hand Over to Courier')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -190,6 +195,8 @@ class _HandOverPageState extends State<HandOverPage> {
           const SizedBox(height: 20),
           if (meetup)
             ..._dropOff()
+          else if (farm)
+            ..._atFarm()
           else if (_isPending)
             ..._courierFields()
           else
@@ -204,7 +211,9 @@ class _HandOverPageState extends State<HandOverPage> {
               onRemove: _submitting ? null : _removePhoto,
               helper: meetup
                   ? tr('Show how it was packed and left at the center. {buyerName} sees it on the order.', {'buyerName': order.buyerName})
-                  : tr('Show the packed produce or the parcel as handed over. {buyerName} sees it on the order.', {'buyerName': order.buyerName}),
+                  : farm
+                      ? tr('Show how it was packed for pickup. {buyerName} sees it on the order.', {'buyerName': order.buyerName})
+                      : tr('Show the packed produce or the parcel as handed over. {buyerName} sees it on the order.', {'buyerName': order.buyerName}),
             ),
           ],
         ],
@@ -222,7 +231,13 @@ class _HandOverPageState extends State<HandOverPage> {
               ),
               child: _submitting
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
-                  : Text(meetup ? tr('Mark as Dropped Off') : tr('Mark as Shipped'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  : Text(
+                      meetup
+                          ? tr('Mark as Dropped Off')
+                          : farm
+                              ? tr('Mark as Ready for Pickup')
+                              : tr('Mark as Shipped'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
@@ -262,6 +277,44 @@ class _HandOverPageState extends State<HandOverPage> {
       const SizedBox(height: 8),
       Text(
         tr('Mark it once the produce is at the center. {buyerName} is told it is ready for pickup.', {'buyerName': order.buyerName}),
+        style: const TextStyle(color: AppColors.gray, fontSize: 12),
+      ),
+    ];
+  }
+
+  // Farm pickup: the buyer comes to the farm recorded on the order.
+  List<Widget> _atFarm() {
+    final address = order.pickupAddress ?? '';
+    final landmark = order.pickupLandmark ?? '';
+    return [
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.softBackground, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.agriculture_outlined, color: AppColors.green),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Your farm'),
+                    style: const TextStyle(color: AppColors.black, fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  if (address.isNotEmpty) Text(address, style: const TextStyle(color: AppColors.gray, fontSize: 12)),
+                  if (landmark.isNotEmpty)
+                    Text(tr('Landmark: {landmark}', {'landmark': landmark}), style: const TextStyle(color: AppColors.gray, fontSize: 12)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tr('Mark it once the produce is packed and ready. {buyerName} is told they can pick it up at your farm.', {'buyerName': order.buyerName}),
         style: const TextStyle(color: AppColors.gray, fontSize: 12),
       ),
     ];

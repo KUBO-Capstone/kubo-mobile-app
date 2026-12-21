@@ -120,8 +120,23 @@ hand).
 ## Listing locations and the map
 
 A listing shows its seller's farm address (`farmer_profiles`) when they have
-one, and otherwise the town they registered with. On the map a farm address
-is plotted at its own coordinates; everyone else is plotted at their town.
+one, and otherwise the town they registered with. On the map a farm an admin
+has verified (`verification_status = 'verified'`) is plotted at its own
+coordinates; everyone else, a pending or rejected farm included, is plotted
+at their town, and left off the map while their town has no point yet. Farmers add and move their farm in the app (Account Settings >
+Farm Location, `PUT /api/users/:id/farm-address`); a new or moved farm goes
+back to `pending`, and saving it unchanged keeps its status.
+
+A seller with a verified farm can also offer **pickup at the farm** on a
+listing (`products.allows_farm_pickup`, migration 019), as a third
+`delivery_method` (`'farm'`) beside bagsakan center pickup and courier
+delivery. It is never a listing's only method, and it is only offered while
+the farm is verified with a pin (`farm_pickup_available` on listings, offers
+and threads); the offer, accept and order paths check that again. Before a
+deal buyers see only the town. The order copies the farm's address, landmark
+and pin (`orders.pickup_*`) when it is made, and only the order's buyer and
+seller get it. `pickup_address` is `text` (migration 020): the joined street,
+barangay, town and province can be longer than 400 characters.
 Town points are looked up once from OpenStreetMap by
 `backend/src/services/geocoding.service.ts` and kept in `place_coordinates`.
 Only the town and province names are sent. The lookup runs in the background

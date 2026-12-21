@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/data/synthetic_records.dart';
+import '../../../shared/widgets/kubo_image.dart';
 import '../../../shared/widgets/kubo_map_controls.dart';
 import '../../listing/screens/listing_page.dart';
 import '../models/bagsakan_center.dart';
@@ -16,8 +17,8 @@ import '../models/location_result.dart';
 enum MapPinMode { products, centers }
 
 /// One map pin: every listing at the same point. That is one farm when the
-/// seller saved a farm address, and one town otherwise, since a seller
-/// without a farm address is placed at their town.
+/// seller's farm is verified, and one town otherwise, since a seller without
+/// a verified farm is placed at their town.
 class _FarmPin {
   _FarmPin({required this.point, required this.listings});
 
@@ -346,12 +347,26 @@ class _ListingsMapState extends State<ListingsMap> {
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          // Scrolls when the photo leaves no room, as on a phone held sideways.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (center.photoUrl != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: KuboImage(
+                      center.photoUrl!,
+                      width: double.infinity,
+                      height: 160,
+                      errorIcon: Icons.warehouse_outlined,
+                      semanticLabel: center.name,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   center.name,
                   style: const TextStyle(

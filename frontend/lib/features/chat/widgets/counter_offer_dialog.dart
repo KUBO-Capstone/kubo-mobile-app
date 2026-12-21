@@ -59,7 +59,11 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   late final _priceController = TextEditingController(text: formatAmount(widget.offer.offeredPrice));
   late final _quantityController = TextEditingController(text: formatAmount(widget.offer.offeredQuantity));
   final _fulfillmentService = FulfillmentService();
-  late OfferFulfillment? _fulfillment = widget.offer.fulfillment;
+  // Farm pickup the listing no longer offers (the farm is waiting for a new
+  // check) cannot be countered with again, so the choice starts empty and
+  // another one has to be picked before the counter is sent.
+  late final bool _mustRechoose = widget.offer.fulfillment?.isFarm == true && !widget.offer.farmPickupAvailable;
+  late OfferFulfillment? _fulfillment = _mustRechoose ? null : widget.offer.fulfillment;
   SellerFulfillment? _reach;
   String? _error;
   MarketReference? _market;
@@ -105,8 +109,8 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   bool get _farther {
     final reach = _reach;
     final value = _fulfillment;
-    if (!widget.bySeller || reach == null || !isCompleteFulfillment(value)) return false;
-    return value!.isPickup ? !reach.supportsCenter('${value.centerId}') : !reach.supportsCourier(value.courierName!);
+    if (!widget.bySeller || reach == null || !isCompleteFulfillment(value) || value!.isFarm) return false;
+    return value.isPickup ? !reach.supportsCenter('${value.centerId}') : !reach.supportsCourier(value.courierName!);
   }
 
   /// Set by Send Counter: from then on an empty field is marked too.
@@ -118,9 +122,11 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
   String? get _quantityError => amountInputError(_quantityController.text,
       what: tr('a quantity'), maxDecimals: 3, required: _submitted);
 
+  // Leaving the handover untouched keeps the terms on the table, unless
+  // they were farm pickup the listing no longer offers.
   String? get _fulfillmentError {
     final value = _fulfillment;
-    return _submitted && value != null ? fulfillmentError(value) : null;
+    return _submitted && (value != null || _mustRechoose) ? fulfillmentError(value) : null;
   }
 
   // Far from the asking or market price: said, never blocked.
@@ -236,6 +242,8 @@ class _CounterOfferSheetState extends State<_CounterOfferSheet> {
                       reach: _reach,
                       allowsMeetup: offer.allowsMeetup,
                       allowsDelivery: offer.allowsDelivery,
+                      allowsFarmPickup: offer.farmPickupAvailable,
+                      farmTown: offer.sellerTown,
                       value: _fulfillment,
                       chooser: widget.bySeller ? FulfillmentChooser.seller : FulfillmentChooser.buyer,
                       errorText: _fulfillmentError,

@@ -26,6 +26,10 @@ export interface ProductDetails {
     is_preorder: boolean;
     allows_meetup: boolean;
     allows_delivery: boolean;
+    // Pickup at the seller's farm, on top of the two above: it only works
+    // while the farm is verified (farm_pickup_available), so a listing never
+    // relies on it alone.
+    allows_farm_pickup: boolean;
 }
 
 export interface ProductInput extends ProductDetails {
@@ -62,6 +66,9 @@ export interface ProductListing extends ProductDetails {
     seller_photo: string | null;
     // How many people saved (hearted) the listing: its "likes".
     like_count: number;
+    // Whether buyers can pick the produce up at the seller's farm right now:
+    // the seller offers it on this listing and their farm is verified.
+    farm_pickup_available: boolean;
 }
 
 // Where a seller's produce is. `u` is the seller's users row; `a` comes out as
@@ -76,9 +83,19 @@ export const sellerPlaceJoins = `
                                   AND pc.province = lower(btrim(a.province))
 `;
 
-// A farm address is plotted where it is. A seller without one is plotted at
-// their town's point, never at the coordinates of their own address.
-export const hasFarmPoint = `fp.farmer_id IS NOT NULL AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
+// A farm an admin verified is plotted at its pin. Every other seller (no
+// farm, or a farm still pending or rejected) is plotted at their town's
+// point, never at the coordinates of their own address: an unchecked pin
+// could be anyone's house.
+export const hasFarmPoint = `fp.verification_status = 'verified' AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL`;
+
+// Whether listing `p` can be picked up at its seller's farm now: the seller
+// offers it and has a verified farm with a pin. Needs no joins, so the offer
+// and order checks can run it against a locked products row.
+export const farmPickupOpen = (p: string): string => `(${p}.allows_farm_pickup AND EXISTS (
+    SELECT 1 FROM farmer_profiles ffp JOIN addresses fa ON fa.address_id = ffp.address_id
+    WHERE ffp.farmer_id = ${p}.seller_id AND ffp.verification_status = 'verified'
+      AND fa.latitude IS NOT NULL AND fa.longitude IS NOT NULL))`;
 
 // Exported so other models (saved listings) can list products in exactly the
 // shape the explore grid gets; keep the two in step.
@@ -97,7 +114,8 @@ export const listingQuery = `
            (SELECT COUNT(*) FROM reviews r JOIN orders o ON o.order_id = r.order_id
             WHERE r.reviewee_id = p.seller_id AND o.seller_id = p.seller_id AND o.buyer_id = r.reviewer_id) AS seller_review_count,
            -- Saves are the listing's likes (the heart).
-           (SELECT COUNT(*) FROM saved_listings sl WHERE sl.product_id = p.product_id) AS like_count
+           (SELECT COUNT(*) FROM saved_listings sl WHERE sl.product_id = p.product_id) AS like_count,
+           p.allows_farm_pickup AND COALESCE(${hasFarmPoint}, false) AS farm_pickup_available
     FROM products p
     JOIN users u ON u.user_id = p.seller_id
     ${sellerPlaceJoins}
@@ -155,6 +173,8 @@ export function mapListing(row: Record<string, unknown>): ProductListing {
         is_preorder: row.is_preorder === true,
         allows_meetup: row.allows_meetup !== false,
         allows_delivery: row.allows_delivery !== false,
+        allows_farm_pickup: row.allows_farm_pickup === true,
+        farm_pickup_available: row.farm_pickup_available === true,
         images: ((row.images ?? []) as string[]).map(fromMediaColumn),
         seller_rating: row.seller_rating === null || row.seller_rating === undefined ? null : Number(row.seller_rating),
         seller_review_count: Number(row.seller_review_count ?? 0),
@@ -377,12 +397,12 @@ export const ProductModel = {
         const productId = await withTransaction(async (client) => {
             const { rows: [product] } = await client.query(`
                 INSERT INTO products (seller_id, crop_name, category, base_price, available_quantity, unit_measurement,
-                                      description, quality_grade, farming_method, harvest_date, is_preorder, allows_meetup, allows_delivery)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                                      description, quality_grade, farming_method, harvest_date, is_preorder, allows_meetup, allows_delivery, allows_farm_pickup)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                 RETURNING product_id
             `, [input.seller_id, input.crop_name, input.category, input.base_price, input.available_quantity, input.unit_measurement,
                 input.description, input.quality_grade, input.farming_method, input.harvest_date,
-                input.is_preorder, input.allows_meetup, input.allows_delivery]);
+                input.is_preorder, input.allows_meetup, input.allows_delivery, input.allows_farm_pickup]);
             await insertImages(client, product.product_id, images);
             return Number(product.product_id);
         });

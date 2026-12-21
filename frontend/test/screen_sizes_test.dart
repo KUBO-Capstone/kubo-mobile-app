@@ -27,6 +27,7 @@ import 'package:frontend/features/orders/screens/place_order_page.dart';
 import 'package:frontend/features/profile/screens/account_settings_page.dart';
 import 'package:frontend/features/profile/screens/change_password_page.dart';
 import 'package:frontend/features/profile/screens/edit_profile_page.dart';
+import 'package:frontend/features/profile/screens/farm_location_page.dart';
 import 'package:frontend/features/profile/screens/follow_list_page.dart';
 import 'package:frontend/features/profile/screens/fulfillment_settings_page.dart';
 import 'package:frontend/features/profile/screens/profile_page.dart';
@@ -84,6 +85,9 @@ Map<String, dynamic> _listing(int id) => {
       'description': 'Fresh from the farm. ' * 12,
       'images': <String>['a.jpg'],
       'likes_count': 12,
+      // The first listing also offers pickup at the seller's farm.
+      'allows_farm_pickup': id == 1,
+      'farm_pickup_available': id == 1,
       'seller_stats': {'member_since': '2025-03-14T02:00:00.000Z', 'completed_deals': 12, 'typical_offer_reply_minutes': 95},
     };
 
@@ -126,6 +130,12 @@ Map<String, dynamic> _order(int id, String status, {String method = 'courier', i
       'delivery_method': method,
       if (method == 'courier') 'courier_name': 'Lalamove',
       if (method == 'meetup') ...{'drop_off_center_id': 1, 'center_name': 'Los Baños Kubo Bagsakan Center', 'center_location': 'Los Baños, Laguna'},
+      if (method == 'farm') ...{
+        'pickup_address': 'Purok 4 Sitio Malinis, BULIHAN, SAN JOSE DEL MONTE CITY, BULACAN',
+        'pickup_landmark': 'Green gate beside the barangay chapel, across the basketball court',
+        'pickup_latitude': 14.8613,
+        'pickup_longitude': 120.8092,
+      },
       'tracking_number': 'JT-PASTED-7712345678',
       'order_date': '2026-11-10T02:00:00.000Z',
       'updated_at': '2026-11-10T02:00:00.000Z',
@@ -272,6 +282,12 @@ final _routes = <String, FakeRoute>{
     'GET /users/$id/following': (_) => [_user(12)],
     'GET /users/$id/reviews': (_) => {'summary': {'average': 4.8, 'count': 2}, 'reviews': [_review(1), _review(2)]},
     'GET /users/$id/fulfillment': (_) => _fulfillment,
+    // The longest status, with every field filled.
+    'GET /users/$id/farm-address': (_) => {
+          'region': 'REGION IV-A', 'province': 'LAGUNA', 'city_municipality': 'LOS BAÑOS', 'barangay': 'Bagong Silang',
+          'zip_code': '4030', 'street_details': 'Purok 7, Sitio Maligaya', 'landmark': 'Beside the old rice mill',
+          'latitude': 14.1699, 'longitude': 121.2441, 'verification_status': 'rejected',
+        },
     'GET /users/$id/earnings': (_) => {
           'total_earned': 12345678,
           'completed_orders': 40,
@@ -288,6 +304,8 @@ final _routes = <String, FakeRoute>{
   'GET /orders/1': (_) => _order(1, 'pending'),
   'GET /orders/2': (_) => _order(2, 'in transit', buyer: 12),
   'GET /orders/3': (_) => _order(3, 'delivered', method: 'meetup'),
+  'GET /orders/4': (_) => _order(4, 'pending', method: 'farm'),
+  'GET /orders/5': (_) => _order(5, 'in transit', method: 'farm', buyer: 12),
   'GET /conversations': (_) => [_conversation(3), _conversation(4, negotiation: 'pending')],
   'GET /conversations/4': (_) => _conversation(4, negotiation: 'pending'),
   // The buyer's thread on listings 3 and 5, for the offer button.
@@ -368,6 +386,11 @@ final _screens = <(String, Widget Function(), _Act?)>[
     await _tap(t, find.text(tr('Make Offer')));
     expect(find.text(tr('Your price per {unit}', {'unit': 'kg'})), findsOneWidget, reason: 'the offer form is open');
   }),
+  ('make offer, farm pickup', () => ListingPage(listing: _listingRecord), (t) async {
+    await _tap(t, find.text(tr('Make Offer')));
+    await _tap(t, find.byKey(const ValueKey('fulfillment-farm')));
+    expect(find.text(tr('Farm near {town}', {'town': 'SAN JOSE DEL MONTE CITY'})), findsOneWidget, reason: 'farm pickup is picked');
+  }),
   ('listing, offer sent', () => ListingPage(listing: SyntheticListingRecord.fromJson(_listing(3))), (t) async {
     expect(find.text(tr('Withdraw Offer')), findsOneWidget);
   }),
@@ -413,6 +436,9 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('order, buyer', () => const OrderPage(orderId: 1, openChat: false), null),
   ('order, seller', () => const OrderPage(orderId: 2, openChat: false), null),
   ('order, received', () => const OrderPage(orderId: 3, openChat: false), null),
+  ('order, farm pickup', () => const OrderPage(orderId: 4, openChat: false), null),
+  ('order, farm pickup ready', () => const OrderPage(orderId: 5, openChat: false), null),
+  ('hand over, farm', () => HandOverPage(order: OrderRecord.fromJson(_order(4, 'pending', method: 'farm', buyer: 12)), uploadPhotos: (_) async => [], ship: (_) async => null), null),
   ('place order', () => PlaceOrderPage(offer: _offer), null),
   ('hand over', () => HandOverPage(order: OrderRecord.fromJson(_order(2, 'pending', buyer: 12)), uploadPhotos: (_) async => [], ship: (_) async => null), null),
   ('deal celebration', () => const DealCelebrationPage(isSeller: false, counterpartyName: 'Maria Concepcion Santos-Villanueva', cropName: 'Extra long sweet lakatan bananas', quantity: 1250, unit: 'kg', price: 10000, canReview: true), null),
@@ -426,6 +452,7 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('change password', () => const ChangePasswordPage(userId: 7), null),
   ('follow lists', () => const FollowListPage(userId: 99, displayName: 'Maria Concepcion Santos-Villanueva'), null),
   ('fulfillment settings', () => const FulfillmentSettingsPage.profile(userId: 7), null),
+  ('farm location', () => const FarmLocationPage(userId: 7), null),
 ];
 
 void main() {

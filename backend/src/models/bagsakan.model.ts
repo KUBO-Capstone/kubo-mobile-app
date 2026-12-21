@@ -1,4 +1,5 @@
 import { isRowId, pool } from "#database/pg";
+import { fromMediaColumn } from "#controllers/upload.controller";
 import { likePattern } from "#utils/like-pattern";
 
 export interface BagsakanCenter {
@@ -9,6 +10,9 @@ export interface BagsakanCenter {
     address_line: string;
     latitude: number | null;
     longitude: number | null;
+    // The center's photo (migration 018), as its stored S3 URL: the JSON
+    // response swaps it for one the app can load. Null when it has none.
+    photo_url: string | null;
 }
 
 // Only centers that are not hidden (deleted_at, migration 011): this is what
@@ -21,7 +25,8 @@ const centerQuery = `
            COALESCE(a.region, 'NCR') AS region_label,
            TRIM(COALESCE(a.street_details || ', ', '') || COALESCE(a.barangay, '')) AS address_line,
            a.latitude AS latitude,
-           a.longitude AS longitude
+           a.longitude AS longitude,
+           c.photo_key
     FROM bagsakan_centers c
     LEFT JOIN addresses a ON a.address_id = c.address_id
     WHERE c.deleted_at IS NULL
@@ -36,6 +41,7 @@ function mapCenter(row: Record<string, unknown>): BagsakanCenter {
         address_line: String(row.address_line ?? ''),
         latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
         longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
+        photo_url: typeof row.photo_key === 'string' && row.photo_key !== '' ? fromMediaColumn(row.photo_key) : null,
     };
 }
 

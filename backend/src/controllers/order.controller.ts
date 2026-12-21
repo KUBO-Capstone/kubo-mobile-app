@@ -16,7 +16,7 @@ import { tripBetween } from "#services/trip-estimate";
 // Mounted behind requireAuth: the acting user is always authUserId(res).
 
 const statuses = new Set<string>(['pending', 'in transit', 'delivered', 'cancelled']);
-const methods = new Set<string>(['courier', 'meetup']);
+const methods = new Set<string>(['courier', 'meetup', 'farm']);
 const actions = new Set<string>(['ship', 'deliver', 'cancel']);
 
 const readId = (value: unknown): number | undefined => {
@@ -35,6 +35,7 @@ const listingProblem = (product: ProductListing | undefined, method: string, qua
     if (!product || product.status === 'delisted') return 'This listing has been removed';
     if (method === 'meetup' && !product.allows_meetup) return 'This seller does not offer bagsakan center pickup for this listing';
     if (method === 'courier' && !product.allows_delivery) return 'This seller does not offer courier delivery for this listing';
+    if (method === 'farm' && !product.farm_pickup_available) return 'This seller does not offer pickup at their farm for this listing';
     if (!stockHeld && quantity > product.available_quantity) return `Only ${product.available_quantity} ${product.unit_measurement} left on this listing`;
     return undefined;
 };
@@ -62,8 +63,8 @@ const recordOrderEvent = async (order: Order, actorId: number, content: string):
 };
 
 const describeHandover = (order: Order): string =>
-    order.delivery_method === 'meetup'
-        ? `pickup at ${order.center_name ?? 'a bagsakan center'}`
+    order.delivery_method === 'meetup' ? `pickup at ${order.center_name ?? 'a bagsakan center'}`
+        : order.delivery_method === 'farm' ? "pickup at the seller's farm"
         : 'courier delivery';
 
 // Orders as the viewer sees them: each plus the review they wrote and the
@@ -121,13 +122,14 @@ export const getOrder = async (req: Request, res: Response): Promise<void> => {
 };
 
 // Buyer turns an accepted offer into an order by choosing how to get the
-// produce: collect it at a bagsakan center or have it couriered.
+// produce: collect it at a bagsakan center or the seller's farm, or have it
+// couriered.
 export const createOrder = async (req: Request, res: Response): Promise<void> => {
     const buyerId = authUserId(res);
     const negotiationId = readId(req.body.negotiation_id);
     const method = readText(req.body.delivery_method);
     if (!negotiationId || !methods.has(method)) {
-        res.status(400).json({ success: false, message: 'negotiation_id and a delivery_method of meetup or courier are required' });
+        res.status(400).json({ success: false, message: 'negotiation_id and a delivery_method of meetup, farm or courier are required' });
         return;
     }
 
@@ -350,7 +352,9 @@ export const updateOrder = async (req: Request, res: Response): Promise<void> =>
             userId,
             (order.delivery_method === 'courier'
                 ? `Order #${order.order_id} ${courierName ? `handed to ${courierName}` : 'is on its way'}${trackingNumber ? ` (tracking ${trackingNumber})` : ''}`
-                : `Order #${order.order_id} is ready for pickup at ${shipped.center_name ?? 'the bagsakan center'}`) + photoNote,
+                : order.delivery_method === 'farm'
+                    ? `Order #${order.order_id} is ready for pickup at the farm`
+                    : `Order #${order.order_id} is ready for pickup at ${shipped.center_name ?? 'the bagsakan center'}`) + photoNote,
         );
         res.json({ success: true, data: await present(shipped, userId) });
         return;
@@ -378,7 +382,7 @@ export const updateOrder = async (req: Request, res: Response): Promise<void> =>
     await recordOrderEvent(
         delivered,
         userId,
-        order.delivery_method === 'meetup'
+        order.delivery_method !== 'courier'
             ? `Picked up order #${order.order_id}`
             : `Received order #${order.order_id}`,
     );

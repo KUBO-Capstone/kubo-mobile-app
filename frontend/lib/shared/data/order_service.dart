@@ -13,8 +13,9 @@ import 'trip_estimate.dart';
 /// Lifecycle of an order. Mirrors the `orders.order_status` CHECK constraint.
 ///
 /// [inTransit] means different things per delivery method: a courier parcel
-/// is on its way, or meetup produce has been dropped at the bagsakan center
-/// and is waiting for the buyer — see [OrderRecord.statusLabel].
+/// is on its way, meetup produce has been dropped at the bagsakan center and
+/// is waiting for the buyer, or farm pickup produce is ready at the farm —
+/// see [OrderRecord.statusLabel].
 enum OrderStatus {
   pending,
   inTransit,
@@ -37,13 +38,19 @@ enum OrderStatus {
   bool get isOpen => this == pending || this == inTransit;
 }
 
-/// How the buyer gets the produce. Mirrors `orders.delivery_method`.
+/// How the buyer gets the produce. Mirrors `orders.delivery_method`:
+/// pickup at a bagsakan center ([meetup]), a courier, or pickup at the
+/// seller's farm ([farm]).
 enum DeliveryMethod {
   meetup,
-  courier;
+  courier,
+  farm;
 
-  static DeliveryMethod parse(String? raw) =>
-      raw == 'courier' ? courier : meetup;
+  static DeliveryMethod parse(String? raw) => switch (raw) {
+        'courier' => courier,
+        'farm' => farm,
+        _ => meetup,
+      };
 }
 
 /// Actions accepted by `PATCH /api/orders/:id`.
@@ -78,6 +85,10 @@ class OrderRecord {
     this.courierName,
     this.trackingNumber,
     this.handoverPhotos = const <String>[],
+    this.pickupAddress,
+    this.pickupLandmark,
+    this.pickupLatitude,
+    this.pickupLongitude,
     this.shippedAt,
     this.myReview,
     this.theirReview,
@@ -114,6 +125,10 @@ class OrderRecord {
           .map(resolveMediaUrl)
           .whereType<String>()
           .toList(growable: false),
+      pickupAddress: json['pickup_address']?.toString(),
+      pickupLandmark: json['pickup_landmark']?.toString(),
+      pickupLatitude: (json['pickup_latitude'] as num?)?.toDouble(),
+      pickupLongitude: (json['pickup_longitude'] as num?)?.toDouble(),
       shippedAt: DateTime.tryParse(json['shipped_at']?.toString() ?? ''),
       orderDate: DateTime.tryParse(json['order_date']?.toString() ?? ''),
       updatedAt: DateTime.tryParse(json['updated_at']?.toString() ?? ''),
@@ -168,6 +183,14 @@ class OrderRecord {
   /// when they added none.
   final List<String> handoverPhotos;
 
+  /// Farm pickup only: where the buyer collects the produce, as the farm was
+  /// when the order was made. Only the order's buyer and seller get these;
+  /// null on other orders and once the seller deleted their account.
+  final String? pickupAddress;
+  final String? pickupLandmark;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+
   /// When the seller marked it shipped / dropped off; null before that, and
   /// on orders shipped before this was recorded.
   final DateTime? shippedAt;
@@ -179,7 +202,17 @@ class OrderRecord {
 
   String counterpartyName(int userId) => isBuyer(userId) ? sellerName : buyerName;
 
+  /// Pickup at a bagsakan center.
   bool get isMeetup => deliveryMethod == DeliveryMethod.meetup;
+
+  /// Pickup at the seller's farm.
+  bool get isFarmPickup => deliveryMethod == DeliveryMethod.farm;
+
+  /// The buyer collects the produce (at a center or the farm); no courier.
+  bool get buyerCollects => deliveryMethod != DeliveryMethod.courier;
+
+  /// The farm's pin, for a map link; null when it is not on the order.
+  bool get hasPickupPoint => pickupLatitude != null && pickupLongitude != null;
 
   /// Status in words that fit the delivery method. A pending order is one
   /// whose offer was accepted and that the seller is getting ready.
@@ -188,7 +221,7 @@ class OrderRecord {
       case OrderStatus.pending:
         return tr('In Progress');
       case OrderStatus.inTransit:
-        return isMeetup ? tr('Ready for Pickup') : tr('Out for Delivery');
+        return buyerCollects ? tr('Ready for Pickup') : tr('Out for Delivery');
       case OrderStatus.delivered:
         return tr('Received');
       case OrderStatus.cancelled:
@@ -196,11 +229,16 @@ class OrderRecord {
     }
   }
 
-  /// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery".
-  String get handoverLabel =>
-      isMeetup ? tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')}) : tr('{courier} delivery', {'courier': courierName ?? tr('Courier')});
+  /// "Pickup at Malolos Kubo Bagsakan Center" / "Pickup at the farm" /
+  /// "Lalamove delivery".
+  String get handoverLabel => switch (deliveryMethod) {
+        DeliveryMethod.meetup => tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')}),
+        DeliveryMethod.farm => tr('Pickup at the farm'),
+        DeliveryMethod.courier => tr('{courier} delivery', {'courier': courierName ?? tr('Courier')}),
+      };
 
-  /// The seller's next move: drop it at the center or hand it to a courier.
+  /// The seller's next move: drop it at the center, have it ready at the
+  /// farm, or hand it to a courier.
   bool canShip(int userId) => isSeller(userId) && status == OrderStatus.pending;
 
   /// The buyer's next move: tap "Order received" once the produce is in
@@ -246,7 +284,7 @@ class OrderService {
   }
 
   /// Turns an accepted negotiation into an order. `centerId` is required for
-  /// [DeliveryMethod.meetup] and ignored for courier.
+  /// [DeliveryMethod.meetup] and ignored for the others.
   Future<OrderRecord> placeOrder({
     required int negotiationId,
     required DeliveryMethod method,

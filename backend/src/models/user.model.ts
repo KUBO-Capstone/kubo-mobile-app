@@ -3,6 +3,7 @@ import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
 import { hashPassword } from "#utils/password";
 import { LegalModel } from "#models/legal.model";
 import type { GoogleIdentity, GoogleUserStore } from "#services/google-auth.service";
+import { sameFarmAddress } from "#utils/farm-address";
 
 export type UserRole = 'farmer' | 'consumer' | 'admin';
 
@@ -53,6 +54,30 @@ export interface AddressInput {
 export interface Address extends AddressInput {
     address_id: number;
 }
+
+// farmer_profiles.verification_status: set by an admin in kubo-admin. Only
+// a verified farm is plotted at its own pin (hasFarmPoint in product.model).
+export type FarmStatus = 'pending' | 'verified' | 'rejected';
+
+// A farmer's farm, for the farmer's own Farm Location screen.
+export interface FarmAddress extends Address {
+    verification_status: FarmStatus;
+}
+
+const farmQuery = `
+    SELECT a.address_id, a.region, a.province, a.city_municipality, a.barangay, a.zip_code,
+           a.street_details, a.landmark, a.latitude, a.longitude, fp.verification_status
+    FROM farmer_profiles fp
+    JOIN addresses a ON a.address_id = fp.address_id
+    WHERE fp.farmer_id = $1
+`;
+
+const mapFarm = (row: Record<string, unknown>): FarmAddress => ({
+    ...(row as unknown as FarmAddress),
+    address_id: Number(row.address_id),
+    latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
+    longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
+});
 
 type NewUser = Omit<User, "user_id" | "created_at" | "is_verified" | "password_hash" | "role" | "profile_photo_url" | "bio" | "location" | "business_name" | "business_type" | "profile_privacy"> & {
     password: string;
@@ -374,19 +399,44 @@ export const UserModel = {
         return rows[0]?.token_version;
     },
 
-    // Creates or moves a farmer's farm location and promotes them to the
-    // farmer role, which is what the explore map plots. Undefined, with
-    // nothing written, for a deleted account (lockActive).
-    setFarmAddress: (userId: number, addressData: AddressInput): Promise<number | undefined> => {
+    // The account's farm, or null when they have not added one.
+    findFarm: async (userId: number): Promise<FarmAddress | null> => {
+        if (!isRowId(userId)) return null;
+        const { rows } = await pool.query(farmQuery, [userId]);
+        return rows[0] ? mapFarm(rows[0]) : null;
+    },
+
+    // Adds or moves the account's farm, and makes a buyer a farmer (an admin
+    // stays an admin). A new or moved farm waits for an admin to check it
+    // ('pending'); until it is verified the map shows the farmer's listings
+    // at their town, never at the pin. Saving the farm unchanged keeps its
+    // status. Undefined, with nothing written, for a deleted account
+    // (lockActive).
+    setFarmAddress: (userId: number, addressData: AddressInput): Promise<FarmAddress | undefined> => {
         return withTransaction(async (client) => {
             if (!(await lockActive(client, userId))) return undefined;
+            await client.query(`UPDATE users SET role = 'farmer' WHERE user_id = $1 AND role = 'consumer'`, [userId]);
+            const { rows: [saved] } = await client.query(`${farmQuery} FOR UPDATE OF fp`, [userId]);
+            if (saved && sameFarmAddress(mapFarm(saved), addressData)) return mapFarm(saved);
+
             const { rows: [{ address_id }] } = await client.query(insertAddress, addressValues(addressData));
-            await client.query(`UPDATE users SET role = 'farmer' WHERE user_id = $1`, [userId]);
             await client.query(`
                 INSERT INTO farmer_profiles (farmer_id, address_id) VALUES ($1, $2)
-                ON CONFLICT (farmer_id) DO UPDATE SET address_id = EXCLUDED.address_id
+                ON CONFLICT (farmer_id) DO UPDATE SET address_id = EXCLUDED.address_id, verification_status = 'pending'
             `, [userId, address_id]);
-            return Number(address_id);
+            if (saved) {
+                // The old farm's address, unless something else still uses it.
+                await client.query(`
+                    DELETE FROM addresses ad
+                    WHERE ad.address_id = $1
+                      AND NOT EXISTS (SELECT 1 FROM user_addresses ua WHERE ua.address_id = ad.address_id)
+                      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.preferred_address_id = ad.address_id)
+                      AND NOT EXISTS (SELECT 1 FROM farmer_profiles fp WHERE fp.address_id = ad.address_id)
+                      AND NOT EXISTS (SELECT 1 FROM bagsakan_centers bc WHERE bc.address_id = ad.address_id)
+                `, [saved.address_id]);
+            }
+            const { rows: [farm] } = await client.query(farmQuery, [userId]);
+            return mapFarm(farm);
         });
     },
 }

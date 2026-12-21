@@ -72,13 +72,19 @@ not needed.
   }, {
     "Effect": "Allow",
     "Action": ["s3:GetObject"],
-    "Resource": ["arn:aws:s3:::<bucket>/app/*"]
+    "Resource": [
+      "arn:aws:s3:::<bucket>/app/*",
+      "arn:aws:s3:::<bucket>/bagsakan/*"
+    ]
   }]
 }
 ```
 
-The second statement is for app updates (docs/app_updates.md): the server
-only signs download links to the APKs in `app/`, which you upload yourself.
+The second statement is for files the server only signs download links to:
+the APKs in `app/` for app updates (docs/app_updates.md), which you upload
+yourself, and the bagsakan center photos in `bagsakan/`, which the admin
+panel (kubo-admin) uploads. Without `bagsakan/*` here the center photos'
+links are signed but S3 refuses them, and the app shows its icon instead.
 
 ### Presigned links or CloudFront
 

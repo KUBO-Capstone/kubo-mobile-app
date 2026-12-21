@@ -1,6 +1,7 @@
 import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn } from "#controllers/upload.controller";
 import { maxOfferWithdrawals } from "#config/offers";
+import { farmPickupOpen } from "#models/product.model";
 
 // Conversation metadata only. The messages themselves are in DynamoDB (see
 // models/message.model.ts). The inbox reads the denormalized last-message
@@ -26,6 +27,8 @@ export interface ConversationSummary {
     // The listing's deal methods, so the order page only offers those.
     allows_meetup: boolean;
     allows_delivery: boolean;
+    // Pickup at the seller's farm can be offered now (ProductListing.farm_pickup_available).
+    farm_pickup_available: boolean;
     product_image: string | null;
     seller_location: string;
     created_at: string;
@@ -110,6 +113,7 @@ const conversationQuery = (negotiation: string = latestNegotiation) => `
            b.profile_photo_key AS buyer_photo, s.profile_photo_key AS seller_photo,
            p.crop_name, p.base_price, p.unit_measurement, p.status AS product_status,
            p.allows_meetup, p.allows_delivery,
+           ${farmPickupOpen('p')} AS farm_pickup_available,
            (SELECT pi.image_key FROM product_images pi WHERE pi.product_id = p.product_id ORDER BY pi.display_order LIMIT 1) AS product_image,
            COALESCE(a.city_municipality, 'Philippines') AS seller_location,
            c.last_message_preview AS last_message,
@@ -168,6 +172,7 @@ function mapConversation(row: Record<string, unknown>): ConversationSummary {
         product_status: String(row.product_status),
         allows_meetup: row.allows_meetup !== false,
         allows_delivery: row.allows_delivery !== false,
+        farm_pickup_available: row.farm_pickup_available === true,
         product_image: row.product_image === null || row.product_image === undefined ? null : fromMediaColumn(String(row.product_image)),
         seller_location: String(row.seller_location),
         created_at: String(row.created_at),

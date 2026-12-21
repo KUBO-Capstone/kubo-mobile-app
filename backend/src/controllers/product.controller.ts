@@ -14,6 +14,7 @@ import {
     QualityGrade,
 } from "#models/product.model";
 import { authUserId } from "#middleware/auth.middleware";
+import { UserModel } from "#models/user.model";
 import { deleteStoredImage, storedImageExists, toStoredMediaUrl } from "#controllers/upload.controller";
 import { queuePlaceLookups } from "#services/geocoding.service";
 import { tripBetween } from "#services/trip-estimate";
@@ -123,7 +124,7 @@ const readDetails = (body: Record<string, unknown>, creating: boolean): Parsed<P
         }
         changes.harvest_date = body.harvest_date as string | null;
     }
-    for (const key of ['is_preorder', 'allows_meetup', 'allows_delivery'] as const) {
+    for (const key of ['is_preorder', 'allows_meetup', 'allows_delivery', 'allows_farm_pickup'] as const) {
         if (!has(key)) continue;
         if (typeof body[key] !== 'boolean') return { error: `${key} must be true or false` };
         changes[key] = body[key] as boolean;
@@ -151,6 +152,16 @@ const checkListingRules = (listing: RuleFields, previous?: RuleFields): string |
         }
     }
     return undefined;
+};
+
+// Farm pickup can only be turned on with a farm Kubo has verified. One that
+// is already on stays on through an edit while a moved farm waits for its new
+// check; buyers just do not get it until then (farm_pickup_available).
+const farmPickupProblem = async (sellerId: number, turningOn: boolean): Promise<string | undefined> => {
+    if (!turningOn) return undefined;
+    const farm = await UserModel.findFarm(sellerId);
+    if (farm?.verification_status === 'verified' && farm.latitude !== null && farm.longitude !== null) return undefined;
+    return 'Farm pickup needs a farm Kubo has verified. Add your farm in Account Settings > Farm Location.';
 };
 
 // Removes uploaded photos that no listing uses any more.
@@ -324,9 +335,10 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         is_preorder: false,
         allows_meetup: true,
         allows_delivery: true,
+        allows_farm_pickup: false,
         ...details.value,
     } as ProductDetails;
-    const ruleError = checkListingRules(listing);
+    const ruleError = checkListingRules(listing) ?? await farmPickupProblem(seller_id, listing.allows_farm_pickup);
     if (ruleError) {
         res.status(400).json({ success: false, message: ruleError });
         return;
@@ -389,7 +401,8 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
         }
         images = parsed.value;
     }
-    const ruleError = checkListingRules({ ...product, ...changes }, product);
+    const ruleError = checkListingRules({ ...product, ...changes }, product)
+        ?? await farmPickupProblem(product.seller_id, changes.allows_farm_pickup === true && !product.allows_farm_pickup);
     if (ruleError) {
         res.status(400).json({ success: false, message: ruleError });
         return;

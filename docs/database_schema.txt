@@ -31,7 +31,8 @@ RULES THAT MATTER FOR AN ADMIN TOOL
    deleted_<id>@invalid.local, and the password, Google link, photo,
    contact details and privacy settings are cleared), sets
    users.deleted_at, removes the user's addresses, saved listings,
-   notifications and follows, and delists their products. Orders, offers and
+   notifications and follows, delists their products, and clears their
+   farm's address off their farm pickup orders (migration 019). Orders, offers and
    reviews stay, so the other party's history still makes sense. Deleting the
    user's S3 photos is NOT done by the function.
    A deleted account is any row with users.deleted_at IS NOT NULL.
@@ -140,7 +141,15 @@ farmer_profiles       (farm location of a seller; one per user)
   address_id           integer      NN unique, FK -> addresses.address_id (CASCADE)
   verification_status  varchar(20)  NN ='pending'   'pending' | 'verified' | 'rejected'
 
-  verification_status is not changed by the app: a natural admin task.
+  verification_status is set by an admin (kubo-admin). The app sets it back
+  to 'pending' whenever the farmer adds or moves the farm (saving it
+  unchanged keeps it). Only a 'verified' farm is plotted at its own
+  coordinates (hasFarmPoint in product.model.ts); a pending or rejected one
+  is plotted at its town, like a seller with no farm. The town's point comes
+  from place_coordinates; until that lookup has one (no row yet, or
+  OpenStreetMap had no match), the listing's latitude and longitude are
+  NULL and it is left off the map. Moving a farm points farmer_profiles at a
+  new addresses row and deletes the old one when nothing else uses it.
 
 user_follows
 ------------
@@ -193,6 +202,10 @@ products
   is_preorder         boolean        NN  =false
   allows_meetup       boolean        NN  =true    at least one of these two must be true
   allows_delivery     boolean        NN  =true
+  allows_farm_pickup  boolean        NN  =false   pickup at the seller's farm (migration 019), on top
+                                                  of the two above; buyers only get it while the
+                                                  seller's farm (farmer_profiles) is 'verified'
+                                                  and has a pin
   custom_fulfillment  boolean        NN  =false   true: the listing uses product_bagsakan_centers /
                                                   product_couriers instead of the seller's own
   created_at          timestamptz    NN  =now()
@@ -239,6 +252,10 @@ bagsakan_centers      (drop-off centers; seeded by npm run seed)
   address_id     integer       NN FK -> addresses.address_id (CASCADE)
   location_name  varchar(100)  NN
   deleted_at     timestamptz   null set when an admin deletes the center; NULL = active
+  photo_key      varchar(255)  null S3 key bagsakan/<uuid>.webp (migration 018); NULL = no photo
+
+  The photo is set and removed by the admin panel, which uploads it to S3
+  itself; the backend only reads it, as photo_url on every center it sends.
 
   A deleted center is hidden, never DELETEd: orders and offers point at it
   with RESTRICT, and old orders keep showing it. BagsakanModel.findAll and
@@ -305,7 +322,7 @@ negotiations          (offers)
   offered_price         numeric(12,2)  NN > 0, price per unit
   offered_quantity      numeric(12,3)  NN > 0
   status                varchar(20)    NN ='pending'  'pending' | 'countered' | 'accepted' | 'declined'
-  delivery_method       varchar(20)    null 'courier' | 'meetup' (NULL on offers made before migration 006)
+  delivery_method       varchar(20)    null 'courier' | 'meetup' | 'farm' (NULL on offers made before migration 006)
   drop_off_center_id    integer        null FK -> bagsakan_centers.center_id (RESTRICT)
   courier_name          varchar(100)   null
   decline_reason        varchar(40)    null 'bagsakan_too_far' | 'courier_unavailable' | 'price_too_low'
@@ -333,12 +350,18 @@ orders
   seller_id               integer        NN FK -> users.user_id (RESTRICT)
   total_amount            numeric(12,2)  NN >= 0
   order_status            varchar(20)    NN ='pending'  'pending' | 'in transit' | 'delivered' | 'cancelled'
-  delivery_method         varchar(20)    NN 'courier' | 'meetup'
+  delivery_method         varchar(20)    NN 'courier' | 'meetup' | 'farm' (pickup at the seller's farm)
   drop_off_center_id      integer        null FK -> bagsakan_centers.center_id (RESTRICT)
   drop_off_location_name  varchar(100)   null center name copied at order time
   courier_name            varchar(100)   null
   tracking_number         varchar(100)   null
   handover_photos         jsonb          NN ='[]'  array of S3 keys under handovers/
+  pickup_address          text           null 'farm' orders: the farm's street, barangay, town and
+                                              province, copied at order time (migration 019;
+                                              text since 020, as the joined address can pass 400)
+  pickup_landmark         varchar(255)   null 'farm' orders: the farm's landmark, copied at order time
+  pickup_latitude         double precision null 'farm' orders: the farm's pin, copied at order time
+  pickup_longitude        double precision null
   shipped_at              timestamptz    null set when the order goes 'in transit'
   buyer_hidden_at         timestamptz    null the buyer hid it from their list
   seller_hidden_at        timestamptz    null the seller hid it from their list
@@ -348,7 +371,10 @@ orders
 
   The app shows 'pending' as "In progress". 'delivered' = the buyer
   confirmed receipt and the deal is closed. 'meetup' with a drop_off_center_id
-  is a bagsakan center drop-off.
+  is a bagsakan center drop-off. 'farm' is pickup at the seller's farm: the
+  pickup_* columns hold the farm as it was when the order was made, so a farm
+  moved later does not change it. Only the order's buyer and seller see them
+  in the app. anonymize_user() clears them on the deleted seller's orders.
 
 order_items           (what was bought; one row per order in practice)
 -----------

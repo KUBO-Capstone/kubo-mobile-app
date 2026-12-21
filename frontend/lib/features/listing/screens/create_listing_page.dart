@@ -11,11 +11,13 @@ import '../../../shared/widgets/kubo_photo_grid.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_page_route.dart';
 import '../../../shared/widgets/kubo_undo_snackbar.dart';
+import '../../../shared/data/farm_service.dart';
 import '../../../shared/data/listing_options.dart';
 import '../../../shared/data/listing_service.dart';
 import '../../../shared/data/market_service.dart';
 import '../../../shared/data/synthetic_records.dart';
 import '../../login/services/auth_service.dart';
+import '../../profile/screens/farm_location_page.dart';
 import '../models/listing_draft.dart';
 import '../widgets/listing_draft_strip.dart';
 import '../widgets/listing_form_fields.dart';
@@ -42,6 +44,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   final _service = ListingService();
   final _market = MarketService();
+  final _farms = FarmService();
   final _picker = ImagePicker();
   final _scrollController = ScrollController();
 
@@ -52,6 +55,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
   String _savingLabel = '';
   SyntheticListingRecord? _lastSaved;
   bool _dealMethodExpanded = true;
+
+  // The seller's farm, which decides whether farm pickup can be turned on;
+  // null when they have none or it could not be loaded.
+  FarmAddress? _farm;
+
+  bool get _farmVerified => _farm?.status == FarmStatus.verified && (_farm?.hasPin ?? false);
 
   // Market Watch price per crop name, null when nothing matched.
   final Map<String, MarketReference?> _references = <String, MarketReference?>{};
@@ -71,6 +80,28 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final existing = widget.existing;
     _drafts = [existing == null ? ListingDraft() : ListingDraft.fromListing(existing)];
     _lookUpReference(immediately: true);
+    unawaited(_loadFarm());
+  }
+
+  Future<void> _loadFarm() async {
+    final userId = AuthService.currentUserId;
+    if (userId == null) return;
+    try {
+      final farm = await _farms.fetch(userId);
+      if (mounted) setState(() => _farm = farm);
+    } catch (_) {
+      // Without it farm pickup just cannot be turned on; the rest of the
+      // form works.
+    }
+  }
+
+  Future<void> _openFarmLocation() async {
+    final userId = AuthService.currentUserId;
+    if (userId == null) return;
+    final saved = await Navigator.of(context).push<FarmAddress>(
+      KuboPageRoute(builder: (_) => FarmLocationPage(userId: userId)),
+    );
+    if (saved != null && mounted) setState(() => _farm = saved);
   }
 
   @override
@@ -83,6 +114,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _scrollController.dispose();
     _service.dispose();
     _market.dispose();
+    _farms.dispose();
     super.dispose();
   }
 
@@ -895,9 +927,43 @@ class _CreateListingPageState extends State<CreateListingPage> {
           value: draft.allowsDelivery,
           onChanged: (value) => setState(() => draft.allowsDelivery = value),
         ),
+        ..._buildFarmPickup(draft),
       ],
       const Divider(height: 24, color: AppColors.border),
       ListingFieldError(errors[DraftField.dealMethod]),
+    ];
+  }
+
+  // Farm pickup can be turned on only with a farm Kubo verified; one left on
+  // from before can still be turned off.
+  List<Widget> _buildFarmPickup(ListingDraft draft) {
+    final verified = _farmVerified;
+    final status = _farm?.status;
+    return [
+      ListingSwitchRow(
+        key: const ValueKey('listing-farm-pickup'),
+        title: tr('Pickup at the Farm'),
+        subtitle: verified
+            ? tr('Buyers collect it at your farm. Before a deal they only see your town.')
+            : status == FarmStatus.pending
+                ? tr('Available once Kubo checks your farm location')
+                : tr('Add your farm location and have Kubo check it first'),
+        icon: Icons.agriculture_outlined,
+        value: draft.allowsFarmPickup,
+        enabled: verified || draft.allowsFarmPickup,
+        onChanged: (value) => setState(() => draft.allowsFarmPickup = value),
+      ),
+      if (!verified && status != FarmStatus.pending)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('listing-farm-location'),
+            onPressed: _openFarmLocation,
+            icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+            label: Text(status == FarmStatus.rejected ? tr('Update Farm Location') : tr('Add Farm Location')),
+            style: TextButton.styleFrom(foregroundColor: AppColors.green),
+          ),
+        ),
     ];
   }
 

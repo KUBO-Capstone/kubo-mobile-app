@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getUsers, createUser, deleteAccount, addUserAddress, addFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser, getFollowers, getFollowing } from "#controllers/user.controller";
+import { getUsers, createUser, deleteAccount, addUserAddress, addFarmAddress, getFarmAddress, getProfile, updateProfile, uploadProfilePhoto, deleteProfilePhoto, changePassword, updateUserAddress, choosePreferredAddress, followUser, unfollowUser, getFollowers, getFollowing } from "#controllers/user.controller";
 import { getUserReviews } from "#controllers/review.controller";
 import { getEarnings } from "#controllers/earnings.controller";
 import { getFulfillment, updateFulfillment } from "#controllers/fulfillment.controller";
@@ -54,6 +54,8 @@ router.post('/:id/address', requireOwner, addUserAddress);
 router.put('/:id/address', requireOwner, addUserAddress);
 router.patch('/:id/address', requireOwner, updateUserAddress);
 router.patch('/:id/preferred-address', requireOwner, choosePreferredAddress);
+// The account's own farm: its exact pin and whether an admin verified it.
+router.get('/:id/farm-address', requireOwner, getFarmAddress);
 router.post('/:id/farm-address', requireOwner, addFarmAddress);
 router.put('/:id/farm-address', requireOwner, addFarmAddress);
 router.patch('/:id/password', requireOwner, passwordChangeLimiter, changePassword);

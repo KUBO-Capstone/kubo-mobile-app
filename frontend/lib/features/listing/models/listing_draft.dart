@@ -72,6 +72,7 @@ class ListingDraft {
     isPreorder = listing.isPreorder;
     allowsMeetup = listing.allowsMeetup;
     allowsDelivery = listing.allowsDelivery;
+    allowsFarmPickup = listing.allowsFarmPickup;
     template = listing.writtenDescription.isEmpty ? null : DescriptionTemplate.writeMyOwn;
     for (var i = 0; i < listing.imagePaths.length && i < listing.images.length; i++) {
       photos.add(ListingPhoto.remote(serverPath: listing.imagePaths[i], displayUrl: listing.images[i]));
@@ -92,6 +93,10 @@ class ListingDraft {
   bool isPreorder = false;
   bool allowsMeetup = false;
   bool allowsDelivery = false;
+
+  /// Pickup at the seller's farm, on top of the two above. The page only
+  /// lets a seller with a verified farm turn it on.
+  bool allowsFarmPickup = false;
   DescriptionTemplate? template;
 
   /// Set after the seller tries to post, so errors only show from then on.
@@ -164,6 +169,7 @@ class ListingDraft {
     final deals = [
       if (allowsMeetup) 'meet-up at a bagsakan center',
       if (allowsDelivery) 'courier delivery',
+      if (allowsFarmPickup) 'pickup at our farm',
     ];
 
     switch (template) {
@@ -225,6 +231,7 @@ class ListingDraft {
     final savedPreorder = isPreorder;
     final savedMeetup = allowsMeetup;
     final savedDelivery = allowsDelivery;
+    final savedFarmPickup = allowsFarmPickup;
     final savedTemplate = template;
     return () {
       title.text = texts[0];
@@ -242,6 +249,7 @@ class ListingDraft {
       isPreorder = savedPreorder;
       allowsMeetup = savedMeetup;
       allowsDelivery = savedDelivery;
+      allowsFarmPickup = savedFarmPickup;
       template = savedTemplate;
     };
   }
@@ -259,6 +267,7 @@ class ListingDraft {
     isPreorder = false;
     allowsMeetup = false;
     allowsDelivery = false;
+    allowsFarmPickup = false;
     template = null;
     showErrors = false;
   }
@@ -278,6 +287,7 @@ class ListingDraft {
         isPreorder: isPreorder,
         allowsMeetup: allowsMeetup,
         allowsDelivery: allowsDelivery,
+        allowsFarmPickup: allowsFarmPickup,
         images: images,
       );
 

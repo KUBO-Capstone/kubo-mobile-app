@@ -51,11 +51,19 @@ enum DeclineReason {
 }
 
 /// How the produce changes hands under an offer's terms: picked up at a
-/// bagsakan center, or sent by a courier. Agreed with the price, and locked
-/// in when the offer is accepted.
+/// bagsakan center or at the seller's farm, or sent by a courier. Agreed with
+/// the price, and locked in when the offer is accepted.
 class OfferFulfillment {
   const OfferFulfillment.pickup({required int this.centerId, this.centerName})
       : method = DeliveryMethod.meetup,
+        courierName = null;
+
+  /// The buyer collects it at the seller's farm. Its exact place is only on
+  /// the order, once the deal is made.
+  const OfferFulfillment.farm()
+      : method = DeliveryMethod.farm,
+        centerId = null,
+        centerName = null,
         courierName = null;
 
   const OfferFulfillment.courier({required String this.courierName})
@@ -69,7 +77,7 @@ class OfferFulfillment {
   /// carried them.
   static OfferFulfillment? fromJson(Map<String, dynamic> json) {
     final raw = json['delivery_method']?.toString();
-    if (raw != 'meetup' && raw != 'courier') return null;
+    if (raw != 'meetup' && raw != 'courier' && raw != 'farm') return null;
     return OfferFulfillment._(
       DeliveryMethod.parse(raw),
       (json['drop_off_center_id'] as num?)?.toInt(),
@@ -83,17 +91,28 @@ class OfferFulfillment {
   final String? centerName;
   final String? courierName;
 
+  /// Pickup at a bagsakan center.
   bool get isPickup => method == DeliveryMethod.meetup;
 
-  /// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery".
-  String get label => isPickup
-      ? tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')})
-      : tr('{courier} delivery', {'courier': courierName ?? tr('Courier')});
+  /// Pickup at the seller's farm.
+  bool get isFarm => method == DeliveryMethod.farm;
+
+  /// The buyer collects it (at a center or the farm) instead of a courier
+  /// bringing it.
+  bool get buyerCollects => method != DeliveryMethod.courier;
+
+  /// "Pickup at Malolos Kubo Bagsakan Center" / "Pickup at the farm" /
+  /// "Lalamove delivery".
+  String get label => switch (method) {
+        DeliveryMethod.meetup => tr('Pickup at {center}', {'center': centerName ?? tr('a bagsakan center')}),
+        DeliveryMethod.farm => tr('Pickup at the farm'),
+        DeliveryMethod.courier => tr('{courier} delivery', {'courier': courierName ?? tr('Courier')}),
+      };
 
   Map<String, Object?> toJson() => {
         'delivery_method': method.name,
         if (isPickup) 'drop_off_center_id': centerId,
-        if (!isPickup) 'courier_name': courierName,
+        if (method == DeliveryMethod.courier) 'courier_name': courierName,
       };
 
   @override
@@ -124,6 +143,8 @@ class NegotiationRecord {
     required this.createdAt,
     required this.allowsMeetup,
     required this.allowsDelivery,
+    this.farmPickupAvailable = false,
+    this.sellerTown,
     this.fulfillment,
     this.declineReason,
     this.orderId,
@@ -147,6 +168,7 @@ class NegotiationRecord {
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
       allowsMeetup: json['allows_meetup'] != false,
       allowsDelivery: json['allows_delivery'] != false,
+      farmPickupAvailable: json['farm_pickup_available'] == true,
       fulfillment: OfferFulfillment.fromJson(json),
       declineReason: DeclineReason.parse(json['decline_reason']?.toString()),
       orderId: (json['order_id'] as num?)?.toInt(),
@@ -157,6 +179,14 @@ class NegotiationRecord {
   /// forms only offer these.
   final bool allowsMeetup;
   final bool allowsDelivery;
+
+  /// Pickup at the seller's farm can be offered: the listing has it and the
+  /// farm is verified.
+  final bool farmPickupAvailable;
+
+  /// The seller's town, for "Farm near {town}"; only known when the record
+  /// comes from a chat thread.
+  final String? sellerTown;
 
   final int id;
 

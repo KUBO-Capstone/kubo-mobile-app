@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/synthetic_records.dart';
@@ -98,7 +97,10 @@ class BagsakanCards extends StatelessWidget {
       itemBuilder: (_, index) {
         final center = centers[index];
         return _MapCardShell(
-          imagePath: AppAssets.placeholderImage,
+          key: ValueKey('bagsakan-card-${center.id}'),
+          // The center's photo, or its map icon until an admin adds one.
+          imagePath: center.photoUrl,
+          fallbackIcon: Icons.warehouse_outlined,
           title: center.name,
           subtitle: center.addressLine.isEmpty
               ? center.regionLabel
@@ -114,16 +116,21 @@ class BagsakanCards extends StatelessWidget {
 /// Shared row layout for the cards listed under the map.
 class _MapCardShell extends StatelessWidget {
   const _MapCardShell({
+    super.key,
     required this.imagePath,
     required this.title,
     required this.subtitle,
     required this.footer,
     required this.footerIcon,
+    this.fallbackIcon = Icons.image_not_supported_outlined,
     this.trailing,
     this.onTap,
   });
 
-  final String imagePath;
+  /// A URL or asset path; null draws [fallbackIcon] in its place, which is
+  /// also what shows when the photo cannot be loaded.
+  final String? imagePath;
+  final IconData fallbackIcon;
   final String title;
   final String subtitle;
   final String footer;
@@ -152,7 +159,14 @@ class _MapCardShell extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: KuboImage(imagePath, width: 72, height: 72),
+                child: imagePath == null
+                    ? Container(
+                        width: 72,
+                        height: 72,
+                        color: AppColors.softBackground,
+                        child: Icon(fallbackIcon, color: AppColors.greenLight, size: 32),
+                      )
+                    : KuboImage(imagePath!, width: 72, height: 72, errorIcon: fallbackIcon),
               ),
               const SizedBox(width: 12),
               Expanded(

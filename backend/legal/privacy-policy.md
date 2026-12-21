@@ -32,7 +32,7 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 
 **Listings.** What you list for sale: the crop, category, price, quantity, unit, quality grade, farming method, harvest date, description, photos, and how you hand produce over (bagsakan centers, delivery, couriers).
 
-**Offers, orders and handovers.** Offers and counter-offers, accepted deals, orders and their status, the drop-off center or courier chosen, courier name and tracking number, and handover photos.
+**Offers, orders and handovers.** Offers and counter-offers, accepted deals, orders and their status, the drop-off center or courier chosen, courier name and tracking number, handover photos, and, for pickup at the seller's farm, the farm's address, landmark and map point as they were when the order was made.
 
 **Chats.** The messages, photos and videos you send in a chat, and when they were read.
 
@@ -65,8 +65,8 @@ We do not use your information for advertising, profiling or automated decisions
 
 ## 5. What other users can see
 
-- **Your public profile:** your name, photo, role (farmer or buyer), business name and type, when you joined, follower and following counts, completed orders and reviews. Depending on your privacy settings, also your bio, your town or city, and your followers and following lists. Your **contact number is hidden** unless you turn on **Show Contact Number**. Others never see your street, barangay, ZIP code, landmark or map point, only the town or city of your addresses. You control these in **Account Settings > Privacy**. If you turn off **Public Profile**, others see only your name and photo.
-- **Your listings:** everyone using Kubo sees what you list, with your name as the seller and your town or city. The law requires marketplaces to identify who is selling. If you saved a farm address with a map point, your listings appear on the map at that point; without one, they appear at the centre of your town.
+- **Your public profile:** your name, photo, role (farmer or buyer), business name and type, when you joined, follower and following counts, completed orders and reviews. Depending on your privacy settings, also your bio, your town or city, and your followers and following lists. Your **contact number is hidden** unless you turn on **Show Contact Number**. Others never see your street, barangay, ZIP code, landmark or map point, only the town or city of your addresses, except for farm pickup as described below. You control these in **Account Settings > Privacy**. If you turn off **Public Profile**, others see only your name and photo.
+- **Your listings:** everyone using Kubo sees what you list, with your name as the seller and your town or city. The law requires marketplaces to identify who is selling. If you saved a farm address with a map point and the Kubo team has verified the farm, your listings appear on the map at that point; until then, or without one, they appear at the centre of your town. If you offer **pickup at your farm** on a listing (only possible once your farm is verified), buyers see just your town until a deal is made. When a buyer's order for farm pickup is made, that buyer gets your farm's street, barangay, town, landmark and map point on the order, so they can find it. No one else does.
 - **Your reviews:** reviews you write appear on the other person's profile and on the listing.
 - **Chats and deals:** the other person in a chat sees what you send them and the details of the offers and orders between you.
 
@@ -95,7 +95,7 @@ Our service providers store your information in Singapore. Google may process cr
 
 We keep your information while your account is open. Crash reports are kept for up to 90 days. A password reset code works for 15 minutes. The identifier used for notifications is removed when you sign out.
 
-When you delete your account, we immediately remove your name, email, contact number, password, Google link, bio, location, business details, profile photo and addresses, along with the listings you saved, the people you follow and who follows you, your notifications, and the identifiers used to notify your phones. Your listings are taken down.
+When you delete your account, we immediately remove your name, email, contact number, password, Google link, bio, location, business details, profile photo and addresses (including your farm's address on your farm pickup orders), along with the listings you saved, the people you follow and who follows you, your notifications, and the identifiers used to notify your phones. Your listings are taken down.
 
 Some records are shared with other people or are needed by law, so they stay, shown under the name "Deleted User":
 

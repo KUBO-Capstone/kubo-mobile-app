@@ -15,6 +15,7 @@ import '../../login/services/auth_service.dart';
 import '../widgets/delete_account_flow.dart';
 import 'edit_profile_page.dart';
 import 'change_password_page.dart';
+import 'farm_location_page.dart';
 import 'fulfillment_settings_page.dart';
 
 class AccountSettingsPage extends StatefulWidget {
@@ -226,6 +227,16 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
           const SizedBox(height: 24),
           Text(tr('Selling'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.black)),
           const SizedBox(height: 8),
+          _SettingsTile(
+            icon: Icons.agriculture_outlined,
+            title: tr('Farm Location'),
+            subtitle: tr('Put your farm on the map for buyers'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FarmLocationPage(userId: int.parse(_user['user_id'].toString())),
+              ),
+            ),
+          ),
           _SettingsTile(
             icon: Icons.local_shipping_outlined,
             title: tr('Pickup & Delivery'),

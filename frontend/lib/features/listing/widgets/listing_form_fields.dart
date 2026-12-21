@@ -226,6 +226,7 @@ class ListingSwitchRow extends StatelessWidget {
     required this.onChanged,
     this.subtitle,
     this.icon,
+    this.enabled = true,
   });
 
   final String title;
@@ -234,10 +235,13 @@ class ListingSwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
 
+  /// False greys the switch out and ignores taps.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => onChanged(!value),
+      onTap: enabled ? () => onChanged(!value) : null,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -262,7 +266,7 @@ class ListingSwitchRow extends StatelessWidget {
             const SizedBox(width: 8),
             Switch(
               value: value,
-              onChanged: onChanged,
+              onChanged: enabled ? onChanged : null,
               activeThumbColor: AppColors.white,
               activeTrackColor: AppColors.green,
             ),

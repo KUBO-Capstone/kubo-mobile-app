@@ -307,6 +307,8 @@ class _MakeOfferSheetState extends State<_MakeOfferSheet> {
                         reach: _reach,
                         allowsMeetup: listing.allowsMeetup,
                         allowsDelivery: listing.allowsDelivery,
+                        allowsFarmPickup: listing.farmPickupAvailable,
+                        farmTown: listing.locationLabel,
                         value: _fulfillment,
                         chooser: FulfillmentChooser.buyer,
                         enabled: !_submitting,

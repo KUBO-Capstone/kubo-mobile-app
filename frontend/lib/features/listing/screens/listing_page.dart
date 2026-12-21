@@ -572,6 +572,20 @@ class _ListingPageState extends State<ListingPage> {
                                     title: tr('Delivery'),
                                     subtitle: tr('The farmer ships it by courier'),
                                   ),
+                                // Buyers only see the town until a deal is
+                                // made; the order then has the farm's place.
+                                if (listing.farmPickupAvailable)
+                                  _DealMethodRow(
+                                    icon: Icons.agriculture_outlined,
+                                    title: tr('Pickup at the Farm'),
+                                    subtitle: tr('Pick it up at the farm near {town}. The exact place is shared once the deal is made.', {'town': listing.locationLabel}),
+                                  )
+                                else if (isOwner && listing.allowsFarmPickup)
+                                  _DealMethodRow(
+                                    icon: Icons.agriculture_outlined,
+                                    title: tr('Pickup at the Farm'),
+                                    subtitle: tr('Buyers will see this once Kubo checks your farm location.'),
+                                  ),
                               ],
                               const SizedBox(height: 24),
                               SellerCard(listing: listing),

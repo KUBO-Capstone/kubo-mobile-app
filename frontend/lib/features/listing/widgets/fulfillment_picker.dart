@@ -19,8 +19,9 @@ enum FulfillmentChooser {
   seller,
 }
 
-/// Pickup or courier, then which center or which courier. Shared by the
-/// buyer's offer form and the seller's counter so both read the same.
+/// Pickup at a center, pickup at the farm, or courier, then which center or
+/// which courier. Shared by the buyer's offer form and the seller's counter
+/// so both read the same.
 class FulfillmentPicker extends StatelessWidget {
   const FulfillmentPicker({
     super.key,
@@ -32,7 +33,16 @@ class FulfillmentPicker extends StatelessWidget {
     required this.chooser,
     this.enabled = true,
     this.errorText,
+    this.allowsFarmPickup = false,
+    this.farmTown,
   });
+
+  /// Pickup at the seller's farm can be picked (the listing offers it and
+  /// the farm is verified).
+  final bool allowsFarmPickup;
+
+  /// The farm's town, the only part of where it is that shows before a deal.
+  final String? farmTown;
 
   /// Shown in red under the picker, with the part still to choose outlined
   /// in red too (see [fulfillmentError]).
@@ -55,6 +65,7 @@ class FulfillmentPicker extends StatelessWidget {
   // The method currently showing: the chosen one, or the only one there is.
   DeliveryMethod? get _method {
     if (value != null) return value!.method;
+    if (allowsFarmPickup) return null;
     if (allowsMeetup && !allowsDelivery) return DeliveryMethod.meetup;
     if (allowsDelivery && !allowsMeetup) return DeliveryMethod.courier;
     return null;
@@ -97,9 +108,23 @@ class FulfillmentPicker extends StatelessWidget {
               ),
           ],
         ),
+        // Its own row, so three choices never squeeze on a small phone.
+        if (allowsFarmPickup) ...[
+          const SizedBox(height: 8),
+          _MethodChoice(
+            key: const ValueKey('fulfillment-farm'),
+            icon: Icons.agriculture_outlined,
+            label: tr('Pickup at the Farm'),
+            selected: method == DeliveryMethod.farm,
+            error: missingMethod,
+            onTap: enabled ? () => _chooseMethod(DeliveryMethod.farm) : null,
+          ),
+        ],
         const SizedBox(height: 12),
         if (method == null)
           const SizedBox.shrink()
+        else if (method == DeliveryMethod.farm)
+          _farm()
         else if (reach == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
@@ -133,6 +158,11 @@ class FulfillmentPicker extends StatelessWidget {
 
   void _chooseMethod(DeliveryMethod method) {
     if (_method == method && value != null) return;
+    // The farm is one place: picking it is the whole choice.
+    if (method == DeliveryMethod.farm) {
+      onChanged(const OfferFulfillment.farm());
+      return;
+    }
     // A method alone is not terms yet: the center or courier comes next.
     // When only one is supported, it is picked to save a tap.
     final reach = this.reach;
@@ -158,6 +188,21 @@ class FulfillmentPicker extends StatelessWidget {
   OfferFulfillment _placeholder(DeliveryMethod method) => method == DeliveryMethod.meetup
       ? const OfferFulfillment.pickup(centerId: 0)
       : const OfferFulfillment.courier(courierName: '');
+
+  // Before a deal only the town shows; the order carries the farm's place.
+  Widget _farm() {
+    final town = (farmTown ?? '').trim();
+    return _OptionTile(
+      icon: Icons.agriculture_outlined,
+      title: town.isEmpty ? tr("The seller's farm") : tr('Farm near {town}', {'town': town}),
+      subtitle: _isBuyer
+          ? tr('You collect it at the farm. The exact place is shared once the deal is made.')
+          : tr('The buyer collects it at your farm. They get its exact place once the deal is made.'),
+      selected: true,
+      available: true,
+      onTap: null,
+    );
+  }
 
   List<Widget> _centers(SellerFulfillment reach, {bool error = false}) {
     final entries = [...reach.centers]
@@ -231,17 +276,20 @@ class FulfillmentPicker extends StatelessWidget {
 String? fulfillmentError(OfferFulfillment? value) {
   if (value == null) return tr('Please select a pickup or delivery option.');
   if (isCompleteFulfillment(value)) return null;
+  if (value.isFarm) return null;
   return value.isPickup ? tr('Please select a bagsakan center for pickup.') : tr('Please select a courier.');
 }
 
 /// Whether [value] names a real center or courier, not just a method.
 bool isCompleteFulfillment(OfferFulfillment? value) {
   if (value == null) return false;
+  if (value.isFarm) return true;
   return value.isPickup ? (value.centerId ?? 0) > 0 : (value.courierName ?? '').isNotEmpty;
 }
 
 class _MethodChoice extends StatelessWidget {
   const _MethodChoice({
+    super.key,
     required this.icon,
     required this.label,
     required this.selected,

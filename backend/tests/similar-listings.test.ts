@@ -21,6 +21,8 @@ const listing = (overrides: Partial<ProductListing>): ProductListing => ({
     is_preorder: false,
     allows_meetup: true,
     allows_delivery: true,
+    allows_farm_pickup: false,
+    farm_pickup_available: false,
     status: 'available',
     created_at: '2026-12-01T00:00:00.000Z',
     seller_name: 'Grower',

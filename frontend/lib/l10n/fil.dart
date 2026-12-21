@@ -1142,8 +1142,8 @@ const Map<String, String> filipino = <String, String>{
   'Move the map until the pin sits on your farm.': 'Igalaw ang mapa hanggang tumapat ang pin sa sakahan mo.',
   'Put the pin on your farm: move the map, or use your location.':
       'Itapat ang pin sa sakahan mo: igalaw ang mapa, o gamitin ang lokasyon mo.',
-  'Once Kubo verifies your farm, everyone on Kubo can see this pin on the map. Until then they only see your town. Your street and landmark are never shown.':
-      'Kapag na-verify ng Kubo ang sakahan mo, makikita ng lahat sa Kubo ang pin na ito sa mapa. Hanggang doon, bayan mo lang ang makikita nila. Hindi kailanman ipinapakita ang kalye at landmark mo.',
+  'Once Kubo verifies your farm, everyone on Kubo can see this pin on the map. Until then they only see your town. Your street and landmark are only shown to buyers of your farm pickup orders.':
+      'Kapag na-verify ng Kubo ang sakahan mo, makikita ng lahat sa Kubo ang pin na ito sa mapa. Hanggang doon, bayan mo lang ang makikita nila. Ang kalye at landmark mo ay ipinapakita lang sa mga buyer ng mga order mong kukunin sa sakahan.',
   'Add Your Farm': 'Idagdag ang Sakahan Mo',
   'Show buyers where your produce comes from. Kubo checks each farm before its pin shows on the map.':
       'Ipakita sa mga buyer kung saan galing ang ani mo. Sinusuri ng Kubo ang bawat sakahan bago lumabas ang pin nito sa mapa.',
@@ -1717,6 +1717,43 @@ const Map<String, String> filipino = <String, String>{
   'What you changed on this screen has not been saved.':
       'Hindi pa nase-save ang binago mo sa screen na ito.',
   'More options': 'Iba pang opsyon',
+
+  // Pickup at the farm: listing form, offer picker, order and handover
+  'Pickup at the farm': 'Kukunin sa sakahan',
+  'Pickup at the Farm': 'Kukunin sa Sakahan',
+  'Buyers collect it at your farm. Before a deal they only see your town.':
+      'Kukunin ito ng mga buyer sa sakahan mo. Bago ang deal, bayan mo lang ang makikita nila.',
+  'Available once Kubo checks your farm location': 'Magagamit kapag nasuri na ng Kubo ang lokasyon ng sakahan mo',
+  'Add your farm location and have Kubo check it first':
+      'Idagdag muna ang lokasyon ng sakahan mo at hintaying masuri ito ng Kubo',
+  'Add Farm Location': 'Idagdag ang Lokasyon ng Sakahan',
+  'Update Farm Location': 'I-update ang Lokasyon ng Sakahan',
+  'Pick it up at the farm near {town}. The exact place is shared once the deal is made.':
+      'Kunin ito sa sakahan malapit sa {town}. Ibibigay ang eksaktong lugar kapag may deal na.',
+  'Buyers will see this once Kubo checks your farm location.':
+      'Makikita ito ng mga buyer kapag nasuri na ng Kubo ang lokasyon ng sakahan mo.',
+  "The seller's farm": 'Sakahan ng seller',
+  'Farm near {town}': 'Sakahan malapit sa {town}',
+  'You collect it at the farm. The exact place is shared once the deal is made.':
+      'Ikaw ang kukuha nito sa sakahan. Ibibigay ang eksaktong lugar kapag may deal na.',
+  'The buyer collects it at your farm. They get its exact place once the deal is made.':
+      'Kukunin ito ng buyer sa sakahan mo. Makukuha nila ang eksaktong lugar kapag may deal na.',
+  'Ready at the Farm': 'Handa na sa Sakahan',
+  'Show how it was packed for pickup. {buyerName} sees it on the order.':
+      'Ipakita kung paano ito inimpake para kunin. Makikita ito ni {buyerName} sa order.',
+  'Mark as Ready for Pickup': 'Markahang Handa nang Kunin',
+  'Your farm': 'Sakahan mo',
+  'Landmark: {landmark}': 'Landmark: {landmark}',
+  'Mark it once the produce is packed and ready. {buyerName} is told they can pick it up at your farm.':
+      'Markahan ito kapag naimpake at handa na ang ani. Sasabihan si {buyerName} na puwede na itong kunin sa sakahan mo.',
+  'Map link copied. Paste it in your maps app.': 'Nakopya ang link ng mapa. I-paste ito sa maps app mo.',
+  'Copy Map Link': 'Kopyahin ang Link ng Mapa',
+  'No longer available': 'Hindi na available',
+  'Landmark': 'Landmark',
+  'Ready': 'Handa na',
+  'Photos When Ready': 'Mga Larawan Noong Handa Na',
+  'Once it is packed and ready at your farm, mark it here.':
+      'Kapag naimpake at handa na ito sa sakahan mo, markahan ito dito.',
 };
 
 /// What the server answers when it refuses something, and the details it
@@ -2122,4 +2159,5 @@ const Map<String, String> eventFilipino = <String, String>{
       'Binigyan ka ni {name} ng {stars} bituin: "{review}"',
   '{name} rated you {stars} star': 'Binigyan ka ni {name} ng {stars} bituin',
   '{name} rated you {stars} stars': 'Binigyan ka ni {name} ng {stars} bituin',
+
 };

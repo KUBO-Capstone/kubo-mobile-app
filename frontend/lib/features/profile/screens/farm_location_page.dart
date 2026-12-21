@@ -529,7 +529,7 @@ class _FarmLocationPageState extends State<FarmLocationPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tr('Once Kubo verifies your farm, everyone on Kubo can see this pin on the map. Until then they only see your town. Your street and landmark are never shown.'),
+                  tr('Once Kubo verifies your farm, everyone on Kubo can see this pin on the map. Until then they only see your town. Your street and landmark are only shown to buyers of your farm pickup orders.'),
                   style: const TextStyle(color: AppColors.gray, fontSize: 12, height: 1.35),
                 ),
               ),

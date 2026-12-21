@@ -81,6 +81,8 @@ class SyntheticListingRecord {
     this.isPreorder = false,
     this.allowsMeetup = true,
     this.allowsDelivery = true,
+    this.allowsFarmPickup = false,
+    this.farmPickupAvailable = false,
     this.sellerRating,
     this.sellerReviewCount = 0,
     this.produceRating,
@@ -121,6 +123,8 @@ class SyntheticListingRecord {
       isPreorder: json['is_preorder'] == true,
       allowsMeetup: json['allows_meetup'] != false,
       allowsDelivery: json['allows_delivery'] != false,
+      allowsFarmPickup: json['allows_farm_pickup'] == true,
+      farmPickupAvailable: json['farm_pickup_available'] == true,
       sellerRating: (json['seller_rating'] as num?)?.toDouble(),
       sellerReviewCount: (json['seller_review_count'] as num?)?.toInt() ?? 0,
       produceRating: (json['produce_rating'] as num?)?.toDouble(),
@@ -171,6 +175,14 @@ class SyntheticListingRecord {
 
   /// Seller accepts courier delivery (`courier` orders).
   final bool allowsDelivery;
+
+  /// The seller turned on pickup at their farm (`farm` orders) for this
+  /// listing. Buyers only get it while [farmPickupAvailable].
+  final bool allowsFarmPickup;
+
+  /// Buyers can pick farm pickup now: [allowsFarmPickup] and the seller's
+  /// farm is verified.
+  final bool farmPickupAvailable;
 
   /// The seller's average rating; null until their first review.
   final double? sellerRating;

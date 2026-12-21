@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_pressable.dart';
 import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
@@ -17,6 +18,7 @@ import '../../reviews/widgets/review_card.dart';
 import '../../chat/widgets/counter_offer_dialog.dart';
 import '../../market/widgets/market_price_table.dart' show formatDate;
 import '../providers/order_controller.dart';
+import '../widgets/farm_pickup_map.dart';
 import '../widgets/order_card.dart';
 import '../widgets/order_status_steps.dart';
 import '../../../shared/widgets/kubo_image.dart';
@@ -73,8 +75,8 @@ class _OrderPageState extends State<OrderPage> {
           uploadPhotos: _controller.uploadHandoverPhotos,
           ship: (details) => _controller.respond(
             OrderAction.ship,
-            courierName: order.isMeetup ? null : details.courierName,
-            trackingNumber: order.isMeetup ? null : details.trackingNumber,
+            courierName: order.buyerCollects ? null : details.courierName,
+            trackingNumber: order.buyerCollects ? null : details.trackingNumber,
             photos: details.photos,
           ),
         ),
@@ -266,9 +268,19 @@ class _OrderPageState extends State<OrderPage> {
         ),
         const SizedBox(height: 12),
         _Panel(
-          title: order.isMeetup ? tr('Pickup') : tr('Delivery'),
+          title: order.buyerCollects ? tr('Pickup') : tr('Delivery'),
           children: [
-            if (order.isMeetup) ...[
+            if (order.isFarmPickup) ...[
+              _Row(tr('Method'), tr('Pickup at the farm')),
+              // Copied onto the order when it was made; only its buyer and
+              // seller get it.
+              _Row(tr('Address'), order.pickupAddress ?? tr('No longer available')),
+              if ((order.pickupLandmark ?? '').isNotEmpty) _Row(tr('Landmark'), order.pickupLandmark!),
+              if (order.hasPickupPoint) ...[
+                const SizedBox(height: 8),
+                FarmPickupMap(point: LatLng(order.pickupLatitude!, order.pickupLongitude!)),
+              ],
+            ] else if (order.isMeetup) ...[
               _Row(tr('Center'), order.centerName ?? '—'),
               _Row(
                 tr('Address'),
@@ -287,7 +299,14 @@ class _OrderPageState extends State<OrderPage> {
                 _Row(tr('Tracking no.'), order.status == OrderStatus.pending ? '—' : tr('See chat')),
             ],
             if (order.shippedAt != null)
-              _Row(order.isMeetup ? tr('Dropped Off') : tr('Shipped'), formatDate(order.shippedAt)),
+              _Row(
+                order.isMeetup
+                    ? tr('Dropped Off')
+                    : order.isFarmPickup
+                        ? tr('Ready')
+                        : tr('Shipped'),
+                formatDate(order.shippedAt),
+              ),
             if (order.tripEstimate != null) ...[
               const SizedBox(height: 8),
               TripEstimateLine(estimate: order.tripEstimate, otherParty: isBuyer ? tr('the seller') : tr('the buyer')),
@@ -295,7 +314,11 @@ class _OrderPageState extends State<OrderPage> {
             if (order.handoverPhotos.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                order.isMeetup ? tr('Photos at Drop-off') : tr('Photos at Handover'),
+                order.isMeetup
+                    ? tr('Photos at Drop-off')
+                    : order.isFarmPickup
+                        ? tr('Photos When Ready')
+                        : tr('Photos at Handover'),
                 style: const TextStyle(color: AppColors.gray, fontSize: 12),
               ),
               const SizedBox(height: 6),
@@ -332,7 +355,11 @@ class _OrderPageState extends State<OrderPage> {
 
     if (order.canShip(userId)) {
       buttons.add(_Primary(
-        label: order.isMeetup ? tr('Mark as Dropped Off at Center') : tr('Hand Over to Courier'),
+        label: order.isMeetup
+            ? tr('Mark as Dropped Off at Center')
+            : order.isFarmPickup
+                ? tr('Mark as Ready for Pickup')
+                : tr('Hand Over to Courier'),
         onTap: busy ? null : () => _ship(order),
       ));
     } else if (order.canDeliver(userId)) {
@@ -349,9 +376,11 @@ class _OrderPageState extends State<OrderPage> {
     } else if (order.status == OrderStatus.pending) {
       buttons.add(_Hint(order.isBuyer(userId)
           ? tr('{sellerName} is preparing your order for {name}.', {'sellerName': order.sellerName, 'name': order.isMeetup ? tr('drop-off at {center}', {'center': order.centerName ?? tr('the center')}) : order.handoverLabel.toLowerCase()})
-          : tr('Once you drop it off or hand it to the courier, mark it here.')));
+          : order.isFarmPickup
+              ? tr('Once it is packed and ready at your farm, mark it here.')
+              : tr('Once you drop it off or hand it to the courier, mark it here.')));
     } else if (order.status == OrderStatus.inTransit) {
-      buttons.add(_Hint(order.isMeetup
+      buttons.add(_Hint(order.buyerCollects
           ? tr('Waiting for {buyerName} to pick it up and confirm.', {'buyerName': order.buyerName})
           : tr('Waiting for {buyerName} to confirm the order arrived.', {'buyerName': order.buyerName})));
     }

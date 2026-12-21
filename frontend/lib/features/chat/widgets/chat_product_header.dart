@@ -368,7 +368,7 @@ class _OfferControl extends StatelessWidget {
     final orderId = thread.orderId;
     if (orderId != null) {
       final orderStatus = thread.orderStatus ?? OrderStatus.pending;
-      final isPickup = thread.fulfillment?.isPickup ?? true;
+      final isPickup = thread.fulfillment?.buyerCollects ?? true;
       final statusLabel = switch (orderStatus) {
         OrderStatus.pending => tr('in progress'),
         OrderStatus.inTransit => isPickup ? tr('ready for pickup') : tr('out for delivery'),

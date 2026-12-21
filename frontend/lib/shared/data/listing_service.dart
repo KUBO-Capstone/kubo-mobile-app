@@ -24,6 +24,7 @@ class ListingSubmission {
     required this.isPreorder,
     required this.allowsMeetup,
     required this.allowsDelivery,
+    this.allowsFarmPickup = false,
     required this.images,
   });
 
@@ -39,6 +40,9 @@ class ListingSubmission {
   final bool isPreorder;
   final bool allowsMeetup;
   final bool allowsDelivery;
+
+  /// Pickup at the seller's farm; only on with a verified farm.
+  final bool allowsFarmPickup;
 
   /// Server paths or URLs from [ListingService.uploadImages], cover first.
   final List<String> images;
@@ -56,6 +60,7 @@ class ListingSubmission {
         'is_preorder': isPreorder,
         'allows_meetup': allowsMeetup,
         'allows_delivery': allowsDelivery,
+        'allows_farm_pickup': allowsFarmPickup,
         'images': images,
       };
 }

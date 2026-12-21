@@ -1,13 +1,23 @@
 import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { fromMediaColumn, toMediaColumn } from "#controllers/upload.controller";
-import { ProductModel } from "#models/product.model";
+import { farmPickupOpen, ProductModel } from "#models/product.model";
 
 // Mirrors the CHECK constraints on orders.order_status / delivery_method in
-// database/migrations. 'in transit' covers both methods: for a courier order
+// database/migrations. 'in transit' covers every method: for a courier order
 // the parcel is on its way, for a meetup order the produce has been dropped
-// at the bagsakan center and is waiting for the buyer.
+// at the bagsakan center and is waiting for the buyer, and for a farm order
+// it is ready for the buyer to collect at the seller's farm.
 export type OrderStatus = 'pending' | 'in transit' | 'delivered' | 'cancelled';
-export type DeliveryMethod = 'courier' | 'meetup';
+export type DeliveryMethod = 'courier' | 'meetup' | 'farm';
+
+// Where a farm pickup order is collected: the seller's verified farm, copied
+// onto the order when it is made (OrderModel.lockFarmPickup).
+export interface FarmPickup {
+    address: string;
+    landmark: string | null;
+    latitude: number;
+    longitude: number;
+}
 
 export interface OrderInput {
     negotiation_id: number;
@@ -21,6 +31,8 @@ export interface OrderInput {
     // The courier agreed in the offer; the seller adds the tracking number
     // when they hand the parcel over.
     courier_name?: string | null;
+    // Farm pickup only: the farm to copy onto the order.
+    pickup?: FarmPickup | null;
 }
 
 // One order is one accepted negotiation, so it always has exactly one
@@ -50,6 +62,14 @@ export interface Order {
     tracking_number: string | null;
     // Photos the seller took of the produce as they handed it over.
     handover_photos: string[];
+    // Farm pickup only: the farm as it was when the order was made. Orders
+    // only go to their buyer and seller, so this exact place is never shown
+    // to anyone else. Null on other orders, and once the seller deleted
+    // their account (anonymize_user).
+    pickup_address: string | null;
+    pickup_landmark: string | null;
+    pickup_latitude: number | null;
+    pickup_longitude: number | null;
     shipped_at: string | null;
     order_date: string;
     updated_at: string;
@@ -123,6 +143,10 @@ function mapOrder(row: Record<string, unknown>): Order {
         courier_name: str(row.courier_name),
         tracking_number: str(row.tracking_number),
         handover_photos: parseStrings(row.handover_photos).map(fromMediaColumn),
+        pickup_address: str(row.pickup_address),
+        pickup_landmark: str(row.pickup_landmark),
+        pickup_latitude: num(row.pickup_latitude),
+        pickup_longitude: num(row.pickup_longitude),
         shipped_at: str(row.shipped_at),
         order_date: String(row.order_date),
         updated_at: String(row.updated_at),
@@ -194,19 +218,26 @@ export const OrderModel = {
 
             // Locked too, so the listing cannot change under the order.
             const { rowCount: canHandOver } = await client.query(`
-                SELECT 1 FROM products
-                WHERE product_id = $1 AND status <> 'delisted'
-                  AND CASE WHEN $2 = 'meetup' THEN allows_meetup ELSE allows_delivery END
+                SELECT 1 FROM products p
+                WHERE p.product_id = $1 AND p.status <> 'delisted'
+                  AND CASE WHEN $2 = 'meetup' THEN p.allows_meetup
+                           WHEN $2 = 'farm' THEN ${farmPickupOpen('p')}
+                           ELSE p.allows_delivery END
                 FOR UPDATE
             `, [input.product_id, input.delivery_method]);
             if (!canHandOver) return undefined;
+            let pickup: FarmPickup | undefined;
+            if (input.delivery_method === 'farm') {
+                pickup = await OrderModel.lockFarmPickup(client, input.seller_id);
+                if (!pickup) return undefined;
+            }
 
             if (deal.reserved_quantity === null) {
                 if (!(await ProductModel.takeStock(client, input.product_id, input.quantity))) return undefined;
             } else {
                 await client.query(`UPDATE negotiations SET reserved_quantity = NULL WHERE negotiation_id = $1`, [input.negotiation_id]);
             }
-            return OrderModel.insert(client, input);
+            return OrderModel.insert(client, { ...input, pickup });
         });
         return orderId === undefined ? undefined : OrderModel.findById(orderId);
     },
@@ -224,6 +255,29 @@ export const OrderModel = {
         return rowCount === ids.length;
     },
 
+    // The seller's farm as a farm pickup order records it, locked (FOR SHARE,
+    // against UserModel.setFarmAddress) until the caller's transaction ends,
+    // so the order gets the farm that was verified, not one being moved.
+    // Undefined when the seller has no verified farm with a pin.
+    async lockFarmPickup(q: Queryable, sellerId: number): Promise<FarmPickup | undefined> {
+        const { rows: [farm] } = await q.query(`
+            SELECT a.street_details, a.barangay, a.city_municipality, a.province, a.landmark, a.latitude, a.longitude
+            FROM farmer_profiles fp
+            JOIN addresses a ON a.address_id = fp.address_id
+            WHERE fp.farmer_id = $1 AND fp.verification_status = 'verified'
+              AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL
+            FOR SHARE OF fp
+        `, [sellerId]);
+        if (!farm) return undefined;
+        const part = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+        return {
+            address: [farm.street_details, farm.barangay, farm.city_municipality, farm.province].map(part).filter(Boolean).join(', '),
+            landmark: part(farm.landmark) || null,
+            latitude: Number(farm.latitude),
+            longitude: Number(farm.longitude),
+        };
+    },
+
     // Writes the order and its single item inside the caller's transaction,
     // which has already dealt with the stock. Accepting an offer whose terms
     // include how the produce changes hands goes through here straight from
@@ -231,11 +285,14 @@ export const OrderModel = {
     async insert(q: Queryable, input: OrderInput): Promise<number> {
         // Totals are worked out in numeric, not JS floats, so 2.5 x 33.33 is 83.33.
         const { rows: [order] } = await q.query(`
-            INSERT INTO orders (negotiation_id, buyer_id, seller_id, drop_off_center_id, drop_off_location_name, total_amount, delivery_method, courier_name)
-            VALUES ($1, $2, $3, $4, (SELECT location_name FROM bagsakan_centers WHERE center_id = $4), $5::numeric * $6::numeric, $7, $8)
+            INSERT INTO orders (negotiation_id, buyer_id, seller_id, drop_off_center_id, drop_off_location_name, total_amount, delivery_method, courier_name,
+                                pickup_address, pickup_landmark, pickup_latitude, pickup_longitude)
+            VALUES ($1, $2, $3, $4, (SELECT location_name FROM bagsakan_centers WHERE center_id = $4), $5::numeric * $6::numeric, $7, $8,
+                    $9, $10, $11, $12)
             RETURNING order_id
         `, [input.negotiation_id, input.buyer_id, input.seller_id, input.drop_off_center_id,
-            input.quantity, input.negotiated_price, input.delivery_method, input.courier_name ?? null]);
+            input.quantity, input.negotiated_price, input.delivery_method, input.courier_name ?? null,
+            input.pickup?.address ?? null, input.pickup?.landmark ?? null, input.pickup?.latitude ?? null, input.pickup?.longitude ?? null]);
         // order_items keeps the name and unit as they were when ordered.
         await q.query(`
             INSERT INTO order_items (order_id, product_id, product_name, unit_measurement, quantity, negotiated_price)

@@ -272,6 +272,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       // The offer form only shows the deal methods the listing has.
       allowsMeetup: thread.allowsMeetup,
       allowsDelivery: thread.allowsDelivery,
+      farmPickupAvailable: thread.farmPickupAvailable,
     );
   }
 

@@ -21,8 +21,9 @@ void main() {
     expect(find.text('Please choose a category.'), findsOneWidget);
     expect(find.text('Please enter a listing title.'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Please choose a deal method'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Please enter a price.'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Please enter a price.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Please choose a deal method'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Please choose a deal method'), findsOneWidget);
   });
 

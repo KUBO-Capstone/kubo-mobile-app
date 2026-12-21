@@ -126,6 +126,16 @@ coordinates; everyone else, a pending or rejected farm included, is plotted
 at their town. Farmers add and move their farm in the app (Account Settings >
 Farm Location, `PUT /api/users/:id/farm-address`); a new or moved farm goes
 back to `pending`, and saving it unchanged keeps its status.
+
+A seller with a verified farm can also offer **pickup at the farm** on a
+listing (`products.allows_farm_pickup`, migration 019), as a third
+`delivery_method` (`'farm'`) beside bagsakan center pickup and courier
+delivery. It is never a listing's only method, and it is only offered while
+the farm is verified with a pin (`farm_pickup_available` on listings, offers
+and threads); the offer, accept and order paths check that again. Before a
+deal buyers see only the town. The order copies the farm's address, landmark
+and pin (`orders.pickup_*`) when it is made, and only the order's buyer and
+seller get it.
 Town points are looked up once from OpenStreetMap by
 `backend/src/services/geocoding.service.ts` and kept in `place_coordinates`.
 Only the town and province names are sent. The lookup runs in the background

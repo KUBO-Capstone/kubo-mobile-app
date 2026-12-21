@@ -31,7 +31,7 @@ class OrderStatusSteps extends StatelessWidget {
 
     final labels = [
       tr('In Progress'),
-      order.isMeetup ? tr('Ready for Pickup') : tr('Out for Delivery'),
+      order.buyerCollects ? tr('Ready for Pickup') : tr('Out for Delivery'),
       tr('Received'),
     ];
     final reached = switch (order.status) {

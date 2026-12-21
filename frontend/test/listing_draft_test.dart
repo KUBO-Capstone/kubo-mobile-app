@@ -83,7 +83,8 @@ void main() {
   test('submission matches the products API', () {
     final draft = _completeDraft()
       ..setPreorder(true)
-      ..harvestDate = DateTime(2026, 11, 8);
+      ..harvestDate = DateTime(2026, 11, 8)
+      ..allowsFarmPickup = true;
     expect(draft.toSubmission(['/uploads/products/a.jpg']).toJson(), {
       'crop_name': 'Lakatan banana',
       'category': 'fruit',
@@ -97,6 +98,7 @@ void main() {
       'is_preorder': true,
       'allows_meetup': false,
       'allows_delivery': true,
+      'allows_farm_pickup': true,
       'images': ['/uploads/products/a.jpg'],
     });
   });

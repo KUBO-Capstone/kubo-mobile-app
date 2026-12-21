@@ -46,11 +46,14 @@ const readId = (value: unknown): number | undefined => {
 const formatAmount = (value: number): string =>
     Number.isInteger(value) ? String(value) : value.toFixed(2);
 
-// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery"; empty for
-// an offer from before terms carried this.
+// "Pickup at Malolos Kubo Bagsakan Center" / "Lalamove delivery" / "Pickup
+// at the seller's farm"; empty for an offer from before terms carried this.
+// The farm's place stays off the thread: it is on the order, for its buyer
+// and seller only.
 const fulfillmentText = (negotiation: Pick<Negotiation, 'delivery_method' | 'center_name' | 'courier_name'>): string => {
     if (negotiation.delivery_method === 'meetup') return `Pickup at ${negotiation.center_name ?? 'a bagsakan center'}`;
     if (negotiation.delivery_method === 'courier') return `${negotiation.courier_name ?? 'Courier'} delivery`;
+    if (negotiation.delivery_method === 'farm') return "Pickup at the seller's farm";
     return '';
 };
 
@@ -121,8 +124,8 @@ const recordWithdrawal = async (result: Extract<WithdrawResult, { refused?: unde
 const recordOrderCreated = async (negotiation: Negotiation, actorId: number, orderId: number): Promise<void> => {
     const order = await OrderModel.findById(orderId);
     if (!order) return;
-    const handover = order.delivery_method === 'meetup'
-        ? `pickup at ${order.center_name ?? 'a bagsakan center'}`
+    const handover = order.delivery_method === 'meetup' ? `pickup at ${order.center_name ?? 'a bagsakan center'}`
+        : order.delivery_method === 'farm' ? "pickup at the seller's farm"
         : `${order.courier_name ?? 'courier'} delivery`;
     try {
         await sendChatMessage({
@@ -158,11 +161,16 @@ type Parsed<T> = { value: T; error?: undefined; status?: undefined } | { value?:
 // it against the listing and, for a buyer, against what the seller can do
 // on this listing (its own choices, or the profile's). A seller countering
 // may name any center or courier: it is their own reach they are deciding
-// about.
+// about. Farm pickup needs the listing to offer it and the seller's farm to
+// be verified, whoever names it.
 const readFulfillment = async (body: Record<string, unknown>, product: ProductListing, actorIsBuyer: boolean): Promise<Parsed<Fulfillment>> => {
     const method = body.delivery_method;
-    if (method !== 'meetup' && method !== 'courier') {
-        return { error: 'Choose pickup at a bagsakan center or courier delivery', status: 400 };
+    if (method !== 'meetup' && method !== 'courier' && method !== 'farm') {
+        return { error: 'Choose pickup at a bagsakan center, pickup at the farm, or courier delivery', status: 400 };
+    }
+    if (method === 'farm') {
+        if (!product.farm_pickup_available) return { error: 'This seller does not offer pickup at their farm for this listing', status: 400 };
+        return { value: { delivery_method: 'farm', drop_off_center_id: null, courier_name: null } };
     }
     if (method === 'meetup' && !product.allows_meetup) return { error: 'This seller does not offer bagsakan center pickup for this listing', status: 400 };
     if (method === 'courier' && !product.allows_delivery) return { error: 'This seller does not offer courier delivery for this listing', status: 400 };
@@ -440,7 +448,9 @@ export const respondToNegotiation = async (req: Request, res: Response): Promise
                 success: false,
                 message: negotiation.delivery_method === 'meetup'
                     ? 'Bagsakan center pickup is turned off on this listing. Counter with courier delivery instead.'
-                    : 'Courier delivery is turned off on this listing. Counter with bagsakan center pickup instead.',
+                    : negotiation.delivery_method === 'farm'
+                        ? 'Pickup at the farm is not available on this listing right now. Counter with bagsakan center pickup or courier delivery instead.'
+                        : 'Courier delivery is turned off on this listing. Counter with bagsakan center pickup instead.',
             });
             return;
         }

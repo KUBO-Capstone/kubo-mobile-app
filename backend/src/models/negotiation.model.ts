@@ -1,7 +1,7 @@
 import { isRowId, pool, Queryable, withTransaction } from "#database/pg";
 import { ConversationModel } from "#models/conversation.model";
-import { DeliveryMethod, OrderModel } from "#models/order.model";
-import { ProductModel } from "#models/product.model";
+import { DeliveryMethod, FarmPickup, OrderModel } from "#models/order.model";
+import { farmPickupOpen, ProductModel } from "#models/product.model";
 
 // Mirrors the CHECK constraint on negotiations.status in database/migrations.
 // The status also encodes whose turn it is: 'pending' means the buyer moved
@@ -19,7 +19,8 @@ export const DECLINE_REASONS = ['bagsakan_too_far', 'courier_unavailable', 'pric
 export type DeclineReason = typeof DECLINE_REASONS[number];
 
 // How the produce changes hands, agreed as part of the offer: at a bagsakan
-// center (drop_off_center_id) or through a courier (courier_name). Offers
+// center (drop_off_center_id), through a courier (courier_name), or at the
+// seller's farm ('farm', which needs neither). Offers
 // from before migration 006 carry none, and are ordered the old way.
 export interface Fulfillment {
     delivery_method: DeliveryMethod;
@@ -51,6 +52,9 @@ export interface Negotiation {
     product_status: string;
     allows_meetup: boolean;
     allows_delivery: boolean;
+    // Whether the listing can be picked up at the seller's farm right now
+    // (ProductListing.farm_pickup_available).
+    farm_pickup_available: boolean;
     accepted_by: number | null;
     // Stock this offer is holding off the listing: only for an accepted
     // offer from before migration 006 that has not been ordered yet. Offers
@@ -106,7 +110,8 @@ export type WithdrawResult =
 // Why an accept or a cancel wrote nothing.
 //   changed            - the offer is no longer what the caller checked
 //   unavailable        - the listing was removed or has less stock left than the offer
-//   method_unavailable - the seller turned the agreed delivery method off
+//   method_unavailable - the seller turned the agreed delivery method off, or
+//                        (farm pickup) their farm is no longer verified
 //   ordered            - the deal already has an order, which is cancelled instead
 //   account_closed     - the buyer or the seller has deleted their account
 export type DealRefusal = 'changed' | 'unavailable' | 'method_unavailable' | 'ordered' | 'account_closed';
@@ -118,6 +123,7 @@ const negotiationQuery = `
     SELECT n.*,
            p.crop_name, p.unit_measurement, p.base_price, p.status AS product_status,
            p.allows_meetup, p.allows_delivery,
+           ${farmPickupOpen('p')} AS farm_pickup_available,
            c.location_name AS center_name,
            (SELECT o.offer_id FROM negotiation_offers o
             WHERE o.negotiation_id = n.negotiation_id AND o.status = 'active') AS active_offer_id,
@@ -150,6 +156,7 @@ function mapNegotiation(row: Record<string, unknown>): Negotiation {
         product_status: String(row.product_status),
         allows_meetup: row.allows_meetup !== false,
         allows_delivery: row.allows_delivery !== false,
+        farm_pickup_available: row.farm_pickup_available === true,
         accepted_by: num(row.accepted_by),
         reserved_quantity: num(row.reserved_quantity),
         delivery_method: str(row.delivery_method) as DeliveryMethod | null,
@@ -466,13 +473,21 @@ export const NegotiationModel = {
             }
             if (method) {
                 // The listing row is locked here, and stays so through takeStock.
-                const { rows: [product] } = await client.query(
-                    `SELECT allows_meetup, allows_delivery FROM products WHERE product_id = $1 AND status <> 'delisted' FOR UPDATE`,
-                    [offer.product_id]);
+                const { rows: [product] } = await client.query(`
+                    SELECT p.allows_meetup, p.allows_delivery, ${farmPickupOpen('p')} AS farm_pickup
+                    FROM products p WHERE p.product_id = $1 AND p.status <> 'delisted' FOR UPDATE
+                `, [offer.product_id]);
                 if (!product) return { refused: 'unavailable' };
-                if (method === 'meetup' ? product.allows_meetup === false : product.allows_delivery === false) {
-                    return { refused: 'method_unavailable' };
-                }
+                const allowed = method === 'meetup' ? product.allows_meetup !== false
+                    : method === 'farm' ? product.farm_pickup === true
+                    : product.allows_delivery !== false;
+                if (!allowed) return { refused: 'method_unavailable' };
+            }
+            // A farm pickup order records the farm the offer was accepted for.
+            let pickup: FarmPickup | undefined;
+            if (method === 'farm') {
+                pickup = await OrderModel.lockFarmPickup(client, Number(offer.seller_id));
+                if (!pickup) return { refused: 'method_unavailable' };
             }
             if (!(await ProductModel.takeStock(client, Number(offer.product_id), Number(offer.offered_quantity)))) {
                 return { refused: 'unavailable' };
@@ -490,6 +505,7 @@ export const NegotiationModel = {
                     delivery_method: method,
                     drop_off_center_id: num(offer.drop_off_center_id),
                     courier_name: str(offer.courier_name),
+                    pickup,
                 });
             }
             // With an order, the order holds the stock; without one, the offer does.

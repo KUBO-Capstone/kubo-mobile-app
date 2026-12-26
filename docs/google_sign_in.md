@@ -19,6 +19,11 @@ Which account a Google sign-in opens (`backend/src/services/google-auth.service.
    is refused (409) and the user logs in with their password instead. It is
    also refused if the account is already linked to a *different* Google
    account.
+   Linking clears the account's password and signs it out on every other
+   device. Sign-up does not check that an email is the person's own, so
+   someone else could have made the account with this address and still know
+   its password. The owner can set a new one with **Forgot password**.
+   Later Google sign-ins change nothing.
 4. Otherwise, a new account is created. It has no password and no contact
    number or address; the user adds those in Edit Profile.
 
@@ -133,7 +138,7 @@ with the reason.
 |---|---|---|---|
 | 1 | New user | Google account with no Kubo account → Continue with Google → pick it | Spinner on the button; lands on the app shell. Profile shows the Google name and email. `users` row has `google_sub` set, `password_hash = ''`, `contact_number = ''` |
 | 2 | Returning user | Sign out → Continue with Google → same account | Same `user_id` as case 1. No new row |
-| 3 | Existing email user | Register with email + password using a Gmail address → sign out → Continue with Google with that Gmail account | Opens the **same** account (same `user_id`, listings intact). `google_sub` now set. Email + password login still works |
+| 3 | Existing email user | Register with email + password using a Gmail address → sign out → Continue with Google with that Gmail account | Opens the **same** account (same `user_id`, listings intact). `google_sub` now set, `password_hash = ''`. The old password is refused with "This account signs in with Google"; other devices are signed out |
 | 4 | Linked to another Google account | In SQL, set case 3's `google_sub` to `'other'` → Continue with Google | Message: "already linked to a different Google account". Stays on login |
 | 5 | Cancel | Continue with Google → back out of the picker (back button, or swipe down on iOS) | No message, back on login, button tappable again |
 | 6 | Double tap | Tap the Google button twice quickly | One picker; the button is disabled with a spinner until it finishes |

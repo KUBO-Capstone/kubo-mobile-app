@@ -161,10 +161,11 @@ Two tables, for two different things:
 
 ## Legacy SQLite files
 
-`backend/src/config/database.ts` and `backend/src/database/db.sqlite` are the
-old SQLite setup. The server no longer uses them. Only two one-off scripts
-still read the SQLite file: `migrate:uploads` (local photos to S3) and
-`migrate:messages` (old chat messages to DynamoDB).
+`backend/src/config/database.ts` is the old SQLite setup. The server no longer
+uses it. Its data file, `backend/src/database/db.sqlite`, held only test data
+and was removed from the repo in December 2026. The two one-off scripts that
+read it, `migrate:uploads` (local photos to S3) and `migrate:messages` (old
+chat messages to DynamoDB), have nothing left to copy.
 
 ## AWS RDS (previous setup, not in use)
 

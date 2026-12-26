@@ -5,7 +5,7 @@ import { FollowDirection, FollowModel } from "#models/follow.model";
 import { OrderModel } from "#models/order.model";
 import { deleteStoredImage } from "#controllers/upload.controller";
 import { signToken } from "#utils/token";
-import { authUserId } from "#middleware/auth.middleware";
+import { authUserId, refuseSession } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
 import { passwordPolicyError } from "#utils/password-policy";
 import { normalizePhMobileNumber } from "#utils/ph-mobile-number";
@@ -280,9 +280,9 @@ export const changePassword = async (req: Request<{ id: string }>, res: Response
     // Signs the account out everywhere: whoever else holds a token (a lost
     // phone, a stolen session) is out from their next request, and live
     // chat connections close now. This device carries on with the new token.
-    const tokenVersion = await UserModel.updatePassword(userId, newPassword);
+    const tokenVersion = await UserModel.updatePassword(userId, newPassword, res.locals.tokenVersion as number);
     if (tokenVersion === undefined) {
-        res.status(404).json({ success: false, message: 'User not found' });
+        refuseSession(res);
         return;
     }
     disconnectUser(userId);
@@ -486,7 +486,7 @@ export const updateUserAddress = async (req: Request<{ id: string }>, res: Respo
         return;
     }
     queuePlaceLookups();
-    res.json({ success: true, data: await UserModel.findProfile(userId) });
+    res.json({ success: true, data: visibleProfile(await UserModel.findProfile(userId), userId) });
 };
 
 export const choosePreferredAddress = async (req: Request<{ id: string }>, res: Response) => {
@@ -501,5 +501,5 @@ export const choosePreferredAddress = async (req: Request<{ id: string }>, res: 
         return;
     }
     queuePlaceLookups();
-    res.json({ success: true, data: await UserModel.findProfile(userId) });
+    res.json({ success: true, data: visibleProfile(await UserModel.findProfile(userId), userId) });
 };

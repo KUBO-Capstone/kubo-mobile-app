@@ -306,13 +306,18 @@ export const UserModel = {
 
         findByEmail: (email: string): Promise<User | undefined> => UserModel.findByEmail(email),
 
-        linkGoogleSub: async (userId: number, sub: string): Promise<boolean> => {
+        // Also clears the password and raises token_version: whoever made the
+        // account never proved the email was theirs (resolveGoogleUser).
+        linkGoogleSub: async (userId: number, sub: string): Promise<User | undefined> => {
             try {
-                const { rowCount } = await pool.query(
-                    'UPDATE users SET google_sub = $2 WHERE user_id = $1 AND google_sub IS NULL AND deleted_at IS NULL', [userId, sub]);
-                return (rowCount ?? 0) > 0;
+                const { rows } = await pool.query(`
+                    UPDATE users SET google_sub = $2, password_hash = '', token_version = token_version + 1
+                    WHERE user_id = $1 AND google_sub IS NULL AND deleted_at IS NULL
+                    RETURNING *
+                `, [userId, sub]);
+                return rows[0] ? mapUser(rows[0]) : undefined;
             } catch (error) {
-                if (isUniqueViolation(error, 'uq_users_google_sub')) return false;
+                if (isUniqueViolation(error, 'uq_users_google_sub')) return undefined;
                 throw error;
             }
         },
@@ -387,15 +392,17 @@ export const UserModel = {
 
     // Also raises token_version, which signs the account out on every
     // device (services/session.service.ts). Returns the new version, for the
-    // token of the device that made the change; undefined if there is no
-    // such account.
-    updatePassword: async (userId: number, password: string): Promise<number | undefined> => {
+    // token of the device that made the change. Only while the session that
+    // asked, at `tokenVersion`, is still good: undefined, with nothing
+    // changed, once the account was signed out (another password change, a
+    // first Google sign-in) or deleted meanwhile.
+    updatePassword: async (userId: number, password: string, tokenVersion: number): Promise<number | undefined> => {
         const passwordHash = await hashPassword(password);
         const { rows } = await pool.query<{ token_version: number }>(`
             UPDATE users SET password_hash = $1, token_version = token_version + 1
-            WHERE user_id = $2 AND deleted_at IS NULL
+            WHERE user_id = $2 AND token_version = $3 AND deleted_at IS NULL
             RETURNING token_version
-        `, [passwordHash, userId]);
+        `, [passwordHash, userId, tokenVersion]);
         return rows[0]?.token_version;
     },
 

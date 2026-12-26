@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/app.dart';
 import 'package:frontend/core/utils/password_policy.dart';
+import 'package:frontend/features/guide/data/guide_lessons.dart';
 import 'package:frontend/features/listing/models/listing_draft.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/notification/providers/notification_provider.dart';
@@ -62,14 +63,13 @@ Iterable<String> get _textsInLists => [
       for (final title in ['New Message', 'New Offer', 'Offer Update', 'Order Update', 'Delivered', 'New Review']) title,
     ];
 
-/// The guide's steps are private to its file, so they are read from it.
-Iterable<String> get _guideTexts sync* {
-  final code = File('lib/features/guide/screens/guide_page.dart').readAsStringSync();
-  for (final step in RegExp(r"_Step\(\s*Icons\.\w+,\s*'([^']+)',\s*'([^']+)',").allMatches(code)) {
-    yield step[1]!;
-    yield step[2]!;
-  }
-}
+/// The guide's lessons reach `tr` through their fields.
+Iterable<String> get _guideTexts => [
+      for (final group in guideGroups) ...[
+        group.title,
+        for (final lesson in group.lessons) ...[lesson.title, ...lesson.steps, lesson.tip, lesson.screenLabel],
+      ],
+    ];
 
 List<String> _placeholders(String text) => [for (final m in RegExp(r'\{(\w+)\}').allMatches(text)) m[1]!]..sort();
 
@@ -83,7 +83,6 @@ void main() {
     });
 
     test('in lists, enums and the guide', () {
-      expect(_guideTexts, hasLength(16));
       expect([..._textsInLists, ..._guideTexts].where((text) => !filipino.containsKey(text)), isEmpty);
     });
 
@@ -111,6 +110,12 @@ void main() {
         }
       }
     });
+  });
+
+  test('the guide marks the same number of words in bold in Filipino', () {
+    for (final text in _guideTexts) {
+      expect('**'.allMatches(filipino[text]!).length, '**'.allMatches(text).length, reason: text);
+    }
   });
 
   group('what the server wrote', () {

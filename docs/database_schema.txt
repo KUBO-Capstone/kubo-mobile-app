@@ -84,7 +84,7 @@ users
   password_hash         text          NN   '' for a Google-only account (cannot log in with a password)
   google_sub            text          null unique when set; the Google account id. Never sent by the API.
   token_version         integer       NN   =0  raised to sign out every device (password change); tokens carry it. Never sent by the API. (013)
-  contact_number        varchar(15)   NN   '' for a Google account that has not filled it in yet
+  contact_number        varchar(15)   NN   '' for a Google account that has not filled it in yet; new ones are saved as +639171234567, older rows may be as typed (09171234567)
   location              varchar(80)   null typed location shown on the profile
   business_name         varchar(80)   null
   business_type         varchar(40)   null

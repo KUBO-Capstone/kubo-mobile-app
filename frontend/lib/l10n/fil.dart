@@ -375,18 +375,15 @@ const Map<String, String> filipino = <String, String>{
 
   // guide/screens/guide_page.dart
   'Skip': 'Laktawan',
-  'Welcome to Kubo': 'Maligayang pagdating sa Kubo',
-  'Farmers and buyers deal directly here. See how it works in four short steps.':
-      'Direktang nag-uusap dito ang mga magsasaka at buyer. Alamin kung paano sa apat na maikling hakbang.',
-  'I want to sell': 'Gusto kong magbenta',
-  'For farmers and growers': 'Para sa mga magsasaka at nagtatanim',
-  'I want to buy': 'Gusto kong bumili',
-  'For homes, stores and restaurants': 'Para sa mga bahay, tindahan at kainan',
+  'From first photo to last kilo.': 'Mula unang larawan hanggang huling kilo.',
+  'How to use Kubo, in {count} short lessons for sellers and buyers. Go in order, or jump to the one you need.':
+      'Paano gamitin ang Kubo, sa {count} maikling aralin para sa mga seller at buyer. Sundan nang sunod-sunod, o pumunta sa kailangan mo.',
+  'The pictures show sample people, listings and prices. Maps © OpenStreetMap contributors.':
+      'Halimbawa lang ang mga tao, listing at presyo sa mga larawan. Mga mapa © OpenStreetMap contributors.',
+  '{group}, lesson {number} of {count}': '{group}, aralin {number} ng {count}',
+  'Previous lesson': 'Nakaraang aralin',
+  'Next Lesson': 'Susunod na Aralin',
   'Start Using Kubo': 'Simulan ang Kubo',
-  'Next': 'Susunod',
-  'See how buying works': 'Tingnan kung paano bumili',
-  'See how selling works': 'Tingnan kung paano magbenta',
-  'Step {number} of {count}': 'Hakbang {number} ng {count}',
 
   // legal/screens/legal_document_page.dart
   'Terms of Service': 'Terms of Service',
@@ -746,8 +743,8 @@ const Map<String, String> filipino = <String, String>{
       'Hindi nagtagumpay ang Google sign-in. Tingnan ang koneksyon mo at subukan ulit.',
 
   // login/widgets/kubo_hero_image.dart
-  'Add the Kubo illustration to\nassets/images/kubo_house.jpg':
-      'Idagdag ang larawan ng Kubo sa\nassets/images/kubo_house.jpg',
+  'Add the Kubo illustration to\nassets/images/bahay-kubo.webp':
+      'Idagdag ang larawan ng Kubo sa\nassets/images/bahay-kubo.webp',
 
   // login/widgets/log_out_flow.dart
   'Log out?': 'Mag-log out?',
@@ -1007,10 +1004,8 @@ const Map<String, String> filipino = <String, String>{
   'First name is required.': 'Kailangan ang pangalan.',
   'Last name is required.': 'Kailangan ang apelyido.',
   'Contact number is required.': 'Kailangan ang contact number.',
-  'Use numbers only, e.g. 0917 123 4567.': 'Numero lang ang gamitin, hal. 0917 123 4567.',
-  'This number looks too short.': 'Parang kulang ang numerong ito.',
-  'Contact number must be 15 characters or fewer.':
-      'Hanggang 15 character lang ang contact number.',
+  'Enter a 10-digit mobile number that starts with 9, e.g. 9171234567.':
+      'Maglagay ng 10-digit na mobile number na nagsisimula sa 9, hal. 9171234567.',
   'Bio must be 500 characters or fewer.': 'Hanggang 500 character lang ang bio.',
   'Location must be 80 characters or fewer.': 'Hanggang 80 character lang ang lokasyon.',
   'Business name must be 80 characters or fewer.':
@@ -1687,31 +1682,125 @@ const Map<String, String> filipino = <String, String>{
   'A number (0-9)': 'Isang numero (0-9)',
   'A special character (e.g. ! @ # \$)': 'Isang espesyal na character (hal. ! @ # \$)',
 
-  // The first-time guide
+  // Help and Guide: the lessons (guide/data/guide_lessons.dart). A button has
+  // its Filipino name first and the English one in brackets, because the
+  // pictures show the app in English.
+  'Getting started': 'Pagsisimula',
+  'Complete your profile': 'Kumpletuhin ang profile mo',
+  'Open **Profile**, tap the gear for **Account Settings**, then tap your name.':
+      'Buksan ang **Profile**, i-tap ang gear para sa **Account Settings**, saka i-tap ang pangalan mo.',
+  'Check that your contact number and address are filled in. You need both before you can list or make an offer.':
+      'Tiyaking may laman ang contact number at address mo. Kailangan ang dalawang ito bago ka makapag-list o makapag-alok.',
+  'Add a photo and a short bio, so people know who they are dealing with.':
+      'Maglagay ng larawan at maikling bio, para makilala ka ng mga makakatransaksyon mo.',
+  'Your number stays hidden from other people unless you turn on Show Contact Number.':
+      'Nakatago sa iba ang number mo maliban kung i-on mo ang Ipakita ang Contact Number (Show Contact Number).',
+  'Edit profile screen': 'Screen ng pag-edit ng profile',
   'List your harvest': 'I-list ang ani mo',
-  'Tap the + at the bottom of the screen. Add clear photos, your price and how much you have. Your profile needs a contact number and address first.':
-      'I-tap ang + sa ibaba ng screen. Magdagdag ng malinaw na larawan, presyo mo at kung gaano karami. Kailangan muna ng contact number at address sa profile mo.',
+  'Tap the **+** at the bottom of the screen.': 'I-tap ang **+** sa ibaba ng screen.',
+  'Add clear photos. You can add up to 10, and the first one is the cover.':
+      'Magdagdag ng malinaw na larawan. Hanggang 10 ang puwede, at ang una ang magiging cover.',
+  'Choose the category, quality and farming method, and give it a title.':
+      'Piliin ang kategorya, kalidad at paraan ng pagsasaka, at lagyan ng pamagat.',
+  'Set your price, the unit and how much you have.':
+      'Ilagay ang presyo, ang unit at kung gaano karami ang mayroon ka.',
+  'Pick how you can hand it over, then tap **List It!**':
+      'Piliin kung paano mo ito maiaabot, saka i-tap ang **I-post na!** (List It!)',
+  'Not harvested yet? Turn on Pre-order and set the date you expect to harvest.':
+      'Hindi pa naaani? I-on ang Pre-order at ilagay ang inaasahang petsa ng ani.',
+  'Sell your produce form': 'Form ng pagbebenta',
   'Check the market price': 'Tingnan ang presyo sa merkado',
-  'The Market tab shows the average price of each crop in the country and in your region, so you know what to ask.':
-      'Makikita sa Merkado ang average na presyo ng bawat produkto sa buong bansa at sa rehiyon mo, para alam mo kung magkano ang hihingin.',
-  'Answer offers': 'Sagutin ang mga alok',
-  'Buyers send you their price and quantity in the chat. Accept, decline, or counter with your own price.':
-      'Ipapadala ng mga buyer sa chat ang presyo at dami nila. Tanggapin, tanggihan, o mag-counter gamit ang presyo mo.',
-  'Hand it over': 'Iabot ang produkto',
-  'Drop the produce off at the bagsakan center, or give it to the courier you agreed on. Then mark it on the order. The buyer pays you directly.':
-      'Dalhin ang produkto sa bagsakan center, o ibigay sa napagkasunduang courier. Saka markahan sa order. Direkta sa iyo magbabayad ang buyer.',
-  'Find fresh produce': 'Maghanap ng sariwang produkto',
-  'Browse Home, or search for a crop, a town or a seller. Map View shows what is near you.':
-      'Tumingin sa Home, o maghanap ng produkto, bayan o seller. Makikita sa Mapa kung ano ang malapit sa iyo.',
+  'Open the **Market** tab and search for your crop.':
+      'Buksan ang **Merkado** (Market) at hanapin ang ani mo.',
+  'Tap it to see the national average, and the average in each region.':
+      'I-tap ito para makita ang karaniwang presyo sa buong bansa at sa bawat rehiyon.',
+  'Tap **Map** to look at the prices by place.':
+      'I-tap ang **Mapa** (Map) para makita ang presyo bawat lugar.',
+  'When you make a listing, the form also shows the market average. Tap Use to fill it in as your price.':
+      'Kapag gumagawa ka ng listing, ipinapakita rin ng form ang karaniwang presyo sa merkado. I-tap ang Gamitin (Use) para ito ang maging presyo mo.',
+  'Tomato prices by region': 'Presyo ng kamatis bawat rehiyon',
+  'Answer an offer': 'Sumagot sa alok',
+  'Open **Messages** at the top of Home and choose the chat.':
+      'Buksan ang **Mga Mensahe** (Messages) sa itaas ng Home at piliin ang chat.',
+  'Read the offer: the price, the quantity and how it will be handed over.':
+      'Basahin ang alok: ang presyo, ang dami at kung paano ito iaabot.',
+  'Tap **Accept**, or **Counter / Edit** to send back your own terms.':
+      'I-tap ang **Tanggapin** (Accept), o ang **Counter / Baguhin** (Counter / Edit) para ipadala ang gusto mong kasunduan.',
+  'If it does not work for you, tap **Decline** and pick a reason.':
+      'Kung hindi ito bagay sa iyo, i-tap ang **Tanggihan** (Decline) at pumili ng dahilan.',
+  'Accepting is final, and the order starts right away.':
+      'Pinal na kapag tinanggap, at magsisimula agad ang order.',
+  'Chat with an offer on the table': 'Chat na may nakahaing alok',
+  'Hand it over': 'Iabot ang ani',
+  'Open the order from the chat, or from the Orders tab in your profile.':
+      'Buksan ang order mula sa chat, o sa Mga Order (Orders) sa profile mo.',
+  '**Bagsakan:** leave the produce at the center, then tap Mark as Dropped Off.':
+      '**Bagsakan:** iwan ang produkto sa center, saka i-tap ang Markahang Nadala sa Center (Mark as Dropped Off).',
+  '**Courier:** choose the courier, add the tracking number, then tap Mark as Shipped.':
+      '**Courier:** piliin ang courier, ilagay ang tracking number, saka i-tap ang Markahang Naipadala (Mark as Shipped).',
+  '**At your farm:** pack it, then tap Mark as Ready for Pickup.':
+      '**Sa sakahan mo:** ibalot ito, saka i-tap ang Markahang Handa nang Kunin (Mark as Ready for Pickup).',
+  'Add photos of how you packed it. The buyer sees them on the order.':
+      'Magdagdag ng larawan ng pagkakabalot mo. Makikita ito ng buyer sa order.',
+  'Drop off at the center screen': 'Screen ng pagdadala sa center',
+  'Put your farm on the map': 'Ilagay sa mapa ang sakahan mo',
+  'In **Account Settings**, tap **Farm Location**.':
+      'Sa **Account Settings**, i-tap ang **Lokasyon ng Sakahan** (Farm Location).',
+  'Fill in the address, then move the map until the pin sits on your farm.':
+      'Ilagay ang address, saka igalaw ang mapa hanggang tumapat ang pin sa sakahan mo.',
+  'Tap **Save**. Kubo checks each farm before its pin shows on the map.':
+      'I-tap ang **I-save** (Save). Sinusuri ng Kubo ang bawat sakahan bago lumabas ang pin nito sa mapa.',
+  'Once your farm is verified, you can also offer Pickup at the Farm.':
+      'Kapag na-verify na ang sakahan mo, puwede mo na ring ialok ang Kukunin sa Sakahan (Pickup at the Farm).',
+  'Farm location screen with a pin on the map': 'Screen ng lokasyon ng sakahan na may pin sa mapa',
+  'Buying': 'Pagbili',
+  'Find produce near you': 'Maghanap ng ani malapit sa iyo',
+  'Browse **Home**, and tap a region to narrow it down.':
+      'Tumingin sa **Home**, at i-tap ang rehiyon para paliitin ang hanap.',
+  'Tap **Map View** to see what is close to you.':
+      'I-tap ang **Mapa** (Map View) para makita ang malapit sa iyo.',
+  'Know what you want? **Search** for a crop, a town or a seller.':
+      'Alam mo na ang gusto mo? Gamitin ang **Maghanap** (Search) para sa ani, bayan o seller.',
+  'Tap the heart to save a listing for later.':
+      'I-tap ang puso para i-save ang listing at balikan ito.',
+  'Open a listing to see how its price compares with the market average.':
+      'Buksan ang isang listing para makita kung mas mataas o mas mababa ang presyo nito sa karaniwan sa merkado.',
+  'Map view of listings': 'Mga listing sa mapa',
   'Make an offer': 'Mag-alok',
-  'Open a listing and tap Make Offer. Set your price, how much you want, and pickup or delivery.':
-      'Buksan ang isang listing at i-tap ang Mag-alok. Ilagay ang presyo mo, kung gaano karami, at kung pickup o delivery.',
-  'Talk to the farmer': 'Kausapin ang magsasaka',
-  'Ask about the produce in the chat. The farmer can accept your offer or send one back.':
-      'Magtanong tungkol sa produkto sa chat. Puwedeng tanggapin ng magsasaka ang alok mo o mag-counter.',
+  'Open a listing and tap **Make Offer**.':
+      'Buksan ang isang listing at i-tap ang **Mag-alok** (Make Offer).',
+  'Enter your price and how much you want.':
+      'Ilagay ang presyo mo at kung gaano karami ang gusto mo.',
+  'Choose pickup at a bagsakan center, courier delivery, or pickup at the farm if it is offered.':
+      'Piliin kung kukunin sa bagsakan center, ipapadala sa courier, o kukunin sa sakahan kung iniaalok ito.',
+  'Tap **Make Offer** to send it. The farmer can accept, or send one back.':
+      'I-tap ang **Mag-alok** (Make Offer) para ipadala. Puwede itong tanggapin ng magsasaka, o magpadala siya ng counter-offer.',
+  'Want to ask something first? Tap Message on the listing.':
+      'May gusto ka munang itanong? I-tap ang Mag-message (Message) sa listing.',
+  'Offer form with a price, quantity and pickup center':
+      'Form ng alok na may presyo, dami at center na pagkukunan',
   'Get your order': 'Kunin ang order mo',
-  'Pay the farmer directly at handover. Once you have the produce, tap Order Received, then leave a review.':
-      'Direktang magbayad sa magsasaka pagkaabot. Kapag hawak mo na ang produkto, i-tap ang Natanggap Ko Na, saka mag-iwan ng review.',
+  'Once the farmer accepts, follow the order from the chat or your profile.':
+      'Kapag tinanggap na ng magsasaka, subaybayan ang order sa chat o sa profile mo.',
+  'When it is ready, collect it or wait for the courier.':
+      'Kapag handa na, kunin ito o hintayin ang courier.',
+  'Pay the farmer directly. Kubo does not take payments.':
+      'Direktang magbayad sa magsasaka. Hindi tumatanggap ng bayad ang Kubo.',
+  'Check the produce, then tap **Order Received**.':
+      'Tingnan ang produkto, saka i-tap ang **Natanggap Ko Na** (Order Received).',
+  'Tap Order Received only when the produce is in your hands. It closes the deal and cannot be undone.':
+      'I-tap lang ang Natanggap Ko Na kapag hawak mo na ang produkto. Isasara nito ang kasunduan at hindi na ito maibabalik.',
+  'Order ready for pickup at a bagsakan center': 'Order na handa nang kunin sa bagsakan center',
+  'Leave a review': 'Mag-iwan ng review',
+  'After you receive the order, tap **Write a Review**.':
+      'Kapag natanggap mo na ang order, i-tap ang **Sumulat ng Review** (Write a Review).',
+  'Choose the stars, and tap what went well.':
+      'Piliin ang mga bituin, at i-tap ang mga naging maayos.',
+  'Add a few words or photos, then tap **Submit Review**.':
+      'Magdagdag ng ilang salita o larawan, saka i-tap ang **Ipadala ang Review** (Submit Review).',
+  'The farmer can review you too. Good reviews help both of you with the next deal.':
+      'Puwede ka ring i-review ng magsasaka. Makakatulong sa inyong dalawa ang magagandang review sa susunod na kasunduan.',
+  'Rate your deal screen': 'Screen ng pag-rate sa kasunduan',
 
   // Default texts of shared widgets
   'What you changed on this screen has not been saved.':
@@ -1792,6 +1881,8 @@ const Map<String, String> serverFilipino = <String, String>{
       'Mali ang password. Subukan ulit, o i-tap ang Nakalimutan ang password.',
   'All account and address fields are required':
       'Kailangan ang lahat ng detalye ng account at address',
+  'Contact number must be a 10-digit mobile number after +63':
+      'Dapat 10-digit na mobile number pagkatapos ng +63 ang contact number',
   'Account fields exceed their allowed length': 'Masyadong mahaba ang ilang detalye ng account',
   'An account with this email already exists': 'May account na gamit ang email na ito',
   'An account with this email already exists. Log in with your email and password.':

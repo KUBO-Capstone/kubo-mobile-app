@@ -14,6 +14,12 @@ import 'google_auth.dart';
 
 export 'google_auth.dart' show GoogleSignInCancelled;
 
+/// The sign-up form was fine, and a code is on its way to the email in it.
+/// Sending the form again with that code makes the account.
+class EmailCodeRequired implements Exception {
+  const EmailCodeRequired();
+}
+
 /// Another sign-in finished first while this one was under way, and its
 /// session is the one kept. Nothing to show: that sign-in has already moved
 /// the app on.
@@ -251,22 +257,31 @@ class AuthService {
     // The form's "I agree to the Terms of Service and Privacy Policy" box;
     // the server refuses to create an account without it.
     bool acceptedTerms = false,
+    // The code emailed to [email]. Empty asks for one when the server wants
+    // it: that throws [EmailCodeRequired], and no account is made yet.
+    String emailCode = '',
   }) {
     // Same rule as the sign-ins below. If another sign-in finished first,
     // the new account still exists and can be logged into later; it just
     // does not replace the session that won.
-    return _signIn(() => _post('/auth/register', {
-      'first_name': firstName,
-      'last_name': lastName,
-      'email': email,
-      'password': password,
-      'contact_number': contactNumber,
-      'region': region,
-      'province': province,
-      'city_municipality': cityMunicipality,
-      'zip_code': zipCode,
-      'accepted_terms': acceptedTerms,
-    }));
+    return _signIn(() async {
+      final response = await _post('/auth/register', {
+        'first_name': firstName,
+        'last_name': lastName,
+        'email': email,
+        'password': password,
+        'contact_number': contactNumber,
+        'region': region,
+        'province': province,
+        'city_municipality': cityMunicipality,
+        'zip_code': zipCode,
+        'accepted_terms': acceptedTerms,
+        'email_code': emailCode,
+        'language': AppLanguageController.instance.value.code,
+      });
+      if (_errorCode(response) == 'email_code_required') throw const EmailCodeRequired();
+      return response;
+    });
   }
 
   Future<Map<String, dynamic>> login({
@@ -322,19 +337,20 @@ class AuthService {
     return _signIn(() async {
       final idToken = await GoogleAuth.signInForIdToken();
       final response = await _post('/auth/google', {'id_token': idToken});
-      if (!_needsTermsForNewAccount(response)) return response;
+      if (_errorCode(response) != 'terms_required') return response;
       if (!await confirmNewAccount()) throw const GoogleSignInCancelled();
       return _post('/auth/google', {'id_token': idToken, 'accepted_terms': true});
     });
   }
 
-  static bool _needsTermsForNewAccount(http.Response response) {
-    if (response.statusCode != 403) return false;
+  /// What a refused sign-up still needs, when the server names it.
+  static String? _errorCode(http.Response response) {
+    if (response.statusCode != 403) return null;
     try {
       final body = jsonDecode(response.body);
-      return body is Map && body['code'] == 'terms_required';
+      return body is Map ? body['code'] as String? : null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 

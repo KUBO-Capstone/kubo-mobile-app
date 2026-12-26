@@ -102,11 +102,14 @@ export const loginAccountLimiter = limiter(TOO_MANY_LOGINS, {
 /**
  * Account creation from one IP. Each sign-up costs a password hash and
  * database rows. A whole class on one Wi-Fi signing up together needs this
- * raised (RATE_LIMIT_REGISTER_PER_IP).
+ * raised (RATE_LIMIT_REGISTER_PER_IP). Only accounts made count: one sign-up
+ * is several requests when its email needs a code, and those before the last
+ * cost little and have limits of their own (signupCodeAllowed).
  */
 export const registerLimiter = limiter('Too many accounts created from this network. Please try again later.', {
     windowMs: 60 * MINUTE,
     limit: configured('REGISTER_PER_IP', 30),
+    skipFailedRequests: true,
     keyGenerator: clientIp,
 });
 
@@ -250,4 +253,29 @@ export function sendEmailTaken(req: Request, res: Response): void {
         return;
     }
     res.status(409).json({ success: false, message: "An account with this email already exists" });
+}
+
+const signupCodesPerEmail = new WindowCounter(60 * MINUTE);
+const signupCodesPerIp = new WindowCounter(60 * MINUTE);
+
+/**
+ * Whether another sign-up code may be emailed; answers with a 429 when not.
+ * Per address, so nobody's inbox can be flooded and each gets few guesses;
+ * per IP, so one network cannot use up the day's emails. Counted in the
+ * controller, once the rest of the form is known to be fine.
+ */
+export function signupCodeAllowed(req: Request, res: Response, email: string): boolean {
+    const ip = clientIp(req);
+    for (const [counter, key, limit] of [
+        [signupCodesPerEmail, email, configured('SIGNUP_CODES_PER_EMAIL', 3)],
+        [signupCodesPerIp, ip, configured('SIGNUP_CODES_PER_IP', 40)],
+    ] as const) {
+        if (counter.count(key) < limit) continue;
+        res.set('Retry-After', String(counter.secondsLeft(key)));
+        res.status(429).json({ success: false, message: 'Too many codes were sent. Please try again in an hour, or continue with Google.' });
+        return false;
+    }
+    signupCodesPerEmail.hit(email);
+    signupCodesPerIp.hit(ip);
+    return true;
 }

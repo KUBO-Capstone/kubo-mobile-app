@@ -15,6 +15,7 @@ import 'package:frontend/features/listing/screens/listing_page.dart';
 import 'package:frontend/features/login/screens/create_account_page.dart';
 import 'package:frontend/features/login/screens/email_login_page.dart';
 import 'package:frontend/features/login/screens/forgot_password_page.dart';
+import 'package:frontend/features/login/screens/verify_email_page.dart';
 import 'package:frontend/features/login/screens/get_started_page.dart';
 import 'package:frontend/features/login/screens/login_page.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
@@ -367,6 +368,7 @@ final _screens = <(String, Widget Function(), _Act?)>[
   ('explore menu', () => const AppShell(), (t) => _tap(t, find.byTooltip(tr('Menu')))),
   ('create account', () => const CreateAccountPage(), null),
   ('get started', () => const GetStartedPage(), null),
+  ('verify email', () => VerifyEmailPage(email: 'maria.concepcion@example.com', signUp: (_) async {}), null),
   ('home', () => const AppShell(), null),
   ('home, long place name', () => const ExplorePage(initialLocationLabel: 'San Jose del Monte City'), null),
   ('results, long place name', () => const SearchResultsPage(query: 'sitaw', initialLocationLabel: 'San Jose del Monte City'), null),

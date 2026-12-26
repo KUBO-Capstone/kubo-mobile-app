@@ -21,6 +21,7 @@ const MAX_MESSAGE = 200;
 
 let sentry: typeof Sentry | undefined;
 let lastReported = new Map<string, number>();
+let undelivered = 0;
 
 /**
  * An error message without what people typed or who they are. Libraries quote
@@ -112,6 +113,13 @@ export function startErrorReports(options: Partial<Sentry.NodeOptions> = {}): bo
     }
     sentry = library;
     lastReported = new Map();
+    undelivered = 0;
+    // Sentry's flush() says yes even when a report was refused or never left.
+    client.on('afterSendEvent', (_event, { statusCode }) => {
+        if (statusCode !== undefined && statusCode >= 200 && statusCode < 300) return;
+        undelivered++;
+        console.error(`Sentry did not take an error report (${statusCode ?? 'no answer'}).`);
+    });
     // Also gets promises nobody caught, which end the process as well.
     let ending = false;
     process.on('uncaughtException', (error) => {
@@ -151,7 +159,12 @@ export function reportError(where: string, error: unknown, request?: { req: Requ
     }
 }
 
-/** Waits up to two seconds for reports still on their way, before the process ends. */
-export async function sendPendingReports(): Promise<void> {
-    await sentry?.flush(2000).catch(() => false);
+/**
+ * Waits up to two seconds for reports still on their way, before the process
+ * ends. Returns whether Sentry took every report made since they were turned on.
+ */
+export async function sendPendingReports(): Promise<boolean> {
+    if (!sentry) return true;
+    const finished = await sentry.flush(2000).catch(() => false);
+    return finished && undelivered === 0;
 }

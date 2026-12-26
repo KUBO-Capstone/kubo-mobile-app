@@ -9,7 +9,9 @@ async function main(): Promise<void> {
     const error = new Error('Test error for "Juan Dela Cruz", juan@example.com, +639171234567');
     error.name = `KuboTestError`;
     reportError('Test from a computer', error);
-    await sendPendingReports();
+    if (!(await sendPendingReports())) {
+        throw new Error('Sentry did not confirm the report. Check SENTRY_DSN and your internet connection, then try again.');
+    }
     console.log('Sent. Look for KuboTestError in Sentry: it must not show the name, email or number.');
 }
 

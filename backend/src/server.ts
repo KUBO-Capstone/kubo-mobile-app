@@ -1,5 +1,7 @@
 // Must stay first: config/aws.ts reads AWS_REGION as soon as it is imported.
 import "dotenv/config";
+// Second, before anything that can fail to load, so that is reported too.
+import "./config/error-reports";
 import { createServer } from "http";
 import app from "./app";
 import { pendingMigrations } from "./database/migrate";
@@ -12,7 +14,7 @@ import { checkAuthSecret } from "./utils/token";
 import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
 import { readAppRelease } from "./config/app-release";
-import { reportError, sendPendingReports, startErrorReports } from "./services/error-report.service";
+import { reportError, sendPendingReports } from "./services/error-report.service";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -20,9 +22,6 @@ const HOST = process.env.HOST || "0.0.0.0";
 // Refuse to start rather than answer every request with a 500: the database
 // must be reachable and have every migration applied (`npm run db:migrate`).
 async function start(): Promise<void> {
-    // First, so a server that cannot start is reported too.
-    if (startErrorReports()) console.log('Server errors are reported to Sentry.');
-    else if (process.env.NODE_ENV === 'production') console.warn('SENTRY_DSN is not set, so nobody is told about server errors (see docs/error_tracking.md).');
     // Outside development, a missing or weak AUTH_SECRET stops here: tokens
     // signed with it could be forged. See utils/token.ts.
     checkAuthSecret();

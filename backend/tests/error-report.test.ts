@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import express from "express";
 
@@ -17,6 +19,7 @@ let api: Server;
 let base: string;
 let dsn: string;
 let received: string[] = [];
+let answer = 200;
 
 const listen = (server: Server): Promise<number> =>
     new Promise((ok) => server.listen(0, "127.0.0.1", () => ok((server.address() as AddressInfo).port)));
@@ -27,7 +30,8 @@ before(async () => {
         req.on("data", (part) => parts.push(part)).on("end", () => {
             const body = Buffer.concat(parts);
             received.push((req.headers["content-encoding"] === "gzip" ? gunzipSync(body) : body).toString());
-            res.end("{}");
+            // 0: never answers.
+            if (answer) res.writeHead(answer).end("{}");
         });
     });
     dsn = `http://publickey@127.0.0.1:${await listen(fakeSentry)}/1`;
@@ -54,7 +58,7 @@ after(async () => {
     for (const server of [fakeSentry, api]) { server.closeAllConnections(); await new Promise((ok) => server.close(ok)); }
 });
 
-beforeEach(() => { received = []; });
+beforeEach(() => { received = []; answer = 200; });
 
 const quietly = async <T>(work: () => Promise<T>): Promise<T> => {
     const { error } = console;
@@ -143,6 +147,57 @@ test("messages lose quoted text, addresses, numbers and keys, and keep the rest"
         ["sent to maría.niño@example.com", "sent to [email]"],
     ]) assert.equal(service.cleanMessage(message), cleaned);
     assert.equal(service.cleanMessage("a b ".repeat(200)).length, 200);
+});
+
+/** Runs a file or code of ours in a process of its own, away from backend/.env. */
+const runApart = async (args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number | null; output: string }> => {
+    const { PATH, Path, SystemRoot, TEMP, TMPDIR } = process.env;
+    const loader = pathToFileURL(require.resolve("tsx")).href;
+    const child = spawn(process.execPath, ["--import", loader, ...args], {
+        cwd: tmpdir(), env: { PATH: PATH ?? Path, SystemRoot, TEMP, TMPDIR, NODE_ENV: "test", ...env },
+    });
+    let output = "";
+    child.stdout.on("data", (part) => { output += part; });
+    child.stderr.on("data", (part) => { output += part; });
+    const code = await new Promise<number | null>((ok) => child.once("close", ok));
+    return { code, output };
+};
+const backend = path.resolve(__dirname, "..");
+
+test("npm run error:test only says Sent when Sentry took the report", async () => {
+    const script = path.join(backend, "src/scripts/test-error-report.ts");
+    const taken = await runApart([script], { SENTRY_DSN: dsn });
+    assert.equal(taken.code, 0, taken.output);
+    assert.match(taken.output, /^Sent\./m);
+    assert.equal(events()[0].exception.values[0].value, "Test error for [text], [email], #");
+
+    const unreachable = `http://publickey@127.0.0.1:1/1`;
+    for (const [how, status, to] of [["refused", 403, dsn], ["no answer", 0, dsn], ["unreachable", 200, unreachable]] as const) {
+        answer = status;
+        const failed = await runApart([script], { SENTRY_DSN: to });
+        assert.equal(failed.code, 1, how);
+        assert.doesNotMatch(failed.output, /^Sent\./m, how);
+        assert.match(failed.output, /did not confirm the report/, how);
+    }
+});
+
+test("a server that cannot load or start is reported", async () => {
+    const server = path.join(backend, "src/server.ts");
+    // A setting is missing: fails while the modules load.
+    const loading = await runApart([server], { SENTRY_DSN: dsn });
+    assert.equal(loading.code, 1, loading.output);
+    assert.deepEqual(events().map((event) => [event.tags.where, event.exception.values[0].value]), [
+        ["Server crash", "Missing required environment variable: PGHOST"],
+    ]);
+
+    // The database cannot be reached: fails in start().
+    received = [];
+    const starting = await runApart([server], {
+        SENTRY_DSN: dsn, AUTH_SECRET: "error-report-test-secret-at-least-32-chars", AWS_REGION: "ap-southeast-1", S3_BUCKET: "none", DDB_MESSAGES_TABLE: "none",
+        PGHOST: "127.0.0.1", PGPORT: "1", PGDATABASE: "none", PGUSER: "none", PGPASSWORD: "none", PGSSLMODE: "disable",
+    });
+    assert.equal(starting.code, 1, starting.output);
+    assert.deepEqual(events().map((event) => event.tags.where), ["The server could not start"]);
 });
 
 for (const [how, code] of [["an uncaught error", "setTimeout(() => { throw new Error('crash of Juan@example.com') }, 10)"], ["a promise nobody caught", "Promise.reject(new Error('crash of Juan@example.com'))"]]) {

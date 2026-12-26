@@ -19,6 +19,7 @@ import { MessageType } from "#models/message.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { sendChatMessage } from "#services/chat.service";
 import { isUniqueViolation } from "#database/pg";
+import { reportError } from "#services/error-report.service";
 
 // Mounted behind requireAuth: the acting user is always authUserId(res).
 
@@ -91,6 +92,7 @@ const recordOfferEvent = async (negotiation: Negotiation, actorId: number, type:
         });
     } catch (error) {
         console.error(`Could not record ${type} event for negotiation ${negotiation.negotiation_id}:`, error);
+        reportError('Offer event missing from the chat', error);
     }
 };
 
@@ -116,6 +118,7 @@ const recordWithdrawal = async (result: Extract<WithdrawResult, { refused?: unde
         });
     } catch (error) {
         console.error(`Could not record the withdrawal on negotiation ${negotiation.negotiation_id}:`, error);
+        reportError('Withdrawal missing from the chat', error);
     }
 };
 
@@ -138,6 +141,7 @@ const recordOrderCreated = async (negotiation: Negotiation, actorId: number, ord
         });
     } catch (error) {
         console.error(`Could not record the order for negotiation ${negotiation.negotiation_id}:`, error);
+        reportError('New order missing from the chat', error);
     }
 };
 

@@ -12,6 +12,7 @@ import { checkAuthSecret } from "./utils/token";
 import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
 import { readAppRelease } from "./config/app-release";
+import { reportError, sendPendingReports, startErrorReports } from "./services/error-report.service";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -19,6 +20,9 @@ const HOST = process.env.HOST || "0.0.0.0";
 // Refuse to start rather than answer every request with a 500: the database
 // must be reachable and have every migration applied (`npm run db:migrate`).
 async function start(): Promise<void> {
+    // First, so a server that cannot start is reported too.
+    if (startErrorReports()) console.log('Server errors are reported to Sentry.');
+    else if (process.env.NODE_ENV === 'production') console.warn('SENTRY_DSN is not set, so nobody is told about server errors (see docs/error_tracking.md).');
     // Outside development, a missing or weak AUTH_SECRET stops here: tokens
     // signed with it could be forged. See utils/token.ts.
     checkAuthSecret();
@@ -53,6 +57,8 @@ async function start(): Promise<void> {
 
 start().catch(async (error) => {
     console.error(`Cannot start: ${error instanceof Error ? error.message : String(error)}`);
+    reportError('The server could not start', error);
+    await sendPendingReports();
     await pool.end().catch(() => undefined);
     process.exit(1);
 });

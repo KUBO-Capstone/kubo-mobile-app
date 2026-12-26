@@ -5,6 +5,7 @@ import { UserModel } from "#models/user.model";
 import { emitToUsers } from "#services/socket.service";
 import { belongsToThread, ThreadBounds } from "#services/chat-thread-filter";
 import { viewableMediaUrl } from "#controllers/upload.controller";
+import { reportError } from "#services/error-report.service";
 
 /** A message as the API returns it: the DynamoDB item plus the sender's name. */
 export type ChatMessage = StoredMessage & { sender_name: string };
@@ -63,6 +64,7 @@ export async function sendChatMessage(input: NewMessage): Promise<ChatMessage> {
         });
     } catch (error) {
         console.error('Failed to create chat notification', error);
+        reportError('Chat notification not saved', error);
     }
 
     const [message] = await withSenderNames([stored]);

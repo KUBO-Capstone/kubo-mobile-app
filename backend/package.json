@@ -17,6 +17,7 @@
     "db:reset": "tsx src/scripts/reset-db.ts",
     "db:backup": "tsx src/scripts/backup-db.ts",
     "db:restore-test": "tsx src/scripts/restore-test.ts",
+    "error:test": "tsx src/scripts/test-error-report.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc && tsc-alias",
     "start": "node dist/server.js"
@@ -33,6 +34,7 @@
     "@aws-sdk/client-s3": "^3.1156.0",
     "@aws-sdk/lib-dynamodb": "^3.1156.0",
     "@aws-sdk/s3-request-presigner": "^3.1156.0",
+    "@sentry/node": "^11.29.0",
     "better-sqlite3": "^13.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

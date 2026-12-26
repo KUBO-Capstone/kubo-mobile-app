@@ -1,4 +1,5 @@
 import { ErrorRequestHandler } from "express";
+import { reportError } from "#services/error-report.service";
 
 type ErrorWithStatus = {
 	status?: number;
@@ -7,7 +8,7 @@ type ErrorWithStatus = {
 	expose?: boolean;
 };
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next): void => {
+export const errorHandler: ErrorRequestHandler = (error, req, res, _next): void => {
 	// Postgres refuses text longer than its varchar column (SQLSTATE 22001).
 	// Controllers check the limits they know about; this turns any they miss
 	// into a 400 instead of a 500.
@@ -27,6 +28,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next): void
 	const message = shown && normalizedError.message ? normalizedError.message : "Internal server error";
 
 	console.error(error);
+	if (statusCode >= 500) reportError("A request failed", error, { req, status: statusCode });
 
 	res.status(statusCode).json({
 		success: false,

@@ -16,6 +16,7 @@ import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
 import { sendEmailTaken } from "#middleware/rateLimiter";
 import { farmAddressProblem } from "#utils/farm-address";
+import { reportError } from "#services/error-report.service";
 
 export const getUsers = async (req: Request, res: Response): Promise<void> => {
     const users = await UserModel.findAll();
@@ -429,6 +430,7 @@ export const addFarmAddress = async (req: Request<{ id: string }>, res: Response
         res.json({ success: true, data: farm });
     } catch (error) {
         console.error("Error setting farm address:", error);
+        reportError('A request failed', error, { req, status: 500 });
         res.status(500).json({ success: false, message: "Failed to set farm address" });
     }
 };
@@ -461,6 +463,7 @@ export const addUserAddress = async (req: Request<{ id: string }>, res: Response
         });
     } catch (error) {
         console.error("Error setting address:", error);
+        reportError('A request failed', error, { req, status: 500 });
         res.status(500).json({ error: "Failed to update address" });
     }
 };

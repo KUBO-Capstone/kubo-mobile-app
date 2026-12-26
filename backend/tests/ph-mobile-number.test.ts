@@ -33,10 +33,12 @@ describe("saving a profile", () => {
     });
 
     /** Saves [contactNumber] over [stored], as a privacy switch or Edit Profile does. */
-    const save = async (contactNumber: string, stored = "+639170000000") => {
+    const save = async (contactNumber: string, stored = "+639170000000", { lastName = "Santos", storedLastName = "Santos" } = {}) => {
         const saved: string[] = [];
         const { updateProfile, findProfile, findById } = UserModel;
-        UserModel.findById = (async () => ({ user_id: 7, contact_number: stored })) as unknown as typeof findById;
+        UserModel.findById = (async () => ({
+            user_id: 7, first_name: "Juan", last_name: storedLastName, contact_number: stored,
+        })) as unknown as typeof findById;
         UserModel.updateProfile = (async (_id: number, input: { contact_number: string }) => {
             saved.push(input.contact_number);
             return { user_id: 7 };
@@ -49,7 +51,7 @@ describe("saving a profile", () => {
         };
         try {
             await saveProfile(
-                { params: { id: "7" }, body: { first_name: "Juan", last_name: "Santos", contact_number: contactNumber, profile_privacy: { public_profile: false } } } as never,
+                { params: { id: "7" }, body: { first_name: "Juan", last_name: lastName, contact_number: contactNumber, profile_privacy: { public_profile: false } } } as never,
                 res as never,
             );
         } finally {
@@ -77,6 +79,22 @@ describe("saving a profile", () => {
             assert.equal(status, 200, old);
             assert.deepEqual(saved, [old]);
         }
+    });
+
+    test("saves privacy for a Google account with no last name, with or without a number", async () => {
+        const noLastName = { lastName: "", storedLastName: "" };
+        for (const number of ["", "+639171234567"]) {
+            const { status, saved } = await save(number, number, noLastName);
+            assert.equal(status, 200, number);
+            assert.deepEqual(saved, [number]);
+        }
+    });
+
+    test("refuses removing a saved last name", async () => {
+        const { status, body, saved } = await save("+639171234567", "+639171234567", { lastName: "" });
+        assert.equal(status, 400);
+        assert.equal(body.message, "Name and contact number are required");
+        assert.deepEqual(saved, []);
     });
 
     test("refuses changing an old number to another wrong one, or removing a number", async () => {

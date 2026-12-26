@@ -205,15 +205,25 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
     // privacy), nothing changes. An app that predates a setting must not
     // switch it back on.
     const profilePrivacy = sentPrivacy(req.body.profile_privacy);
-    if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !typedNumber) {
+    if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName) {
         res.status(400).json({ success: false, message: 'Name and contact number are required' });
         return;
     }
-    // The same rule as sign-up.
-    const contactNumber = normalizePhMobileNumber(typedNumber);
-    if (!contactNumber) {
-        res.status(400).json({ success: false, message: 'Contact number must be a 10-digit mobile number after +63' });
-        return;
+    // The same rule as sign-up, for a number that changes. The app's privacy
+    // switches send the saved number along, so one saved before the rule (or
+    // none yet, on a new Google account) is kept: it must not stop someone
+    // from hiding their profile.
+    let contactNumber = normalizePhMobileNumber(typedNumber);
+    if (contactNumber === null) {
+        const saved = await UserModel.findById(userId);
+        if (!saved || saved.contact_number.trim() !== typedNumber) {
+            res.status(400).json({
+                success: false,
+                message: typedNumber ? 'Contact number must be a 10-digit mobile number after +63' : 'Name and contact number are required',
+            });
+            return;
+        }
+        contactNumber = saved.contact_number;
     }
     if (firstName.length > 50 || lastName.length > 50 || bio.length > 500 || location.length > 80 || businessName.length > 80 || businessType.length > 40) {
         res.status(400).json({ success: false, message: 'Profile fields exceed their allowed length' });

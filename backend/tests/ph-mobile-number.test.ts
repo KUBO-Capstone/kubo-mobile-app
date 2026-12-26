@@ -32,9 +32,11 @@ describe("saving a profile", () => {
         ({ updateProfile: saveProfile } = await import("#controllers/user.controller"));
     });
 
-    const save = async (contactNumber: string) => {
+    /** Saves [contactNumber] over [stored], as a privacy switch or Edit Profile does. */
+    const save = async (contactNumber: string, stored = "+639170000000") => {
         const saved: string[] = [];
-        const { updateProfile, findProfile } = UserModel;
+        const { updateProfile, findProfile, findById } = UserModel;
+        UserModel.findById = (async () => ({ user_id: 7, contact_number: stored })) as unknown as typeof findById;
         UserModel.updateProfile = (async (_id: number, input: { contact_number: string }) => {
             saved.push(input.contact_number);
             return { user_id: 7 };
@@ -47,11 +49,11 @@ describe("saving a profile", () => {
         };
         try {
             await saveProfile(
-                { params: { id: "7" }, body: { first_name: "Juan", last_name: "Santos", contact_number: contactNumber } } as never,
+                { params: { id: "7" }, body: { first_name: "Juan", last_name: "Santos", contact_number: contactNumber, profile_privacy: { public_profile: false } } } as never,
                 res as never,
             );
         } finally {
-            Object.assign(UserModel, { updateProfile, findProfile });
+            Object.assign(UserModel, { updateProfile, findProfile, findById });
         }
         return { ...answer, saved };
     };
@@ -67,5 +69,21 @@ describe("saving a profile", () => {
         const { status, saved } = await save("09171234567");
         assert.equal(status, 200);
         assert.deepEqual(saved, ["+639171234567"]);
+    });
+
+    test("keeps a number from before the rule when it is not changed, so privacy can still be saved", async () => {
+        for (const old of ["0281234567", "12", ""]) {
+            const { status, saved } = await save(old, old);
+            assert.equal(status, 200, old);
+            assert.deepEqual(saved, [old]);
+        }
+    });
+
+    test("refuses changing an old number to another wrong one, or removing a number", async () => {
+        assert.equal((await save("0287654321", "0281234567")).status, 400);
+        const removed = await save("", "+639171234567");
+        assert.equal(removed.status, 400);
+        assert.equal(removed.body.message, "Name and contact number are required");
+        assert.deepEqual(removed.saved, []);
     });
 });

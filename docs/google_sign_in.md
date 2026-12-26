@@ -67,22 +67,19 @@ the backend log.
 | Key | How to get its SHA-1 | Needed for |
 |---|---|---|
 | **Debug keystore**, one per developer machine (`~/.android/debug.keystore`) | `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`, or `cd frontend/android && ./gradlew signingReport` | `flutter run` and every debug build on that machine |
-| **Release (upload) keystore** | `keytool -list -v -keystore <your-upload-keystore.jks> -alias <alias>` | `flutter build apk/appbundle --release` installed directly |
+| **Release key** (docs/app_updates.md, "The signing key") | `keytool -list -v -keystore <path to kubo-release.jks> -alias kubo` | `flutter build apk --release`: the APK people download |
 | **Play App Signing key** | Play Console → your app → *Test and release → App integrity → App signing* → "App signing key certificate" SHA-1 | Installs from Google Play, which Google re-signs with this key |
 
-Current state of this repo: `release` is signed with the **debug key**
-(`signingConfig = signingConfigs.getByName("debug")`), so today a release build
-on a given machine uses that machine's debug SHA-1.
+Debug and release builds are signed with different keys, so each needs its own
+Android client.
 
 The application ID was `com.example.frontend` until 2026-12-19. Android OAuth
 clients made for that name no longer match: create them again for
 `com.kubo.app`, same SHA-1s. Phones with the old build installed see the new
 one as a separate app, so uninstall the old one.
 
-Before publishing:
-
-1. Create an upload keystore, sign `release` with it, and register its SHA-1.
-2. After the first Play upload, register the Play App Signing SHA-1 as well.
+If Kubo goes on Google Play: after the first upload, register the Play App
+Signing SHA-1 as well.
 
 ## 3. iOS
 

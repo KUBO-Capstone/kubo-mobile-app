@@ -8,6 +8,7 @@ import { signToken } from "#utils/token";
 import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
 import { passwordPolicyError } from "#utils/password-policy";
+import { normalizePhMobileNumber } from "#utils/ph-mobile-number";
 import { normalizeNameCase } from "#utils/text-format";
 import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
@@ -62,8 +63,13 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         res.status(400).json({ success: false, message: "ZIP code must contain exactly 4 digits" });
         return;
     }
+    const contactNumber = normalizePhMobileNumber(contact_number);
+    if (!contactNumber) {
+        res.status(400).json({ success: false, message: "Contact number must be a 10-digit mobile number after +63" });
+        return;
+    }
     // The users and addresses column limits.
-    if (firstName.length > 50 || lastName.length > 50 || email.trim().length > 100 || contact_number.trim().length > 15 ||
+    if (firstName.length > 50 || lastName.length > 50 || email.trim().length > 100 ||
         region.trim().length > 100 || (province ?? '').trim().length > 100 || city_municipality.trim().length > 100) {
         res.status(400).json({ success: false, message: "Account fields exceed their allowed length" });
         return;
@@ -85,7 +91,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
                 last_name: lastName,
                 email: normalizedEmail,
                 password,
-                contact_number: contact_number.trim(),
+                contact_number: contactNumber,
                 role: requestedRole,
             },
             {
@@ -189,7 +195,7 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
     const nameField = (value: unknown): string => (typeof value === 'string' ? normalizeNameCase(value) : '');
     const firstName = nameField(req.body.first_name);
     const lastName = nameField(req.body.last_name);
-    const contactNumber = typeof req.body.contact_number === 'string' ? req.body.contact_number.trim() : '';
+    const typedNumber = typeof req.body.contact_number === 'string' ? req.body.contact_number.trim() : '';
     const bio = typeof req.body.bio === 'string' ? req.body.bio.trim() : '';
     const location = nameField(req.body.location);
     const businessName = nameField(req.body.business_name);
@@ -199,11 +205,17 @@ export const updateProfile = async (req: Request<{ id: string }>, res: Response)
     // privacy), nothing changes. An app that predates a setting must not
     // switch it back on.
     const profilePrivacy = sentPrivacy(req.body.profile_privacy);
-    if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !contactNumber) {
+    if (!Number.isInteger(userId) || userId <= 0 || !firstName || !lastName || !typedNumber) {
         res.status(400).json({ success: false, message: 'Name and contact number are required' });
         return;
     }
-    if (firstName.length > 50 || lastName.length > 50 || contactNumber.length > 15 || bio.length > 500 || location.length > 80 || businessName.length > 80 || businessType.length > 40) {
+    // The same rule as sign-up.
+    const contactNumber = normalizePhMobileNumber(typedNumber);
+    if (!contactNumber) {
+        res.status(400).json({ success: false, message: 'Contact number must be a 10-digit mobile number after +63' });
+        return;
+    }
+    if (firstName.length > 50 || lastName.length > 50 || bio.length > 500 || location.length > 80 || businessName.length > 80 || businessType.length > 40) {
         res.status(400).json({ success: false, message: 'Profile fields exceed their allowed length' });
         return;
     }

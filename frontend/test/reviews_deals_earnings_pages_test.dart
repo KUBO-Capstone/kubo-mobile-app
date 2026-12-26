@@ -242,7 +242,7 @@ void main() {
       rating: 5,
       comment: 'Fresh!',
       tags: [],
-      photos: ['assets/images/Placeholder_img.png', 'assets/images/kubo_house.jpg'],
+      photos: ['assets/images/Placeholder_img.png', 'assets/images/bahay-kubo.webp'],
       productId: 8,
       cropName: 'Calamansi',
     );

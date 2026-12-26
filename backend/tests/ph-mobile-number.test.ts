@@ -1,0 +1,71 @@
+// The contact number a sign-up or profile is saved with.
+//   npm test
+import { before, test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { normalizePhMobileNumber } from "#utils/ph-mobile-number";
+
+describe("normalizePhMobileNumber", () => {
+    test("saves every way of writing a mobile number the same", () => {
+        for (const typed of ["+639171234567", "639171234567", "09171234567", "9171234567", " 0917 123-4567 ", "+63 (917) 123 4567"]) {
+            assert.equal(normalizePhMobileNumber(typed), "+639171234567", typed);
+        }
+    });
+
+    test("refuses numbers that are too short, too long or not mobile", () => {
+        for (const typed of ["", "12", "+6312", "917123456", "0917123456", "91712345678", "+638171234567", "+19171234567", "9171234abc"]) {
+            assert.equal(normalizePhMobileNumber(typed), null, typed);
+        }
+    });
+});
+
+describe("saving a profile", () => {
+    let UserModel: typeof import("#models/user.model").UserModel;
+    let saveProfile: typeof import("#controllers/user.controller").updateProfile;
+
+    // The database is never reached; the settings only let the modules load.
+    before(async () => {
+        Object.assign(process.env, {
+            PGHOST: "127.0.0.1", PGPORT: "1", PGDATABASE: "none", PGUSER: "none", PGPASSWORD: "none", PGSSLMODE: "disable",
+            AWS_REGION: "ap-southeast-1", S3_BUCKET: "kubo-test", AUTH_SECRET: "contact-number-test-secret-32-characters",
+        });
+        ({ UserModel } = await import("#models/user.model"));
+        ({ updateProfile: saveProfile } = await import("#controllers/user.controller"));
+    });
+
+    const save = async (contactNumber: string) => {
+        const saved: string[] = [];
+        const { updateProfile, findProfile } = UserModel;
+        UserModel.updateProfile = (async (_id: number, input: { contact_number: string }) => {
+            saved.push(input.contact_number);
+            return { user_id: 7 };
+        }) as unknown as typeof updateProfile;
+        UserModel.findProfile = (async () => ({ user_id: 7 })) as unknown as typeof findProfile;
+        const answer = { status: 200, body: {} as { message?: string } };
+        const res = {
+            status(code: number) { answer.status = code; return this; },
+            json(body: { message?: string }) { answer.body = body; return this; },
+        };
+        try {
+            await saveProfile(
+                { params: { id: "7" }, body: { first_name: "Juan", last_name: "Santos", contact_number: contactNumber } } as never,
+                res as never,
+            );
+        } finally {
+            Object.assign(UserModel, { updateProfile, findProfile });
+        }
+        return { ...answer, saved };
+    };
+
+    test("refuses a 2-digit contact number and saves nothing", async () => {
+        const { status, body, saved } = await save("12");
+        assert.equal(status, 400);
+        assert.equal(body.message, "Contact number must be a 10-digit mobile number after +63");
+        assert.deepEqual(saved, []);
+    });
+
+    test("saves an older app's 09 number with +63", async () => {
+        const { status, saved } = await save("09171234567");
+        assert.equal(status, 200);
+        assert.deepEqual(saved, ["+639171234567"]);
+    });
+});

@@ -746,8 +746,8 @@ const Map<String, String> filipino = <String, String>{
       'Hindi nagtagumpay ang Google sign-in. Tingnan ang koneksyon mo at subukan ulit.',
 
   // login/widgets/kubo_hero_image.dart
-  'Add the Kubo illustration to\nassets/images/kubo_house.jpg':
-      'Idagdag ang larawan ng Kubo sa\nassets/images/kubo_house.jpg',
+  'Add the Kubo illustration to\nassets/images/bahay-kubo.webp':
+      'Idagdag ang larawan ng Kubo sa\nassets/images/bahay-kubo.webp',
 
   // login/widgets/log_out_flow.dart
   'Log out?': 'Mag-log out?',
@@ -1007,10 +1007,8 @@ const Map<String, String> filipino = <String, String>{
   'First name is required.': 'Kailangan ang pangalan.',
   'Last name is required.': 'Kailangan ang apelyido.',
   'Contact number is required.': 'Kailangan ang contact number.',
-  'Use numbers only, e.g. 0917 123 4567.': 'Numero lang ang gamitin, hal. 0917 123 4567.',
-  'This number looks too short.': 'Parang kulang ang numerong ito.',
-  'Contact number must be 15 characters or fewer.':
-      'Hanggang 15 character lang ang contact number.',
+  'Enter a 10-digit mobile number that starts with 9, e.g. 9171234567.':
+      'Maglagay ng 10-digit na mobile number na nagsisimula sa 9, hal. 9171234567.',
   'Bio must be 500 characters or fewer.': 'Hanggang 500 character lang ang bio.',
   'Location must be 80 characters or fewer.': 'Hanggang 80 character lang ang lokasyon.',
   'Business name must be 80 characters or fewer.':
@@ -1792,6 +1790,8 @@ const Map<String, String> serverFilipino = <String, String>{
       'Mali ang password. Subukan ulit, o i-tap ang Nakalimutan ang password.',
   'All account and address fields are required':
       'Kailangan ang lahat ng detalye ng account at address',
+  'Contact number must be a 10-digit mobile number after +63':
+      'Dapat 10-digit na mobile number pagkatapos ng +63 ang contact number',
   'Account fields exceed their allowed length': 'Masyadong mahaba ang ilang detalye ng account',
   'An account with this email already exists': 'May account na gamit ang email na ito',
   'An account with this email already exists. Log in with your email and password.':

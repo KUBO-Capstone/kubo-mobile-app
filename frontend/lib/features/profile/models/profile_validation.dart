@@ -1,3 +1,4 @@
+import '../../../core/utils/ph_mobile_number.dart';
 import '../../../l10n/l10n.dart';
 
 /// Names of the fields [ProfileValidationResult.fieldErrors] can point at.
@@ -18,9 +19,6 @@ class ProfileValidationResult {
 }
 
 class ProfileValidation {
-  /// Characters a phone number may be typed with.
-  static final contactNumberCharacters = RegExp(r'[0-9+\-\s()]');
-
   static ProfileValidationResult validate({
     required String firstName,
     required String lastName,
@@ -43,16 +41,10 @@ class ProfileValidation {
     if (lastName.trim().isEmpty) {
       add(ProfileField.lastName, tr('Last name is required.'));
     }
-    final digits = contactNumber.replaceAll(RegExp(r'\D'), '').length;
     if (contactNumber.trim().isEmpty) {
       add(ProfileField.contactNumber, tr('Contact number is required.'));
-    } else if (contactNumber.split('').any((c) => !contactNumberCharacters.hasMatch(c))) {
-      add(ProfileField.contactNumber, tr('Use numbers only, e.g. 0917 123 4567.'));
-    } else if (digits < 7) {
-      add(ProfileField.contactNumber, tr('This number looks too short.'));
-    }
-    if (contactNumber.length > 15) {
-      add(ProfileField.contactNumber, tr('Contact number must be 15 characters or fewer.'));
+    } else if (!PhMobileNumber.isValid(contactNumber)) {
+      add(ProfileField.contactNumber, tr('Enter a 10-digit mobile number that starts with 9, e.g. 9171234567.'));
     }
     if (bio.length > 500) {
       add(ProfileField.bio, tr('Bio must be 500 characters or fewer.'));

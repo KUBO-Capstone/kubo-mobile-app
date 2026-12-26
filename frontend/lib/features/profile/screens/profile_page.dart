@@ -187,6 +187,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _controller.loadProfile();
       _controller.loadListings();
       if (widget.isOwnProfile) _orders.load();
+      if (widget.isOwnProfile) _controller.loadEarnings();
     }
     _wasActiveTab = isActive;
   }
@@ -197,6 +198,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _controller.loadListings(),
       if (widget.isOwnProfile) SavedListingsController.instance.load(),
       if (widget.isOwnProfile) _orders.load(),
+      if (widget.isOwnProfile) _controller.loadEarnings(),
     ]);
   }
 

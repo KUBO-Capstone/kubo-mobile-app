@@ -15,9 +15,11 @@ app.disable('x-powered-by');
 // Which address a request is from, for the rate limits. Unset: the TCP peer,
 // right when phones connect straight to this server. Behind a load balancer
 // or reverse proxy that is the proxy, so set TRUST_PROXY to how many proxies
-// sit in front (usually 1) and the client's address is read from
-// X-Forwarded-For. Never set it with no proxy in front: anyone could then
-// claim any address and dodge the limits.
+// sit in front and the client's address is read from X-Forwarded-For. A host
+// can have more than one (a CDN, then its own load balancer), so test for the
+// number: the lowest one that gives the client's real address. Never set it
+// higher, or with no proxy in front: anyone could then claim any address and
+// dodge the limits.
 const trustProxy = process.env.TRUST_PROXY?.trim();
 if (trustProxy && trustProxy !== 'false') {
     app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);

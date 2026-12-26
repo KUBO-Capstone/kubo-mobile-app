@@ -19,6 +19,11 @@ Which account a Google sign-in opens (`backend/src/services/google-auth.service.
    is refused (409) and the user logs in with their password instead. It is
    also refused if the account is already linked to a *different* Google
    account.
+   Linking clears the account's password and signs it out on every other
+   device. Sign-up does not check that an email is the person's own, so
+   someone else could have made the account with this address and still know
+   its password. The owner can set a new one with **Forgot password**.
+   Later Google sign-ins change nothing.
 4. Otherwise, a new account is created. It has no password and no contact
    number or address; the user adds those in Edit Profile.
 
@@ -62,22 +67,19 @@ the backend log.
 | Key | How to get its SHA-1 | Needed for |
 |---|---|---|
 | **Debug keystore**, one per developer machine (`~/.android/debug.keystore`) | `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`, or `cd frontend/android && ./gradlew signingReport` | `flutter run` and every debug build on that machine |
-| **Release (upload) keystore** | `keytool -list -v -keystore <your-upload-keystore.jks> -alias <alias>` | `flutter build apk/appbundle --release` installed directly |
+| **Release key** (docs/app_updates.md, "The signing key") | `keytool -list -v -keystore <path to kubo-release.jks> -alias kubo` | `flutter build apk --release`: the APK people download |
 | **Play App Signing key** | Play Console → your app → *Test and release → App integrity → App signing* → "App signing key certificate" SHA-1 | Installs from Google Play, which Google re-signs with this key |
 
-Current state of this repo: `release` is signed with the **debug key**
-(`signingConfig = signingConfigs.getByName("debug")`), so today a release build
-on a given machine uses that machine's debug SHA-1.
+Debug and release builds are signed with different keys, so each needs its own
+Android client.
 
 The application ID was `com.example.frontend` until 2026-12-19. Android OAuth
 clients made for that name no longer match: create them again for
 `com.kubo.app`, same SHA-1s. Phones with the old build installed see the new
 one as a separate app, so uninstall the old one.
 
-Before publishing:
-
-1. Create an upload keystore, sign `release` with it, and register its SHA-1.
-2. After the first Play upload, register the Play App Signing SHA-1 as well.
+If Kubo goes on Google Play: after the first upload, register the Play App
+Signing SHA-1 as well.
 
 ## 3. iOS
 
@@ -133,7 +135,7 @@ with the reason.
 |---|---|---|---|
 | 1 | New user | Google account with no Kubo account → Continue with Google → pick it | Spinner on the button; lands on the app shell. Profile shows the Google name and email. `users` row has `google_sub` set, `password_hash = ''`, `contact_number = ''` |
 | 2 | Returning user | Sign out → Continue with Google → same account | Same `user_id` as case 1. No new row |
-| 3 | Existing email user | Register with email + password using a Gmail address → sign out → Continue with Google with that Gmail account | Opens the **same** account (same `user_id`, listings intact). `google_sub` now set. Email + password login still works |
+| 3 | Existing email user | Register with email + password using a Gmail address → sign out → Continue with Google with that Gmail account | Opens the **same** account (same `user_id`, listings intact). `google_sub` now set, `password_hash = ''`. The old password is refused with "This account signs in with Google"; other devices are signed out |
 | 4 | Linked to another Google account | In SQL, set case 3's `google_sub` to `'other'` → Continue with Google | Message: "already linked to a different Google account". Stays on login |
 | 5 | Cancel | Continue with Google → back out of the picker (back button, or swipe down on iOS) | No message, back on login, button tappable again |
 | 6 | Double tap | Tap the Google button twice quickly | One picker; the button is disabled with a spinner until it finishes |

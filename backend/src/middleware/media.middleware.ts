@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import { mediaKeyOf, viewableMediaUrl } from "#controllers/upload.controller";
+import { reportError } from "#services/error-report.service";
 
 // Photos are stored as plain S3 URLs, which a private bucket will not serve.
 // Before a JSON response goes out, each such URL anywhere in it is swapped
@@ -39,6 +40,7 @@ export const exposeMediaUrls: RequestHandler = (_req, res, next) => {
             .catch((error) => {
                 // Better a response with unloadable photos than none at all.
                 console.error('Could not sign photo URLs:', error);
+                reportError('Photo links not made', error);
                 send(body);
             });
         return res;

@@ -125,8 +125,12 @@ export interface GoogleUserStore {
     /** The live account already linked to this Google account. */
     findByGoogleSub(sub: string): Promise<User | undefined>;
     findByEmail(email: string): Promise<User | undefined>;
-    /** Links the Google account; false when the user is linked to another one already. */
-    linkGoogleSub(userId: number, sub: string): Promise<boolean>;
+    /**
+     * Links the Google account, clears the password and signs the account out
+     * everywhere, in one step; the account as it is after. Undefined when
+     * the user is linked to another Google account already.
+     */
+    linkGoogleSub(userId: number, sub: string): Promise<User | undefined>;
     /** A new Google-only account; undefined when another request created it first. */
     createGoogleUser(identity: GoogleIdentity): Promise<User | undefined>;
 }
@@ -143,6 +147,11 @@ export interface GoogleUserStore {
  *     is not authoritative for the address (see emailAuthoritative). Then
  *     nothing proves the person owns that account, so they are sent to log
  *     in with its password instead of being let in.
+ *     Linking ends the old password and every open session. Sign-up does
+ *     not check that an email is the person's own, so the password may be a
+ *     stranger's who signed up with this address first; Google has now
+ *     proved whose it is. The owner can set a password again with Forgot
+ *     password. `onLinked` runs right after, to drop live connections.
  *  4. Otherwise a new account, but only once the person has agreed to the
  *     Terms of Service and Privacy Policy (`acceptedTerms`). Until then
  *     the answer is a 403 with code 'terms_required': the app asks, then
@@ -151,7 +160,7 @@ export interface GoogleUserStore {
 export async function resolveGoogleUser(
     identity: GoogleIdentity,
     store: GoogleUserStore,
-    { acceptedTerms = false }: { acceptedTerms?: boolean } = {},
+    { acceptedTerms = false, onLinked }: { acceptedTerms?: boolean; onLinked?: (userId: number) => void } = {},
 ): Promise<User> {
     // Two first sign-ins at once both get past the lookups; the database's
     // unique indexes let one create the account, and the other goes round
@@ -172,7 +181,11 @@ export async function resolveGoogleUser(
             if (!identity.emailAuthoritative) {
                 throw new GoogleAccountError('An account with this email already exists. Log in with your email and password.', 409);
             }
-            if (await store.linkGoogleSub(existing.user_id, identity.sub)) return existing;
+            const nowLinked = await store.linkGoogleSub(existing.user_id, identity.sub);
+            if (nowLinked) {
+                onLinked?.(nowLinked.user_id);
+                return nowLinked;
+            }
             // A unique-index clash means this Google account was just linked by
             // a request running alongside; the next round finds it by sub.
             if (await store.findByGoogleSub(identity.sub)) continue;

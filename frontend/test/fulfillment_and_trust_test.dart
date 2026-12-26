@@ -8,6 +8,7 @@ import 'package:frontend/features/listing/widgets/fulfillment_picker.dart';
 import 'package:frontend/features/login/services/auth_service.dart';
 import 'package:frontend/features/profile/screens/fulfillment_settings_page.dart';
 import 'package:frontend/features/profile/screens/profile_page.dart';
+import 'package:frontend/features/shell/providers/app_shell_controller.dart';
 import 'package:frontend/shared/data/api_request.dart';
 import 'package:frontend/shared/data/fulfillment_service.dart';
 import 'package:frontend/shared/data/message_service.dart';
@@ -278,6 +279,45 @@ void main() {
       });
       await api.run(() async {
         await tester.pumpWidget(const MaterialApp(home: ProfilePage()));
+        await tester.pumpAndSettle();
+      });
+      expect(find.text('Lifetime Earnings'), findsOneWidget);
+    });
+
+    // The server can fail to answer while the profile opens. That must not
+    // hide the banner until the app is restarted.
+    Map<String, FakeRoute> firstEarningsRequestFails() {
+      var asked = 0;
+      return {
+        'GET /users/7/profile': (_) => {...me, 'followers_count': 0, 'following_count': 0, 'completed_orders': 4},
+        'GET /users/7/earnings': (_) => asked++ == 0 ? FakeApi.refused(503, 'Try again later.') : earnings,
+      };
+    }
+
+    testWidgets('pulling to refresh brings the banner back after a failed load', (tester) async {
+      await FakeApi(firstEarningsRequestFails()).run(() async {
+        await tester.pumpWidget(const MaterialApp(home: ProfilePage()));
+        await tester.pumpAndSettle();
+        expect(find.text('Lifetime Earnings'), findsNothing);
+
+        await tester.fling(find.byType(CustomScrollView).first, const Offset(0, 400), 1000);
+        await tester.pumpAndSettle();
+      });
+      expect(find.text('Lifetime Earnings'), findsOneWidget);
+    });
+
+    testWidgets('coming back to the Profile tab brings the banner back after a failed load', (tester) async {
+      final shell = AppShellController.instance;
+      shell.select(AppTab.profile);
+      addTearDown(() => shell.select(AppTab.home));
+      await FakeApi(firstEarningsRequestFails()).run(() async {
+        await tester.pumpWidget(const MaterialApp(home: ProfilePage(isTabRoot: true)));
+        await tester.pumpAndSettle();
+        expect(find.text('Lifetime Earnings'), findsNothing);
+
+        shell.select(AppTab.home);
+        await tester.pumpAndSettle();
+        shell.select(AppTab.profile);
         await tester.pumpAndSettle();
       });
       expect(find.text('Lifetime Earnings'), findsOneWidget);

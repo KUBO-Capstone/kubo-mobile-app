@@ -8,6 +8,7 @@ import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_format.dart';
+import '../../../core/utils/ph_mobile_number.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/data/ph_addresses.dart';
 import '../../../shared/data/profile_service.dart';
@@ -80,7 +81,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.initState();
     _firstName = TextEditingController(text: widget.user['first_name']?.toString());
     _lastName = TextEditingController(text: widget.user['last_name']?.toString());
-    _contactNumber = TextEditingController(text: widget.user['contact_number']?.toString());
+    // Without the 0 or +63 it was saved with: the field shows +63 itself.
+    _contactNumber = TextEditingController(
+      text: PhMobileNumber.localDigits(widget.user['contact_number']?.toString() ?? ''),
+    );
     _bio = TextEditingController(text: widget.user['bio']?.toString() ?? '');
     _location = TextEditingController(text: widget.user['location']?.toString() ?? '');
     _businessName = TextEditingController(text: widget.user['business_name']?.toString() ?? '');
@@ -302,7 +306,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         userId: _userId,
         firstName: _firstName.text.trim(),
         lastName: _lastName.text.trim(),
-        contactNumber: _contactNumber.text.trim(),
+        contactNumber: PhMobileNumber.international(_contactNumber.text),
         bio: _bio.text.trim(),
         location: _location.text.trim(),
         businessName: _businessName.text.trim(),
@@ -395,6 +399,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     TextCapitalization capitalization = TextCapitalization.none,
     TextInputAction action = TextInputAction.next,
     String? hint,
+    String? prefix,
   }) {
     return TextField(
       controller: controller,
@@ -402,7 +407,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
       inputFormatters: inputFormatters,
       textCapitalization: capitalization,
       textInputAction: action,
-      decoration: InputDecoration(labelText: label, hintText: hint, errorText: error),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixText: prefix,
+        errorText: error,
+        errorMaxLines: 2,
+        // A prefix is only drawn while the label is out of its way.
+        floatingLabelBehavior: prefix == null ? null : FloatingLabelBehavior.always,
+      ),
     );
   }
 
@@ -458,13 +471,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
             _textField(
               _contactNumber,
               tr('Contact Number *'),
-              hint: '0917 123 4567',
+              hint: '9XXXXXXXXX',
+              prefix: '${PhMobileNumber.countryCode} ',
               error: _profileError(ProfileField.contactNumber),
               keyboardType: TextInputType.phone,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(ProfileValidation.contactNumberCharacters),
-                LengthLimitingTextInputFormatter(15),
-              ],
+              inputFormatters: const [PhMobileNumberFormatter()],
             ),
             const SizedBox(height: 14),
             _textField(_location, tr('Location / City'),

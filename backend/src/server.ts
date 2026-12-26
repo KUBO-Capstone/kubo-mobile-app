@@ -1,5 +1,7 @@
 // Must stay first: config/aws.ts reads AWS_REGION as soon as it is imported.
 import "dotenv/config";
+// Second, before anything that can fail to load, so that is reported too.
+import "./config/error-reports";
 import { createServer } from "http";
 import app from "./app";
 import { pendingMigrations } from "./database/migrate";
@@ -12,6 +14,7 @@ import { checkAuthSecret } from "./utils/token";
 import { missingOperatorDetails } from "./legal/legal-documents";
 import { initSocket } from "./services/socket.service";
 import { readAppRelease } from "./config/app-release";
+import { reportError, sendPendingReports } from "./services/error-report.service";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -53,6 +56,8 @@ async function start(): Promise<void> {
 
 start().catch(async (error) => {
     console.error(`Cannot start: ${error instanceof Error ? error.message : String(error)}`);
+    reportError('The server could not start', error);
+    await sendPendingReports();
     await pool.end().catch(() => undefined);
     process.exit(1);
 });

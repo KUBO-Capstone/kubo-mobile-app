@@ -27,19 +27,15 @@ In `frontend/pubspec.yaml`, raise both parts of `version`, for example
 compare, so it must go up by at least 1 for every APK you send. It cannot
 go back down.
 
-### 2. Build it, on the usual computer
+### 2. Build it, on the computer with the signing key
 
     cd frontend
     flutter build apk --release --dart-define-from-file=dart_defines.json
 
 The APK is `frontend/build/app/outputs/flutter-apk/app-release.apk`.
 
-Release APKs are signed with this computer's debug key
-(`android/app/build.gradle.kts`). Android installs an update only over an
-app signed with the same key, so always build on the same computer. Keep a
-copy of its key, `%USERPROFILE%\.android\debug.keystore`, somewhere safe:
-without it, no future APK installs over the current one, and everyone
-would have to uninstall first.
+"Cannot sign a release of Kubo" means this computer is not set up with the
+key: see "The signing key" below.
 
 ### 3. Upload it to S3
 
@@ -75,6 +71,58 @@ offers no update.
 
 Old APKs in `app/` can be deleted once nobody needs them.
 
+## The signing key
+
+Every release is signed with Kubo's own key. Android installs an update only
+over an app signed with the **same** key: if the key or its password is lost,
+no future APK installs over the app people have, and everyone has to
+uninstall first. Neither is in git, and neither should ever be.
+
+`flutter run` and debug builds use each computer's debug key and need none of
+this. A phone cannot have both: uninstall Kubo when switching between a debug
+build and a release.
+
+### Making the key (once)
+
+In PowerShell. If `keytool` is not found, use its full path, for example
+`& "C:\Program Files\Java\jdk-22\bin\keytool.exe"` in its place.
+
+    mkdir "$env:USERPROFILE\kubo-keys"
+    keytool -genkeypair -v -keystore "$env:USERPROFILE\kubo-keys\kubo-release.jks" -storetype PKCS12 -alias kubo -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Kubo, C=PH"
+
+It asks for a password twice and shows nothing while you type. Use at least
+16 letters and numbers, no symbols: some do not survive in the file below.
+Never make a second key once people have the app.
+
+Keep the `.jks` file and its password in two places besides this computer,
+for example a password manager and a USB drive, and let one more person on
+the team know where they are.
+
+### Setting up a computer to build releases
+
+Create `frontend/android/key.properties` (git ignores it). Write the path with
+`/`, not `\`:
+
+    storeFile=C:/Users/<you>/kubo-keys/kubo-release.jks
+    storePassword=<the password>
+    keyAlias=kubo
+    keyPassword=<the same password>
+
+### Telling Google and the server about the key
+
+    keytool -list -v -keystore "$env:USERPROFILE\kubo-keys\kubo-release.jks" -alias kubo
+
+- **SHA1**: add an Android OAuth client for it (docs/google_sign_in.md, §2), or
+  Google sign-in fails in the release.
+- **SHA256**: add it to `ANDROID_CERT_SHA256` on Render (docs/share_links.md,
+  step 3), or share links open the browser instead of the app.
+
+### Checking what an APK was signed with
+
+    & "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs build\app\outputs\flutter-apk\app-release.apk
+
+It should say `CN=Kubo`, not `CN=Android Debug`.
+
 ## Requiring an update
 
 After a change that older apps cannot work with (the server stopped
@@ -103,7 +151,7 @@ build.
 | No popup | The server was asleep or slow, so the check failed. | Nothing: it checks again on the next open, or tap App Version in Account Settings. |
 | "The update could not be downloaded (403)" | The server cannot read `app/`, or `APP_APK_KEY` names a file that is not there. | Setup step 1, and check the key. |
 | "The downloaded file is not the right Kubo update" | The uploaded APK is another app, or its build is lower than `APP_LATEST_VERSION` says. | Upload the right APK, or fix `APP_LATEST_VERSION`. |
-| Android says "App not installed" | The APK was signed with another computer's key. | Build on the usual computer (step 2). |
+| Android says "App not installed" | The installed app was signed with another key: a debug build, or version 1.0.2 and older. | Uninstall Kubo once, then install the latest from `/app/download`. The account is on the server; unfinished listing drafts are lost. |
 
 ## Where the code is
 

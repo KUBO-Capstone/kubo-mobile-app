@@ -15,16 +15,22 @@ const bearerToken = (req: Request): string | undefined => {
     return scheme === 'Bearer' && token ? token : undefined;
 };
 
+/**
+ * Answers a request whose token is no good: forged, expired, revoked
+ * (password changed) or a deleted account. The header is the standard way
+ * (RFC 6750) to say that rather than "you may not do this". The app keeps
+ * its session between launches and signs the user out when it sees this, and
+ * only this: other 401s (a wrong current password, say) leave it alone.
+ */
+export const refuseSession = (res: Response): void => {
+    res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
+    res.status(401).json({ success: false, message: 'Your session has expired. Please log in again.' });
+};
+
 export const requireAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const session = await authenticateSession(bearerToken(req));
     if (session === undefined) {
-        // Forged, expired, revoked (password changed) or a deleted account.
-        // The standard way (RFC 6750) to say "this token is no good" rather
-        // than "you may not do this". The app keeps its session between
-        // launches and signs the user out when it sees this, and only this:
-        // other 401s (a wrong current password, say) leave the session alone.
-        res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
-        res.status(401).json({ success: false, message: 'Your session has expired. Please log in again.' });
+        refuseSession(res);
         return;
     }
     req.authUserId = session.sub;

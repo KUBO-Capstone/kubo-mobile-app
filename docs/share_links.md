@@ -46,7 +46,7 @@ Run migration 017 on the database the server uses:
 | Key | Value |
 | --- | --- |
 | `APP_DOWNLOAD_URL` | `https://kubo-mobile-app.onrender.com/app/download`, which gives the latest APK (docs/app_updates.md). A Google Drive link (shared as "Anyone with the link") also works. Must start with `https://`. Empty hides **Get the app**. |
-| `ANDROID_CERT_SHA256` | The SHA-256 fingerprint of the key the APK is signed with (step 3). Several, comma-separated, if APKs are built on more than one computer. |
+| `ANDROID_CERT_SHA256` | The SHA-256 fingerprint of the key the APK is signed with (step 3). Several, comma-separated, to include debug builds. |
 | `ANDROID_PACKAGE` | Leave unset (`com.kubo.app`). |
 | `PUBLIC_BASE_URL` | Leave unset on Render. Only needed if a proxy hides the real host name. |
 
@@ -56,20 +56,20 @@ list `com.kubo.app` and your fingerprint. With no fingerprint set it shows `[]`.
 
 ### 3. The signing key's fingerprint
 
-Release builds are signed with the debug key of the computer that builds
-them (`android/app/build.gradle.kts`). Each computer has its own debug key,
-so links open the app straight away only for APKs built on a computer whose
-fingerprint is in `ANDROID_CERT_SHA256`.
+Releases are signed with Kubo's key (docs/app_updates.md, "The signing key").
+Links open the app straight away only when that key's fingerprint is in
+`ANDROID_CERT_SHA256`. In PowerShell, on the computer that has the key:
 
-On the computer that builds the APK:
+    keytool -list -v -keystore "$env:USERPROFILE\kubo-keys\kubo-release.jks" -alias kubo
+
+Copy the `SHA256:` line, for example `AB:CD:...:EF` (32 pairs).
+
+To have links open debug builds too, add that computer's debug fingerprint
+after a comma (Command Prompt):
 
     keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
 
-(`~/.android/debug.keystore` on macOS or Linux.) Copy the `SHA256:` line,
-for example `AB:CD:...:EF` (32 pairs).
-
-Or, from `frontend/android`: `gradlew signingReport`, then use the `SHA-256`
-line of the `release` variant.
+(`~/.android/debug.keystore` on macOS or Linux.)
 
 ### 4. Build the app
 

@@ -170,9 +170,10 @@ class MemoryStore implements GoogleUserStore {
 
     async linkGoogleSub(userId: number, sub: string) {
         const row = this.rows.find((r) => r.user_id === userId);
-        if (!row || row.google_sub !== null || this.rows.some((r) => r.google_sub === sub)) return false;
+        if (!row || row.google_sub !== null || this.rows.some((r) => r.google_sub === sub)) return undefined;
         row.google_sub = sub;
-        return true;
+        row.password_hash = "";
+        return row;
     }
 
     async createGoogleUser(identity: GoogleIdentity) {
@@ -237,8 +238,18 @@ describe("resolveGoogleUser", () => {
         const user = await resolveGoogleUser(identity(), store);
         assert.equal(user.user_id, existing.user_id);
         assert.equal(existing.google_sub, "google-sub-1");
-        assert.equal(existing.password_hash, "scrypt$salt$key", "the password still works");
         assert.equal(store.rows.length, 1);
+    });
+
+    test("linking answers with the account as it is now, and drops its live connections once", async () => {
+        const store = new MemoryStore();
+        const existing = store.add("juan@gmail.com");
+        const dropped: number[] = [];
+        const options = { onLinked: (userId: number) => { dropped.push(userId); } };
+        const user = await resolveGoogleUser(identity(), store, options);
+        assert.equal(user.password_hash, "", "whoever signed up with this email first cannot use their password");
+        await resolveGoogleUser(identity(), store, options);
+        assert.deepEqual(dropped, [existing.user_id], "a later sign-in leaves other devices alone");
     });
 
     test("existing email account + verified but non-authoritative email: refused, not linked", async () => {

@@ -32,6 +32,7 @@ import 'shared/data/api_request.dart';
 import 'shared/data/chat_socket.dart';
 import 'shared/data/push_notifications.dart';
 import 'shared/widgets/kubo_top_banner.dart';
+import 'shared/widgets/tap_outside_to_unfocus.dart';
 
 /// Status and navigation bar look for the app's white screens. Pages with an
 /// app bar set their own; this covers the rest (the listing page, profiles)
@@ -260,7 +261,9 @@ class _KuboAppState extends State<KuboApp> with WidgetsBindingObserver {
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _systemBars,
         // An update the app cannot go on without covers every screen.
-        child: RequiredUpdateGate(child: child ?? const SizedBox.shrink()),
+        child: RequiredUpdateGate(
+          child: TapOutsideToUnfocus(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       routes: {
         LoginPage.routeName: (_) => const LoginPage(),

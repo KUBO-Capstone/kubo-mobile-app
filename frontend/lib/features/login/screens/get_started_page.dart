@@ -4,6 +4,7 @@ import 'package:philippines_rpcmb/philippines_rpcmb.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/name_format.dart';
 import '../../../core/utils/password_policy.dart';
+import '../../../core/utils/ph_mobile_number.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/kubo_back_button.dart';
 import '../../../shared/widgets/kubo_password_checklist.dart';
@@ -43,13 +44,15 @@ class _GetStartedPageState extends State<GetStartedPage> {
   bool _isSubmitting = false;
 
   /// Set by Create Account: from then on the password rules not met yet
-  /// show in red, and a confirmation that differs says so.
+  /// show in red, and a confirmation that differs or an incomplete contact
+  /// number says so.
   bool _submitted = false;
 
   /// The "I agree to the Terms of Service and Privacy Policy" box. Starts
   /// unticked; Create Account says so if it still is.
   bool _acceptedTerms = false;
   final _passwordKey = GlobalKey();
+  final _contactNumberKey = GlobalKey();
 
   @override
   // Initializes controllers for the form fields and reactive state updates.
@@ -130,6 +133,10 @@ class _GetStartedPageState extends State<GetStartedPage> {
     return null;
   }
 
+  String? get _contactNumberError => _submitted && !PhMobileNumber.isValid(_contactNumberController.text)
+      ? tr('Enter a 10-digit mobile number that starts with 9, e.g. 9171234567.')
+      : null;
+
   // "juan dela cruz" and "JUAN DELA CRUZ" are saved as "Juan Dela Cruz";
   // a name typed in mixed case (McArthur, de Leon) is kept as typed.
   void _normalizeName(TextEditingController controller) {
@@ -166,8 +173,9 @@ class _GetStartedPageState extends State<GetStartedPage> {
     }
 
     setState(() => _submitted = true);
-    if (_passwordError != null || _confirmError != null) {
-      final target = _passwordKey.currentContext;
+    final passwordWrong = _passwordError != null || _confirmError != null;
+    if (passwordWrong || _contactNumberError != null) {
+      final target = (passwordWrong ? _passwordKey : _contactNumberKey).currentContext;
       if (target != null) Scrollable.ensureVisible(target, alignment: 0.3, duration: const Duration(milliseconds: 250));
       return;
     }
@@ -180,7 +188,7 @@ class _GetStartedPageState extends State<GetStartedPage> {
         lastName: lastName,
         email: email,
         password: password,
-        contactNumber: contactNumber,
+        contactNumber: PhMobileNumber.international(contactNumber),
         region: region.regionName,
         province: _controller.isNcr ? '' : province!.name,
         cityMunicipality: city.name,
@@ -329,12 +337,21 @@ class _GetStartedPageState extends State<GetStartedPage> {
                         ),
                         const SizedBox(height: 22),
                         LoginFieldSection(
+                          key: _contactNumberKey,
                           label: tr('Contact Number'),
                           child: TextFormField(
                             controller: _contactNumberController,
                             keyboardType: TextInputType.phone,
+                            inputFormatters: const [PhMobileNumberFormatter()],
+                            onChanged: (_) => setState(() {}),
                             decoration: _underlineDecoration(
-                              hintText: '09XXXXXXXXX',
+                              hintText: '9XXXXXXXXX',
+                            ).copyWith(
+                              prefixText: '${PhMobileNumber.countryCode} ',
+                              // Shows +63 before anything is typed.
+                              floatingLabelBehavior: FloatingLabelBehavior.always,
+                              errorText: _contactNumberError,
+                              errorMaxLines: 2,
                             ),
                           ),
                         ),

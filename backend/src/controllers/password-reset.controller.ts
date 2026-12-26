@@ -7,6 +7,7 @@ import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
 import { hashPassword } from "#utils/password";
 import { passwordPolicyError } from "#utils/password-policy";
+import { reportError } from "#services/error-report.service";
 
 const bodyText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
@@ -27,7 +28,10 @@ export const requestPasswordReset = async (req: Request, res: Response): Promise
         return;
     }
     const language = req.body?.language === 'fil' ? 'fil' : 'en';
-    void sendCode(email, language).catch((error) => console.error('Could not send a password reset code:', error));
+    void sendCode(email, language).catch((error) => {
+        console.error('Could not send a password reset code:', error);
+        reportError('Password reset email not sent', error);
+    });
     res.json({ success: true, data: { expires_in_minutes: RESET_CODE_MINUTES } });
 };
 

@@ -12,6 +12,7 @@ import { sendChatMessage } from "#services/chat.service";
 import { isUniqueViolation } from "#database/pg";
 import { PlaceModel } from "#models/place.model";
 import { tripBetween } from "#services/trip-estimate";
+import { reportError } from "#services/error-report.service";
 
 // Mounted behind requireAuth: the acting user is always authUserId(res).
 
@@ -59,6 +60,7 @@ const recordOrderEvent = async (order: Order, actorId: number, content: string):
         });
     } catch (error) {
         console.error(`Could not record event for order ${order.order_id}:`, error);
+        reportError('Order update missing from the chat', error);
     }
 };
 

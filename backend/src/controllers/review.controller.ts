@@ -6,6 +6,7 @@ import { NotificationModel } from "#models/notification.model";
 import { UserModel } from "#models/user.model";
 import { authUserId } from "#middleware/auth.middleware";
 import { isUniqueViolation } from "#database/pg";
+import { reportError } from "#services/error-report.service";
 
 const maxCommentLength = 1000;
 const sellerTags = new Set<string>(sellerReviewTags);
@@ -111,6 +112,7 @@ export const createReview = async (req: Request, res: Response): Promise<void> =
         });
     } catch (error) {
         console.error(`Could not notify user ${revieweeId} about review ${review.review_id}:`, error);
+        reportError('Review notification not saved', error);
     }
     res.status(201).json({ success: true, data: review });
 };

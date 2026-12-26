@@ -37,59 +37,63 @@ class KuboSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: AppColors.softBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        children: [
-          const AppSvgIcon(
-            assetPath: AppIcons.search,
-            size: 20,
-            color: AppColors.gray,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              autofocus: autofocus,
-              textInputAction: TextInputAction.search,
-              onSubmitted: onSubmitted,
-              decoration: InputDecoration(
-                hintText: tr(hintText),
-                hintStyle: const TextStyle(color: AppColors.gray, fontSize: 14),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
+    // The whole bar counts as the field, so clearing the text keeps the
+    // keyboard up to type another search.
+    return TextFieldTapRegion(
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppColors.softBackground,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          children: [
+            const AppSvgIcon(
+              assetPath: AppIcons.search,
+              size: 20,
+              color: AppColors.gray,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                autofocus: autofocus,
+                textInputAction: TextInputAction.search,
+                onSubmitted: onSubmitted,
+                decoration: InputDecoration(
+                  hintText: tr(hintText),
+                  hintStyle: const TextStyle(color: AppColors.gray, fontSize: 14),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
               ),
             ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) {
-                return const SizedBox.shrink();
-              }
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) {
+                  return const SizedBox.shrink();
+                }
 
-              return Semantics(
-                button: true,
-                label: tr('Clear search'),
-                onTap: onClear,
-                excludeSemantics: true,
-                child: InkResponse(
+                return Semantics(
+                  button: true,
+                  label: tr('Clear search'),
                   onTap: onClear,
-                  radius: 16,
-                  child: const Icon(Icons.close, size: 18, color: AppColors.gray),
-                ),
-              );
-            },
-          ),
-        ],
+                  excludeSemantics: true,
+                  child: InkResponse(
+                    onTap: onClear,
+                    radius: 16,
+                    child: const Icon(Icons.close, size: 18, color: AppColors.gray),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

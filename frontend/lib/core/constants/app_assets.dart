@@ -1,7 +1,8 @@
 // Asset paths for bundled images and SVG icons used by the UI.
 abstract final class AppAssets {
-  /// Hero illustration shown on the login and create-account screens.
-  static const kuboHero = 'assets/images/kubo_house.jpg';
+  /// Hero illustration shown on the login and create-account screens. A
+  /// smaller copy of assets/source/bahay-kubo.png, which is not bundled.
+  static const kuboHero = 'assets/images/bahay-kubo.webp';
 
   /// Wide landscape cover image used on the profile page.
   static const coverLandscape = 'assets/images/cover_landscape.jpg';

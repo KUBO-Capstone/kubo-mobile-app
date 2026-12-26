@@ -9,7 +9,7 @@ import 'package:frontend/shared/widgets/kubo_photo_viewer.dart';
 
 const _photos = <String>[
   'assets/images/Placeholder_img.png',
-  'assets/images/kubo_house.jpg',
+  'assets/images/bahay-kubo.webp',
   'assets/images/cover_landscape.jpg',
 ];
 

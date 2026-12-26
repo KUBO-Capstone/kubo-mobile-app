@@ -3,6 +3,7 @@ import { DeviceTokenModel } from "#models/device-token.model";
 import { UserModel } from "#models/user.model";
 import type { NotificationTarget } from "#services/notification-target";
 import { notificationText } from "#utils/notification-text";
+import { reportError } from "#services/error-report.service";
 
 // Push notifications to phones whose app is closed, through Firebase Cloud
 // Messaging (HTTP v1). Off until FIREBASE_SERVICE_ACCOUNT holds the key of
@@ -76,6 +77,7 @@ function getSender(): { account: ServiceAccount; auth: JWT } | null {
         } catch (error) {
             // Said once, not for every message.
             console.error('Push notifications are off:', error instanceof Error ? error.message : error);
+            reportError('Push notifications are off', error);
             sender = null;
         }
     }
@@ -110,13 +112,18 @@ export async function pushToUser(userId: number, push: PushMessage): Promise<voi
                 if (response.ok) return;
                 const body = await response.text();
                 if (isDeadToken(body)) dead.push(token);
-                else console.error(`Push to user ${userId} failed (${response.status}): ${body.slice(0, 300)}`);
+                else {
+                    console.error(`Push to user ${userId} failed (${response.status}): ${body.slice(0, 300)}`);
+                    reportError(`Push refused (${response.status})`, new Error('Firebase refused a push'));
+                }
             } catch (error) {
                 console.error(`Push to user ${userId} failed:`, error);
+                reportError('Push not sent', error);
             }
         }));
         await DeviceTokenModel.forget(dead);
     } catch (error) {
         console.error(`Push to user ${userId} failed:`, error);
+        reportError('Push not sent', error);
     }
 }

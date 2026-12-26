@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 #
 # Kubo: raise both parts for every APK you send out. Phones compare the
 # number after the +, so it must always go up (docs/app_updates.md).
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ^3.7.2
@@ -92,6 +92,7 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - assets/images/
+    - assets/images/guide/
     - assets/icons/
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

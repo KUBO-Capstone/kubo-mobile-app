@@ -17,7 +17,7 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 - We collect what you give us to run your account and your deals: your name, email, contact number, location, listings, offers, orders, chats, reviews and photos.
 - Other users see your public profile (which you can limit in Account Settings), your listings, your reviews, and what you send them in a chat.
 - We do not sell your information, show ads, or use analytics or advertising tracking. The app does send us a report when it crashes.
-- Your information is stored with our service providers in Singapore. Crash reports, notifications and password reset emails go through providers in other countries.
+- Your information is stored with our service providers in Singapore. Crash and error reports, notifications and password reset emails go through providers in other countries.
 - You can see and edit most of your information in the app, and delete your account at any time from Account Settings.
 
 ## 3. What we collect
@@ -46,7 +46,7 @@ Our Data Protection Officer is {{operator.dpoName}}. You can reach them at {{ope
 
 **Photos and camera, only if you allow it.** The app asks for access when you choose to add a photo or video. It only reads the photos you pick. Before we store a photo, we remove the details your phone saves inside it, such as where and when it was taken and the phone model. Videos are stored as you send them, so turn off location tagging in your camera settings if you do not want a video to carry it.
 
-**Technical information.** To protect the service from abuse, our server briefly keeps your IP address and how many requests it has made. These counts are held in memory for at most one hour and are not stored with your account. When something goes wrong, our server records an error message to help us fix it.
+**Technical information.** To protect the service from abuse, our server briefly keeps your IP address and how many requests it has made. These counts are held in memory for at most one hour and are not stored with your account. When something goes wrong, our server records an error message to help us fix it, and sends us a report through Sentry: the kind of error, the part of our code and the kind of request it happened in, and the error message with email addresses, numbers and quoted text removed. The report is made to leave out who you are, your IP address, your messages and what you typed.
 
 **Crash reports.** When the app crashes or hits an error, it sends a report of what went wrong: the error, the part of the app it happened in, your phone's model and operating system, the app version, and a random identifier for this installation of the app. It does not include your name, email, messages or password.
 
@@ -80,6 +80,7 @@ We share personal information only as needed to run Kubo, with these service pro
 - **Amazon Web Services**: stores photos and videos (Amazon S3) and chat messages (Amazon DynamoDB), in Singapore.
 - **Google**: confirms who you are when you use Sign in with Google. Its Firebase service receives the app's crash reports (Crashlytics) and delivers notifications to your phone (Cloud Messaging), including the text shown in them.
 - **Brevo**: sends the email with your code when you ask to reset your password, and receives your email address to do so.
+- **Sentry**: receives the reports of errors on our server described in section 3, which are made to leave out personal information.
 - **OpenStreetMap**: the app downloads map images directly from OpenStreetMap's servers, which receive your IP address and the area of the map you view. To place listings on the map, our server sends OpenStreetMap's Nominatim service only a seller's town and province, never a name or street address.
 - **The provider that hosts our server.**
 
@@ -89,11 +90,11 @@ The market prices in Market Watch come from the Philippine Statistics Authority'
 
 ## 7. Information stored outside the Philippines
 
-Our service providers store your information in Singapore. Google may process crash reports and notifications in the United States and other countries where it has servers, and Brevo processes password reset emails in the European Union. We remain responsible for it there as we are in the Philippines, as section 21 of the Data Privacy Act requires. We choose providers with strong security practices, and connections to them are encrypted.
+Our service providers store your information in Singapore. Google may process crash reports and notifications in the United States and other countries where it has servers, and Brevo processes password reset emails in the European Union. Sentry stores the error reports from our server in the European Union. We remain responsible for it there as we are in the Philippines, as section 21 of the Data Privacy Act requires. We choose providers with strong security practices, and connections to them are encrypted.
 
 ## 8. How long we keep it
 
-We keep your information while your account is open. Crash reports are kept for up to 90 days. A password reset code works for 15 minutes. The identifier used for notifications is removed when you sign out.
+We keep your information while your account is open. Crash reports and server error reports are kept for up to 90 days. A password reset code works for 15 minutes. The identifier used for notifications is removed when you sign out.
 
 When you delete your account, we immediately remove your name, email, contact number, password, Google link, bio, location, business details, profile photo and addresses (including your farm's address on your farm pickup orders), along with the listings you saved, the people you follow and who follows you, your notifications, and the identifiers used to notify your phones. Your listings are taken down.
 

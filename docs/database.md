@@ -40,9 +40,90 @@ in one go. Its database line still says "RDS Postgres", but it checks whatever
 | `npm run db:migrate` | Applies the migrations the database does not have yet. Safe to run again. |
 | `npm run seed` | Adds the bagsakan centers. No accounts or listings: those come from the app. No market prices: those come from the kubo-market-price service. Safe to run again. |
 | `npm run db:reset -- --yes` | **Deletes every row**, migrates, then seeds. Without `--yes` it only tells you which database it would wipe. On the shared Supabase database this wipes everyone's data. |
+| `npm run db:backup` | Saves a copy of the whole database to a new file. Only reads. See [Backups](#backups). |
+| `npm run db:restore-test` | Checks that the newest backup can be restored, using a temporary database on your own computer. |
 
 The server checks on startup that every migration has been applied. If one
 is missing it does not start, and tells you to run `npm run db:migrate`.
+
+## Backups
+
+Supabase's free plan makes no backups, so we make our own. They cover this
+database only: chat messages (DynamoDB) and photos (S3) are not in them.
+
+**A backup holds people's names, contact numbers, addresses and password
+hashes.** Never share one, and never put one in this public repository
+(`db:backup` refuses to, and git ignores `*.dump`).
+
+### Set up a computer once
+
+1. Download the PostgreSQL 17 zip for Windows x86-64 from
+   <https://www.enterprisedb.com/download-postgresql-binaries>. Nothing needs
+   installing. The version must not be older than the server's (17).
+2. Extract only the three folders needed, in PowerShell:
+
+       mkdir "$env:USERPROFILE\kubo-tools"
+       tar -xf "<downloaded>.zip" -C "$env:USERPROFILE\kubo-tools" pgsql/bin pgsql/lib pgsql/share
+
+   To keep them somewhere else, set `KUBO_PG_BIN` to their `bin` folder.
+3. Backups go to `OneDrive\kubo-backups`. To use another folder, such as a USB
+   drive, set `KUBO_BACKUP_DIR`. OneDrive must be running and signed in, or the
+   files stay on this computer only.
+
+### Make one and check it
+
+Run in `backend/`:
+
+    npm run db:backup
+    npm run db:restore-test
+
+Each backup is two files: `kubo-<date>_<time>.dump`, and a `.dump.json` with
+the row counts that `db:restore-test` compares with. Keep both. Old backups are
+never deleted. Make one every day that people use the app during the study, and
+before every migration. Check the newest one with `db:restore-test` about once a
+week. If OneDrive is not running, upload both files at onedrive.com.
+
+### Optional: every day, by itself
+
+Not turned on: backups are made by hand with the commands above. To have Windows
+make one every day instead, run this in PowerShell, in `backend/` (once per computer; one computer is enough):
+
+    $a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c npm run db:backup >> "%LOCALAPPDATA%\kubo-backup.log" 2>&1' -WorkingDirectory (Get-Location).Path
+    $t = New-ScheduledTaskTrigger -Daily -At 9pm
+    $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable
+    Register-ScheduledTask -TaskName 'Kubo database backup' -Action $a -Trigger $t -Settings $s
+
+It runs only while you are signed in to Windows. If the computer was off at 9
+pm, it runs when it is next on. Nothing warns you when it fails, so look at the
+date of the newest file regularly; the reason is in
+`%LOCALAPPDATA%\kubo-backup.log`. To stop it:
+`Unregister-ScheduledTask -TaskName 'Kubo database backup'`.
+
+### Restore after losing data
+
+1. Stop the backend on Render (Settings > Suspend), so nothing is written
+   halfway through.
+2. If the old database can still be read, run `npm run db:backup` first. It may
+   hold rows that are newer than the last backup.
+3. Create a **new** Supabase project. Never restore over the old one: it may
+   still be needed.
+4. In PowerShell, using the new project's Session pooler host and user:
+
+       & "$env:USERPROFILE\kubo-tools\pgsql\bin\pg_restore.exe" --exit-on-error --single-transaction --no-owner --no-privileges --schema=public --host=<new host> --port=5432 --username=<new user> --dbname=postgres "<file>.dump"
+
+   It asks for the new database password. If anything fails, nothing is saved,
+   and it can be run again.
+5. Turn off the new project's Data API (see above).
+6. Change `PGHOST`, `PGUSER` and `PGPASSWORD` on Render and in `.env`, then
+   resume the backend. Its startup check confirms that every migration is there.
+
+Everything after the backup was made is lost, except chat messages and photos.
+A chat started after it is no longer in the database, and its number can be
+given to a new chat, which would then show the old messages. Before resuming,
+raise the counters past any number already used:
+
+    SELECT setval('conversations_conversation_id_seq', (SELECT last_value FROM conversations_conversation_id_seq) + 1000);
+    SELECT setval('users_user_id_seq', (SELECT last_value FROM users_user_id_seq) + 1000);
 
 ## Changing the schema
 
@@ -161,10 +242,11 @@ Two tables, for two different things:
 
 ## Legacy SQLite files
 
-`backend/src/config/database.ts` and `backend/src/database/db.sqlite` are the
-old SQLite setup. The server no longer uses them. Only two one-off scripts
-still read the SQLite file: `migrate:uploads` (local photos to S3) and
-`migrate:messages` (old chat messages to DynamoDB).
+`backend/src/config/database.ts` is the old SQLite setup. The server no longer
+uses it. Its data file, `backend/src/database/db.sqlite`, held only test data
+and was removed from the repo in December 2026. The two one-off scripts that
+read it, `migrate:uploads` (local photos to S3) and `migrate:messages` (old
+chat messages to DynamoDB), have nothing left to copy.
 
 ## AWS RDS (previous setup, not in use)
 

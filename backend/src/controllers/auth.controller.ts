@@ -4,6 +4,7 @@ import { authUserId } from "#middleware/auth.middleware";
 import { verifyPassword } from "#utils/password";
 import { signedInAnswer } from "#services/session.service";
 import { loginRefusal } from "#services/login.service";
+import { disconnectUser } from "#services/socket.service";
 import { GoogleAccountError, GoogleIdentity, googleClientIds, resolveGoogleUser, verifyGoogleIdToken } from "#services/google-auth.service";
 
 // The signed-in user behind a saved token, in the same shape login answers
@@ -70,7 +71,7 @@ export const googleLogin = async (req: Request, res: Response): Promise<void> =>
 		// A first Google sign-in creates an account, which needs the Terms and
 		// Privacy Policy agreed to; see resolveGoogleUser.
 		const acceptedTerms = req.body?.accepted_terms === true || req.body?.accepted_terms === "true";
-		const user = await resolveGoogleUser(identity, UserModel.google, { acceptedTerms });
+		const user = await resolveGoogleUser(identity, UserModel.google, { acceptedTerms, onLinked: disconnectUser });
 		res.json({ success: true, data: await signedInAnswer(user) });
 	} catch (error) {
 		if (error instanceof GoogleAccountError) {

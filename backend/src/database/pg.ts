@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { Pool, PoolClient, types } from 'pg';
 import { requireEnv } from '../config/env';
+import { reportError } from '#services/error-report.service';
 
 // The app's relational database: PostgreSQL on AWS RDS, schema in
 // database/migrations (applied by `npm run db:migrate`). Every model queries
@@ -40,6 +41,7 @@ export const pool = new Pool({
 
 pool.on('error', (err) => {
     console.error('Unexpected Postgres pool error:', err);
+    reportError('Database connection lost', err);
 });
 
 /** The pool, or the client of an open transaction: model functions accept either. */

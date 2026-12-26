@@ -1,2 +1,6 @@
 
 .idea/
+# Database backups hold personal data (docs/database.md, "Backups")
+*.dump
+*.dump.json
+*.dump.partial

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/guide/data/guide_lessons.dart';
 import 'package:frontend/features/guide/screens/guide_page.dart';
 import 'package:frontend/features/login/screens/email_login_page.dart';
 import 'package:frontend/features/login/screens/forgot_password_page.dart';
@@ -91,47 +93,63 @@ void main() {
       });
     });
 
-    testWidgets('walks through selling, then closes', (tester) async {
+    Future<void> openGuide(WidgetTester tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Builder(builder: (context) => TextButton(onPressed: () => Navigator.of(context).push(GuidePage.route()), child: const Text('open'))),
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('I want to sell'));
-      await tester.tap(find.text('I want to sell'));
+    }
+
+    Future<void> openLesson(WidgetTester tester, String title) async {
+      await tester.scrollUntilVisible(find.text(title), 100, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text(title));
       await tester.pumpAndSettle();
-      for (final title in ['List your harvest', 'Check the market price', 'Answer offers']) {
-        expect(find.text(title), findsOneWidget);
-        await tester.tap(find.text('Next'));
+    }
+
+    testWidgets('walks through every lesson with its steps and picture, then closes', (tester) async {
+      await openGuide(tester);
+      await openLesson(tester, 'Complete your profile');
+      final lessons = [for (final group in guideGroups) ...group.lessons];
+      for (final lesson in lessons) {
+        expect(find.text(lesson.title), findsOneWidget);
+        expect(find.text(lesson.tip), findsOneWidget);
+        expect(find.text('${lesson.steps.length}'), findsOneWidget, reason: 'its steps are numbered');
+        expect(find.image(AssetImage(lesson.screenAsset)), findsOneWidget);
+        expect(File(lesson.screenAsset).existsSync(), isTrue, reason: lesson.screenAsset);
+        await tester.tap(find.text(lesson == lessons.last ? 'Start Using Kubo' : 'Next Lesson'));
         await tester.pumpAndSettle();
       }
-      expect(find.text('Hand it over'), findsOneWidget);
-      await tester.tap(find.text('Start Using Kubo'));
-      await tester.pumpAndSettle();
       expect(find.text('open'), findsOneWidget);
     });
 
-    testWidgets('the arrow beside Skip goes back a step, then closes it', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(builder: (context) => TextButton(onPressed: () => Navigator.of(context).push(GuidePage.route()), child: const Text('open'))),
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+    testWidgets('a lesson says where it is in its part, and shows buttons in bold without marks', (tester) async {
+      await openGuide(tester);
+      await openLesson(tester, 'Check the market price');
+      expect(find.text('Selling, lesson 2 of 5'), findsOneWidget);
+      expect(find.text('Open the Market tab and search for your crop.'), findsOneWidget);
+      expect(find.textContaining('**'), findsNothing);
+    });
+
+    testWidgets('a lesson opens from the list, and the arrow beside Skip goes back to it, then closes it', (tester) async {
+      await openGuide(tester);
       final back = find.byTooltip('Back');
       expect(tester.getCenter(back).dy, closeTo(tester.getCenter(find.text('Skip')).dy, 1));
       expect(tester.getCenter(back).dx, lessThan(60));
 
-      await tester.ensureVisible(find.text('I want to buy'));
-      await tester.tap(find.text('I want to buy'));
+      await openLesson(tester, 'Answer an offer');
+      await tester.tap(find.text('Next Lesson'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
+      expect(find.text('Hand it over'), findsOneWidget);
+      await tester.tap(find.byTooltip('Previous lesson'));
       await tester.pumpAndSettle();
+      expect(find.text('Answer an offer'), findsOneWidget);
+
       await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.text('Find fresh produce'), findsOneWidget);
-      await tester.tap(back);
-      await tester.pumpAndSettle();
-      expect(find.text('I want to buy'), findsOneWidget);
+      expect(find.byTooltip('Previous lesson'), findsNothing, reason: 'the list of lessons');
+      expect(find.text('Answer an offer'), findsOneWidget, reason: 'where it was left');
+      expect(find.text('Hand it over'), findsOneWidget);
       await tester.tap(back);
       await tester.pumpAndSettle();
       expect(find.text('open'), findsOneWidget);
@@ -140,10 +158,12 @@ void main() {
     testWidgets('can be read in Filipino from its first page', (tester) async {
       AppLanguageController.instance.addListener(() => rebuildEverything(tester.binding.rootElement!));
       await tester.pumpWidget(const MaterialApp(home: GuidePage()));
+      await tester.scrollUntilVisible(find.text('Filipino'), 100);
       await tester.ensureVisible(find.text('Filipino'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Filipino'));
       await tester.pumpAndSettle();
-      expect(find.text('Gusto kong magbenta'), findsOneWidget);
+      expect(find.text('Pagbili', skipOffstage: false), findsOneWidget);
       expect(preferences.values[AppPreferences.language], 'fil');
     });
   });

@@ -14,7 +14,9 @@ import { isUniqueViolation } from "#database/pg";
 import { queuePlaceLookups } from "#services/geocoding.service";
 import { signedInAnswer } from "#services/session.service";
 import { disconnectUser } from "#services/socket.service";
-import { sendEmailTaken } from "#middleware/rateLimiter";
+import { sendEmailTaken, signupCodeAllowed } from "#middleware/rateLimiter";
+import { canSendMail, sendMail, signupCodeMail } from "#services/mail.service";
+import { checkSignupCode, createSignupCode, forgetSignupCode, SIGNUP_CODE_MINUTES, signupCodeRequired } from "#services/signup-code.service";
 import { farmAddressProblem } from "#utils/farm-address";
 import { reportError } from "#services/error-report.service";
 
@@ -24,6 +26,45 @@ export const getUsers = async (req: Request, res: Response): Promise<void> => {
         success: true,
         data: users.map(({ password_hash: _passwordHash, ...user }) => user),
     });
+};
+
+/**
+ * The email check of a sign-up whose form is otherwise fine
+ * (services/signup-code.service.ts). True when the account may be made;
+ * otherwise the answer has been sent. The app sends the whole form twice:
+ * with an empty `email_code`, which emails one, then with the code.
+ */
+const emailConfirmed = async (req: Request, res: Response, email: string): Promise<boolean> => {
+    if (!signupCodeRequired()) return true;
+    const code: unknown = req.body.email_code;
+    // An app from before codes: it has nowhere to type one, so none is sent.
+    if (typeof code !== 'string') {
+        res.status(403).json({ success: false, message: 'Please update Kubo to create an account with your email, or continue with Google' });
+        return false;
+    }
+    if (code.trim() !== '') {
+        if (checkSignupCode(email, code.trim())) return true;
+        res.status(400).json({ success: false, message: 'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.' });
+        return false;
+    }
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+        res.status(400).json({ success: false, message: 'Enter a valid email address' });
+        return false;
+    }
+    if (!signupCodeAllowed(req, res, email)) return false;
+    try {
+        if (!canSendMail()) throw new Error('BREVO_API_KEY and MAIL_FROM are not set');
+        const language = req.body.language === 'fil' ? 'fil' : 'en';
+        await sendMail(signupCodeMail(email, createSignupCode(email), SIGNUP_CODE_MINUTES, language));
+    } catch (error) {
+        console.error('Could not send a sign-up code:', error);
+        reportError('Sign-up email not sent', error);
+        res.status(503).json({ success: false, message: 'We could not send your code. Please try again in a few minutes, or continue with Google.' });
+        return false;
+    }
+    // `code` is what the app goes by; the message is never shown.
+    res.status(403).json({ success: false, code: 'email_code_required', message: 'Enter the code we emailed you' });
+    return false;
 };
 
 export const createUser = async (req: Request, res: Response): Promise<void> => {
@@ -81,6 +122,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         sendEmailTaken(req, res);
         return;
     }
+    if (!(await emailConfirmed(req, res, normalizedEmail))) return;
 
     // Admins are never self-registered; anything but 'farmer' signs up as a consumer.
     const requestedRole = role === 'farmer' ? role : 'consumer';
@@ -110,6 +152,7 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
         }
         throw error;
     }
+    forgetSignupCode(normalizedEmail);
     // Registering signs the user in, same as login.
     res.status(201).json({ success: true, data: await signedInAnswer(user) });
 };

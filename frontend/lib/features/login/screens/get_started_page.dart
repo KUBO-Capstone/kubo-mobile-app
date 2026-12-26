@@ -14,6 +14,7 @@ import '../../shell/screens/app_shell.dart';
 import '../providers/get_started_form_controller.dart';
 import '../services/auth_service.dart';
 import '../widgets/login_field_section.dart';
+import 'verify_email_page.dart';
 
 /// Profile setup form that collects the user's basic onboarding details.
 class GetStartedPage extends StatefulWidget {
@@ -181,25 +182,31 @@ class _GetStartedPageState extends State<GetStartedPage> {
     }
     if (!_acceptedTerms) return; // the box shows why, in red
 
+    Future<void> signUp(String emailCode) => _authService.register(
+          firstName: firstName,
+          lastName: lastName,
+          email: email,
+          password: password,
+          contactNumber: PhMobileNumber.international(contactNumber),
+          region: region.regionName,
+          province: _controller.isNcr ? '' : province!.name,
+          cityMunicipality: city.name,
+          zipCode: zipCode,
+          acceptedTerms: _acceptedTerms,
+          emailCode: emailCode,
+        );
+
     setState(() => _isSubmitting = true);
     try {
-      await _authService.register(
-        firstName: firstName,
-        lastName: lastName,
-        email: email,
-        password: password,
-        contactNumber: PhMobileNumber.international(contactNumber),
-        region: region.regionName,
-        province: _controller.isNcr ? '' : province!.name,
-        cityMunicipality: city.name,
-        zipCode: zipCode,
-        acceptedTerms: _acceptedTerms,
-      );
+      await signUp('');
       if (!mounted) return;
       // Replace the whole sign-up flow so Back cannot return to it. Home
       // opens on All, as after a login: the feed shows every listing, and
       // the badge should say so, not name the town just typed in.
       Navigator.of(context).pushAndRemoveUntil(AppShell.route(), (route) => false);
+    } on EmailCodeRequired {
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VerifyEmailPage(email: email, signUp: signUp)));
     } on SignInSuperseded {
       // Another sign-in finished first and has already opened the app.
     } catch (error) {

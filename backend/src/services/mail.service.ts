@@ -59,3 +59,22 @@ export function resetCodeMail(to: string, code: string, minutes: number, languag
                 + 'If you did not ask for this, ignore this email. Your password has not changed.',
         };
 }
+
+/** The email with a sign-up code, in the language the app is set to. */
+export function signupCodeMail(to: string, code: string, minutes: number, language: string): Mail {
+    return language === 'fil'
+        ? {
+            to,
+            subject: `${code} ang iyong Kubo code`,
+            text: `Welcome sa Kubo! Ang code para kumpirmahin ang email mo ay ${code}.\n\n`
+                + `Gumagana ito sa loob ng ${minutes} minuto. Huwag itong ibigay kahit kanino.\n\n`
+                + 'Kung hindi ikaw ang gumagawa ng Kubo account, huwag pansinin ang email na ito. Walang account na gagawin.',
+        }
+        : {
+            to,
+            subject: `${code} is your Kubo code`,
+            text: `Welcome to Kubo! Your code to confirm your email is ${code}.\n\n`
+                + `It works for ${minutes} minutes. Do not share it with anyone.\n\n`
+                + 'If you are not creating a Kubo account, ignore this email. No account will be made.',
+        };
+}

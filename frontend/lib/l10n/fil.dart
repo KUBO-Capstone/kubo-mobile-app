@@ -673,6 +673,10 @@ const Map<String, String> filipino = <String, String>{
   'Enter the email of your Kubo account. We will send you a code to set a new password.':
       'Ilagay ang email ng Kubo account mo. Magpapadala kami ng code para makagawa ka ng bagong password.',
   'Send Code': 'Ipadala ang Code',
+  'Verify Your Email': 'Kumpirmahin ang Email Mo',
+  'We sent a 6-digit code to {email}. It can take a minute to arrive. The code works for 15 minutes.':
+      'Nagpadala kami ng code na 6 na numero sa {email}. Puwede itong abutin ng isang minuto. Gagana ang code sa loob ng 15 minuto.',
+  'No email yet? Check your Spam folder too.': 'Wala pang email? Tingnan din ang Spam folder mo.',
   'If {email} has a Kubo account, a 6-digit code is on its way. Check your Spam folder too. The code works for 15 minutes.':
       'Kung may Kubo account ang {email}, may paparating na code na 6 na numero. Tingnan din ang Spam folder mo. Gagana ang code sa loob ng 15 minuto.',
   '6-Digit Code': 'Code na 6 na Numero',
@@ -1912,6 +1916,13 @@ const Map<String, String> serverFilipino = <String, String>{
   'Password reset is not available right now':
       'Hindi available ngayon ang pagpapalit ng nakalimutang password',
   'Enter the email of your Kubo account': 'Ilagay ang email ng Kubo account mo',
+  'We could not send your code. Please try again in a few minutes, or continue with Google.':
+      'Hindi namin naipadala ang code mo. Subukan ulit pagkalipas ng ilang minuto, o magpatuloy gamit ang Google.',
+  'Too many codes were sent. Please try again in an hour, or continue with Google.':
+      'Masyadong maraming code ang naipadala. Subukan ulit pagkalipas ng isang oras, o magpatuloy gamit ang Google.',
+  'Please update Kubo to create an account with your email, or continue with Google':
+      'Paki-update ang Kubo para makagawa ng account gamit ang email mo, o magpatuloy gamit ang Google',
+  'Enter a valid email address': 'Maglagay ng tamang email address',
   'That code is wrong or has expired. Check your newest email from Kubo, or ask for a new code.':
       'Mali o expired na ang code. Tingnan ang pinakabagong email mula sa Kubo, o humingi ng bagong code.',
   'Password updated successfully': 'Na-update na ang password',

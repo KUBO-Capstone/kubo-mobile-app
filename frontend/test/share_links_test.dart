@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -241,6 +242,58 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
 
+    testWidgets('does not open a listing twice when it is already on screen', (tester) async {
+      final api = FakeApi({
+        'GET /share/$_code': (_) => {'type': 'listing', 'id': 12},
+        'GET /products/12': (_) => _productJson,
+      });
+      await pumpApp(tester, api);
+      // Opened from a card in the app, not from a link.
+      await api.run(() async {
+        unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const ListingPage(listing: _listing))));
+        await tester.pumpAndSettle();
+      });
+      int reads() => api.requests.where((r) => r.url.path == '/api/products/12').length;
+      final before = reads();
+
+      await ShareLinkRouter.handle(_tapped);
+      await openPending(tester, api);
+
+      expect(find.byType(ListingPage, skipOffstage: false), findsOneWidget);
+      expect(reads(), before + 1, reason: 'the open page shows what is left now');
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('opens over another listing, and over a page on top of the same one', (tester) async {
+      final api = FakeApi({
+        'GET /share/$_code': (_) => {'type': 'listing', 'id': 13},
+        'GET /products/12': (_) => _productJson,
+        'GET /products/13': (_) => {..._productJson, 'product_id': 13},
+      });
+      await pumpApp(tester, api);
+      await api.run(() async {
+        unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const ListingPage(listing: _listing))));
+        await tester.pumpAndSettle();
+      });
+      await ShareLinkRouter.handle(_tapped);
+      await openPending(tester, api);
+      expect(find.byType(ListingPage, skipOffstage: false), findsNWidgets(2));
+      expect(tester.widget<ListingPage>(find.byType(ListingPage)).listing.productId, 13);
+
+      await api.run(() async {
+        unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('A half-typed message')))));
+        await tester.pumpAndSettle();
+      });
+      await ShareLinkRouter.handle(_tapped);
+      await openPending(tester, api);
+      expect(find.byType(ListingPage), findsOneWidget);
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('A half-typed message'), findsOneWidget, reason: 'nothing typed is lost');
+    });
+
     testWidgets('opens the profile it is for', (tester) async {
       final api = FakeApi({
         'GET /share/$_code': (_) => {'type': 'profile', 'id': _seller, 'name': 'Maria Santos'},
@@ -374,5 +427,13 @@ void main() {
     expect(find.byType(ListingPage), findsOneWidget);
     expect(ShareLinkRouter.pendingCode, isNull);
     await AuthService.logout();
+  });
+
+  test('a tapped link opens in the Kubo already open, not inside the chat app', () {
+    // With any other mode Android puts Kubo in the window of the app the link
+    // was tapped in (Messenger), as a second copy next to an open one.
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final activity = RegExp(r'<activity\s+android:name="\.MainActivity".*?>', dotAll: true).firstMatch(manifest)?.group(0);
+    expect(activity, contains('android:launchMode="singleTask"'));
   });
 }

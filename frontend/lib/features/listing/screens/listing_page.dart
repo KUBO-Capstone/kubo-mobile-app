@@ -44,11 +44,26 @@ class ListingPage extends StatefulWidget {
 
   final SyntheticListingRecord listing;
 
+  /// When listing [productId] is the page on screen, refreshes it and returns
+  /// true, so a tapped share link does not open it a second time. Not when
+  /// something is over it: closing that could lose what was typed there.
+  static bool refreshIfOnScreen(int productId) {
+    for (final state in _ListingPageState._open) {
+      if (state.widget.listing.productId != productId || !(ModalRoute.of(state.context)?.isCurrent ?? false)) continue;
+      unawaited(state._controller.refresh());
+      return true;
+    }
+    return false;
+  }
+
   @override
   State<ListingPage> createState() => _ListingPageState();
 }
 
 class _ListingPageState extends State<ListingPage> {
+  /// The listing pages that are open; see [ListingPage.refreshIfOnScreen].
+  static final Set<_ListingPageState> _open = {};
+
   late final ListingPageController _controller;
   late final StreamSubscription<void> _listingsChanged;
   final ScrollController _scroll = ScrollController();
@@ -71,6 +86,7 @@ class _ListingPageState extends State<ListingPage> {
   @override
   void initState() {
     super.initState();
+    _open.add(this);
     _scroll.addListener(_onScroll);
     _controller = ListingPageController(listing: widget.listing);
     _controller.loadMarketReference();
@@ -344,6 +360,7 @@ class _ListingPageState extends State<ListingPage> {
 
   @override
   void dispose() {
+    _open.remove(this);
     _listingsChanged.cancel();
     _scroll.dispose();
     _barSolidity.dispose();

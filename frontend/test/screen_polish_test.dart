@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/core/constants/app_colors.dart';
 import 'package:frontend/features/explore/screens/explore_page.dart';
 import 'package:frontend/features/legal/screens/legal_update_page.dart';
 import 'package:frontend/features/listing/widgets/market_reference_line.dart';
@@ -134,6 +135,23 @@ void main() {
     // Nothing inside is pushed down a second time.
     expect(title, lessThan(40 + 16 + 50));
     expect(tester.getRect(find.text('Log Out')).bottom, lessThanOrEqualTo(915 - 24));
+
+    // White, and so is the whole strip behind the clock and battery: only
+    // the page below it is dimmed.
+    expect(tester.widget<Drawer>(find.byType(Drawer)).backgroundColor, AppColors.white);
+    final strip = find.byKey(const Key('explore-menu-status-bar'));
+    expect(tester.getRect(strip), const Rect.fromLTRB(0, 0, 412, 40));
+    expect(tester.widget<ColoredBox>(strip).color, AppColors.white);
+
+    // Closing: there until the menu is gone, so the strip never flashes dark.
+    scaffold.currentState!.closeDrawer();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(Drawer), findsOneWidget);
+    expect(strip, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    expect(strip, findsNothing);
   });
 
   testWidgets('Continue with Email has the same header as the other pages', (tester) async {

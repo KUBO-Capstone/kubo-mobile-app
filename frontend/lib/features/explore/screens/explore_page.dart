@@ -1066,14 +1066,42 @@ class _FeedMessage extends StatelessWidget {
 
 /// The drawer behind Home's menu button. It hangs off the shell's scaffold
 /// so it slides over the bottom bar as well.
-class ExploreDrawer extends StatelessWidget {
+class ExploreDrawer extends StatefulWidget {
   const ExploreDrawer({super.key});
 
   @override
+  State<ExploreDrawer> createState() => _ExploreDrawerState();
+}
+
+class _ExploreDrawerState extends State<ExploreDrawer> {
+  // The scaffold only builds the drawer while some of it shows, so this is
+  // there from the first moment of opening to the last of closing.
+  final _statusBar = OverlayPortalController()..show();
+
+  @override
   Widget build(BuildContext context) {
-    // As high as the whole screen, behind the status bar (clock, signal,
-    // battery) too; SafeArea keeps the entries clear of it.
+    // The open menu dims the page, but not the strip behind the status bar
+    // (clock, signal, battery): that stays white from edge to edge.
+    return OverlayPortal(
+      controller: _statusBar,
+      overlayChildBuilder: (context) => Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: MediaQuery.paddingOf(context).top,
+        child: const IgnorePointer(
+          child: ColoredBox(key: Key('explore-menu-status-bar'), color: AppColors.white),
+        ),
+      ),
+      child: _drawer(context),
+    );
+  }
+
+  Widget _drawer(BuildContext context) {
+    // As high as the whole screen, behind the status bar too; SafeArea keeps
+    // the entries clear of it.
     return Drawer(
+      backgroundColor: AppColors.white,
       child: SafeArea(
         // As high as the screen, so Log Out sits at the bottom; scrolls when
         // the screen is too short for every entry.

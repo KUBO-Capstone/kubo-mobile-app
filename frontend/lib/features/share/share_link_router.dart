@@ -15,7 +15,8 @@ import '../shell/providers/app_shell_controller.dart';
 
 /// Opens the listing or profile a tapped share link is for
 /// (`https://<server>/s/<code>`, see AndroidManifest.xml), on top of the app
-/// shell so Back returns to the app.
+/// shell so Back returns to the app. A listing already on screen stays there
+/// instead of opening twice.
 ///
 /// Signed out, or before the current Terms are accepted, the link is kept
 /// and the app shell opens it once someone is signed in ([openPending]), the
@@ -97,6 +98,7 @@ abstract final class ShareLinkRouter {
       final Widget page;
       switch (target.type) {
         case ShareTargetType.listing:
+          if (navigator.mounted && _stillCurrent(generation, userId) && ListingPage.refreshIfOnScreen(target.id)) return;
           final listings = ListingService();
           try {
             page = ListingPage(listing: await listings.fetchListing(target.id));

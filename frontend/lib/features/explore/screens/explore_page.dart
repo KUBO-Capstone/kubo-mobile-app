@@ -1071,19 +1071,8 @@ class ExploreDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Starts below the status bar (clock, signal, battery) instead of
-    // running up behind it; the dimmed page still covers the whole screen.
-    return Padding(
-      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-      child: MediaQuery.removePadding(
-        context: context,
-        removeTop: true,
-        child: _drawer(context),
-      ),
-    );
-  }
-
-  Widget _drawer(BuildContext context) {
+    // As high as the whole screen, behind the status bar (clock, signal,
+    // battery) too; SafeArea keeps the entries clear of it.
     return Drawer(
       child: SafeArea(
         // As high as the screen, so Log Out sits at the bottom; scrolls when

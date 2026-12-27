@@ -117,9 +117,9 @@ void main() {
     expect(find.byKey(const Key('legal-update-delete')), findsOneWidget);
   });
 
-  testWidgets('the Explore menu starts below the status bar', (tester) async {
+  testWidgets('the Explore menu is as high as the screen, with its entries clear of the system bars', (tester) async {
     await useScreen(tester, const Size(412, 915));
-    tester.view.padding = const FakeViewPadding(top: 40);
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 24);
     final scaffold = GlobalKey<ScaffoldState>();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(key: scaffold, drawer: const ExploreDrawer(), body: const SizedBox.expand()),
@@ -127,10 +127,13 @@ void main() {
     scaffold.currentState!.openDrawer();
     await tester.pumpAndSettle();
 
-    expect(tester.getRect(find.byType(Drawer)).top, 40);
+    expect(tester.getRect(find.byType(Drawer)).top, 0);
     expect(tester.getRect(find.byType(Drawer)).bottom, 915);
+    final title = tester.getRect(find.text('Explore Menu')).top;
+    expect(title, greaterThanOrEqualTo(40));
     // Nothing inside is pushed down a second time.
-    expect(tester.getRect(find.text('Explore Menu')).top, lessThan(40 + 16 + 50));
+    expect(title, lessThan(40 + 16 + 50));
+    expect(tester.getRect(find.text('Log Out')).bottom, lessThanOrEqualTo(915 - 24));
   });
 
   testWidgets('Continue with Email has the same header as the other pages', (tester) async {

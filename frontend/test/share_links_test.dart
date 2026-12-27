@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -374,5 +375,13 @@ void main() {
     expect(find.byType(ListingPage), findsOneWidget);
     expect(ShareLinkRouter.pendingCode, isNull);
     await AuthService.logout();
+  });
+
+  test('a tapped link opens in the Kubo already open, not inside the chat app', () {
+    // With any other mode Android puts Kubo in the window of the app the link
+    // was tapped in (Messenger), as a second copy next to an open one.
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final activity = RegExp(r'<activity\s+android:name="\.MainActivity".*?>', dotAll: true).firstMatch(manifest)?.group(0);
+    expect(activity, contains('android:launchMode="singleTask"'));
   });
 }
